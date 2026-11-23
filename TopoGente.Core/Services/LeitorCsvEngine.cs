@@ -114,7 +114,34 @@ public static class LeitorCsvEngine
     {
         if (formato == FormatoArquivoEntrada.Fbk)
         {
-            return ConfiguracaoImportacao.PadraoFbk;
+            var formatoAngularFbk = FormatoAngularEnum.SexagesimalDddMmSs;
+
+            // Inspeciona até 25 linhas procurando a diretiva UNIT (ignora linhas vazias e comentários '!' ou '#')
+            foreach (var l in linhasAmostra.Take(25))
+            {
+                if (string.IsNullOrWhiteSpace(l)) continue;
+                string linhaTrim = l.Trim();
+                if (linhaTrim.StartsWith("!") || linhaTrim.StartsWith("#")) continue;
+
+                if (linhaTrim.StartsWith("UNIT", StringComparison.OrdinalIgnoreCase))
+                {
+                    var partes = linhaTrim.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    if (partes.Any(p => p.Equals("DECDEG", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        formatoAngularFbk = FormatoAngularEnum.GrausDecimais;
+                    }
+                    else if (partes.Any(p => p.Equals("GRAD", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        formatoAngularFbk = FormatoAngularEnum.GradiadosGons;
+                    }
+                    break;
+                }
+            }
+
+            return ConfiguracaoImportacao.PadraoFbk with
+            {
+                FormatoAngular = formatoAngularFbk
+            };
         }
 
         int countPontoVirgula = 0;
@@ -269,33 +296,46 @@ public static class LeitorCsvEngine
         if (cmd == "BS" && partes.Length >= 3)
         {
             string alvo = partes[1].Replace("\"", "");
-            ParseNumeroResiliente(partes[2], config, out double ang);
-            double dec = ConversorAngulos.ConverterParaDecimal(ang, config.FormatoAngular);
-            return new LinhaPreviewDTO(numLinha, "-", alvo, "Visada de Ré (BS)", ConversorAngulos.ParaTexto(dec), "-", "-", "-", "OK");
+            bool okAng = ParseNumeroResiliente(partes[2], config, out double ang);
+            if (okAng && ConversorAngulos.TryConverterParaDecimal(ang, config.FormatoAngular, out double dec, out string? erroAng))
+            {
+                return new LinhaPreviewDTO(numLinha, "-", alvo, "Visada de Ré (BS)", ConversorAngulos.ParaTexto(dec), "-", "-", "-", "OK");
+            }
+
+            return new LinhaPreviewDTO(numLinha, "-", alvo, "Visada de Ré (BS)", "Erro Angular", "-", "-", "-", "Erro Formato");
         }
 
         if (cmd == "AD" && partes.Length >= 6 && partes[1] == "VA")
         {
             string alvo = partes[2].Replace("\"", "");
-            ParseNumeroResiliente(partes[3], config, out double ah);
-            ParseNumeroResiliente(partes[4], config, out double di);
-            ParseNumeroResiliente(partes[5], config, out double av);
+            bool okAh = ParseNumeroResiliente(partes[3], config, out double ah);
+            bool okDi = ParseNumeroResiliente(partes[4], config, out double di);
+            bool okAv = ParseNumeroResiliente(partes[5], config, out double av);
 
             string obs = partes.Length > 6 ? string.Join(" ", partes.Skip(6)).Replace("\"", "") : "";
 
-            double ahDec = ConversorAngulos.ConverterParaDecimal(ah, config.FormatoAngular);
-            double avDec = ConversorAngulos.ConverterParaDecimal(av, config.FormatoAngular);
+            double ahDec = 0;
+            double avDec = 0;
+            bool convAh = okAh && ConversorAngulos.TryConverterParaDecimal(ah, config.FormatoAngular, out ahDec, out string? erroAh);
+            bool convAv = okAv && ConversorAngulos.TryConverterParaDecimal(av, config.FormatoAngular, out avDec, out string? erroAv);
+
+            string txtAh = convAh ? ConversorAngulos.ParaTexto(ahDec) : (okAh ? "Erro Angular" : "Erro Léxico");
+            string txtAv = convAv ? ConversorAngulos.ParaTexto(avDec) : (okAv ? "Erro Angular" : "Erro Léxico");
+            string txtDi = okDi ? $"{di:F3} m" : "Erro Léxico";
+
+            bool tudoValido = convAh && convAv && okDi;
+            string status = tudoValido ? "OK" : "Erro Formato";
 
             return new LinhaPreviewDTO(
                 numLinha,
                 "-",
                 alvo,
                 obs,
-                ConversorAngulos.ParaTexto(ahDec),
-                ConversorAngulos.ParaTexto(avDec),
-                $"{di:F3} m",
+                txtAh,
+                txtAv,
+                txtDi,
                 "-",
-                "OK"
+                status
             );
         }
 
@@ -370,14 +410,16 @@ public static class LeitorCsvEngine
             bool okAv = ParseNumeroResiliente(avToken, config, out double av);
             bool okDi = ParseNumeroResiliente(diToken, config, out double di);
 
-            double ahDec = okAh ? ConversorAngulos.ConverterParaDecimal(ah, config.FormatoAngular) : 0;
-            double avDec = okAv ? ConversorAngulos.ConverterParaDecimal(av, config.FormatoAngular) : 0;
+            double ahDec = 0;
+            double avDec = 0;
+            bool convAh = okAh && ConversorAngulos.TryConverterParaDecimal(ah, config.FormatoAngular, out ahDec, out _);
+            bool convAv = okAv && ConversorAngulos.TryConverterParaDecimal(av, config.FormatoAngular, out avDec, out _);
 
-            string txtAh = okAh ? ConversorAngulos.ParaTexto(ahDec) : "Erro Léxico";
-            string txtAv = okAv ? ConversorAngulos.ParaTexto(avDec) : "Erro Léxico";
+            string txtAh = convAh ? ConversorAngulos.ParaTexto(ahDec) : (okAh ? "Erro Angular" : "Erro Léxico");
+            string txtAv = convAv ? ConversorAngulos.ParaTexto(avDec) : (okAv ? "Erro Angular" : "Erro Léxico");
             string txtDi = okDi ? $"{di:F3} m" : "Erro Léxico";
 
-            string status = (okAh && okAv && okDi) ? "OK (Polar)" : "Erro Formato";
+            string status = (convAh && convAv && okDi) ? "OK (Polar)" : "Erro Formato";
 
             return new LinhaPreviewDTO(numLinha, stn, vis, obs, txtAh, txtAv, txtDi, "-", status);
         }

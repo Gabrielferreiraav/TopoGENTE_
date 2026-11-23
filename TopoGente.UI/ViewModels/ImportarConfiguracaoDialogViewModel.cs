@@ -156,7 +156,7 @@ public sealed class ImportarConfiguracaoDialogViewModel : ObservableObject
         _formatoAngular = sugerida.FormatoAngular;
         _delimitador = sugerida.Delimitador;
 
-        ResumoDeteccao = $"Sugestão Automática: Separador Decimal = {_separadorDecimal}, Magnitude = {_magnitude}, Delimitador = '{(_delimitador == '\t' ? "\\t" : _delimitador.ToString())}'";
+        ResumoDeteccao = $"Sugestão Automática: Separador Decimal = {_separadorDecimal}, Formato Angular = {_formatoAngular}, Magnitude = {_magnitude}, Delimitador = '{(_delimitador == '\t' ? "\\t" : _delimitador.ToString())}'";
 
         ConfirmarCommand = new RelayCommand(_ => FecharJanela?.Invoke(true));
         CancelarCommand = new RelayCommand(_ => FecharJanela?.Invoke(false));
@@ -166,14 +166,23 @@ public sealed class ImportarConfiguracaoDialogViewModel : ObservableObject
 
     private void AtualizarPreview()
     {
-        var config = ObterConfiguracaoFinal();
-        var amostra = _linhasCompletas.Take(15).ToList();
-        var resultadoPreview = LeitorCsvEngine.GerarPreviewReativo(amostra, config, _formato);
-
-        LinhasPreview.Clear();
-        foreach (var linha in resultadoPreview)
+        try
         {
-            LinhasPreview.Add(linha);
+            var config = ObterConfiguracaoFinal();
+            var amostra = _linhasCompletas.Take(15).ToList();
+            var resultadoPreview = LeitorCsvEngine.GerarPreviewReativo(amostra, config, _formato);
+
+            LinhasPreview.Clear();
+            foreach (var linha in resultadoPreview)
+            {
+                LinhasPreview.Add(linha);
+            }
+        }
+        catch (Exception ex)
+        {
+            LinhasPreview.Clear();
+            LinhasPreview.Add(new LinhaPreviewDTO(
+                1, "-", "-", "Falha ao gerar pré-visualização", "-", "-", "-", "-", $"Erro: {ex.Message}"));
         }
     }
 }

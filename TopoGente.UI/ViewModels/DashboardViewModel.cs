@@ -3136,9 +3136,12 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
 
 
-                var config = _dialogService.ConfigurarImportacao(fileName, linhas, formato)
-
-                             ?? LeitorCsvEngine.DetectarConfiguracaoSugerida(linhas, formato);
+                var config = _dialogService.ConfigurarImportacao(fileName, linhas, formato);
+                if (config == null)
+                {
+                    // O usuário cancelou ou fechou a janela de importação inteligente
+                    return;
+                }
 
                 var result  = await Task.Run(() => _leitorFactory.ProcessarArquivoComResultado(formato, linhas, config));
 

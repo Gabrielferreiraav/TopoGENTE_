@@ -176,6 +176,33 @@ namespace TopoGente.Core.Utilities
         }
 
         /// <summary>
+        /// Tenta converter um valor numérico de entrada para Graus Decimais conforme o formato angular especificado,
+        /// sem disparar exceções em caso de inconsistência de minutos/segundos.
+        /// </summary>
+        public static bool TryConverterParaDecimal(
+            double valor,
+            FormatoAngularEnum formato,
+            out double resultado,
+            out string? erro)
+        {
+            erro = null;
+            switch (formato)
+            {
+                case FormatoAngularEnum.SexagesimalDddMmSs:
+                    return TryDeFormatoCompacto(valor, out resultado, out erro);
+
+                case FormatoAngularEnum.GradiadosGons:
+                    resultado = DeGradiadosParaDecimal(valor);
+                    return true;
+
+                case FormatoAngularEnum.GrausDecimais:
+                default:
+                    resultado = valor;
+                    return true;
+            }
+        }
+
+        /// <summary>
         /// Converte um valor numérico de entrada para Graus Decimais conforme o formato angular especificado.
         /// </summary>
         public static double ConverterParaDecimal(double valor, FormatoAngularEnum formato)
