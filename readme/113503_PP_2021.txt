@@ -1,0 +1,141 @@
+﻿================================================================================
+          LAUDO TÉCNICO DE AUDITORIA E CONTROLE DE QUALIDADE (NBR 13.133)       
+================================================================================
+Data de Emissão: 06/12/2026 19:51:26
+Arquivo Base:    113503.FBK
+Situação do Ajustamento: Compensado (NBR 13.133 Atendida)
+
+FECHAMENTOS E TOLERÂNCIAS NBR 13.133:2021:
+  - Classe Normativa:          Poligonal Principal (PP)
+  - Tolerância Angular Ta:     p = 5.0", Ca = 10.0" [Ta = (3 · p · √n) + Ca] (Item 5.6.6 a)
+  - Critério Linear:           Fechamento linear relativo (Itens 5.6.5 b e 5.6.6 b)
+  - Razão de Referência:       1:12 000 (aplicada) [limite = L / 12 000]
+  - Tolerância Altimétrica C:  120.0 mm/√km [Tz = (C / 1000) · √L_km]
+  - Tolerâncias de Controle:   dXY = 0.010 m, dZ = 0.015 m
+
+RESULTADOS DA AUDITORIA:
+  - Erro Angular:              30.96" (Admissível: 40.00") | Status: CONFORME
+  - Fechamento linear relativo (razão de referência 1:12 000):
+      Erro linear de fechamento:  6.2 mm
+      Limite (L / 12 000):        8.12 mm  [L = 97.43 m]
+      Razão obtida:               1:15 709
+      Status:                     CONFORME
+  - Erro Altimétrico:          4.55 mm (Admissível: 37.46 mm) | Status: CONFORME
+
+ESTATÍSTICAS DA SUPERFÍCIE:
+  - Total de Pontos:      129
+  - Triângulos TIN (MDT): 244
+  - Cota Mínima:          651.214 m
+  - Cota Máxima:          653.193 m
+  - Desnível Total:       1.979 m
+
+INSPEÇÃO DE PONTOS DE CONTROLE E DUPLA VISADA:
+  (Verificações independentes do fechamento do circuito: não alteram a decisão angular/linear acima.)
+  * Ponto: E4         | Estação: E1         | dXY:   0.0268 m | dZ:   0.0042 m | Status: REPROVADO
+    Detalhes: Amarração Ré 'E1' -> 'E4': ΔXY=0.027m, ΔZ=0.004m
+
+========================================================================================================================
+CAPÍTULO 1: HISTÓRICO OPERACIONAL E OCUPAÇÃO DE ESTAÇÕES
+========================================================================================================================
+Estrutura Operacional: Levantamento composto por 4 ocupação(ões) de estação, 0 ponto(s) de controle com dupla visada e 2 registro(s) nulo(s) descartado(s).
+
+1.1 Histórico de Ocupações de Estação e Funções no Levantamento:
++---------+--------+---------+-------------------------+-----------+---------+------------------+-------------------------------------------------------------+
+| Estação | Sessão | HI (m)  | Função no Levantamento  | Ré Ref.   | Irrad.  | Linhas Caderneta | Finalidade da Ocupação / Decisão Técnica                    |
++---------+--------+---------+-------------------------+-----------+---------+------------------+-------------------------------------------------------------+
+| E1      |      1 |  1.4100 | Partida da Poligonal    | E4        |      67 | 6-79             | Marco inicial de coordenadas conhecidas amarrado à ré 'E4'  |
+|         |        |         |                         |           |         |                  | (HI = 1.4100 m).                                            |
+| P1      |      1 |  1.5100 | Vértice de Apoio        | E1        |      58 | 81-142           | Vértice intermediário de apoio na poligonal com orientação  |
+|         |        |         |                         |           |         |                  | sobre a ré 'E1' (HI = 1.5100 m).                            |
+| P2      |      1 |  1.5290 | Vértice de Apoio        | P1        |       0 | 144-147          | Vértice intermediário de apoio na poligonal com orientação  |
+|         |        |         |                         |           |         |                  | sobre a ré 'P1' (HI = 1.5290 m).                            |
+| E1      |      2 |  1.4830 | Reocupação / Fechamento | P2        |       0 | 149-152          | Segunda ocupação de 'E1' por alteração da altura do         |
+|         |        |         |                         |           |         |                  | instrumento (ΔHI = +0.0730 m). Realizou visada de           |
+|         |        |         |                         |           |         |                  | fechamento angular.                                         |
++---------+--------+---------+-------------------------+-----------+---------+------------------+-------------------------------------------------------------+
+
+1.2 Conferência de Pontos com Dupla Visada (Checkpoints de Controle):
+  (Nenhum ponto com dupla visada registrado no levantamento)
+
+1.3 Linhas em Branco ou Registros Nulos Descartados:
++-------+-------------------------------+-------------------------------------------------------------+
+| Linha | Conteúdo Bruto                | Motivo do Descarte                                          |
++-------+-------------------------------+-------------------------------------------------------------+
+|   153 | NEZ  0.0000 0.0000 0.000      | Identificador ausente ou não-numérico com coordenadas nulas |
+|       |                               | (< 1e-6 m)                                                  |
+|   154 | NEZ  0.0000 0.0000 0.000      | Identificador ausente ou não-numérico com coordenadas nulas |
+|       |                               | (< 1e-6 m)                                                  |
++-------+-------------------------------+-------------------------------------------------------------+
+
+========================================================================================================================
+CAPÍTULO 2: MEMORIAL DE REDUÇÃO GEOMÉTRICA E TRANSPORTE ANALÍTICO (LANCE A LANCE)
+========================================================================================================================
+Modelagem de Redução Geométrica e Orientação:
+  Distância Horizontal (DH):  DH = DI · sin(Z)
+  Desnível Trigonométrico:    ΔZ = DI · cos(Z) + HI - AP
+  Projeção Este:              ΔE = DH · sin(Az)
+  Projeção Norte:             ΔN = DH · cos(Az)
+
+2.1 Observações Instrumentais Brutas e Reduções Geométricas:
++----+--------------+-------+--------------+--------------+----------+--------+--------+----------+----------+--------------+
+| N° | De -> Para   | Ré    | Âng. Hz (AH) | Âng. Zen (Z) | DI (m)   | HI (m) | AP (m) | DH (m)   | ΔZ (m)   | Azimute Vante|
++----+--------------+-------+--------------+--------------+----------+--------+--------+----------+----------+--------------+
+|  1 | E1 -> P1     | E4    | 331°56'39.8" |  89°56'40.2" |  35.6840 | 1.4100 | 1.5800 |  35.6782 |  -0.1275 | 310°59'21.9" |
+|  2 | P1 -> P2     | E1    | 233°22'14.2" |  89°24'05.8" |  15.2970 | 1.5100 | 1.5800 |  15.2916 |   0.0924 |  04°21'36.1" |
+|  3 | P2 -> E1     | P1    | 321°56'48.8" |  89°52'50.9" |  46.4600 | 1.5290 | 1.5800 |  46.4574 |   0.0397 | 146°18'24.9" |
++----+--------------+-------+--------------+--------------+----------+--------+--------+----------+----------+--------------+
+Convenções: AH = Ângulo Horizontal | Z = Ângulo Zenital | DI = Distância Inclinada | DH = Distância Horizontal | HI = Altura Instrumento | AP = Altura Prisma
+Perímetro Total Desenvolvido: 97.4272 m
+
+2.2 Transporte de Coordenadas Cartesianas Brutas:
++----+---------+---------------+---------------+---------------+---------------+---------------+
+| N° | Vértice | ΔEste Bruto(m)| ΔNorte Brut(m)| Este Bruta(m) | Norte Bruta(m)| Cota Bruta(m) |
++----+---------+---------------+---------------+---------------+---------------+---------------+
+|  0 | E1      |           --- |           --- |   722020.7120 |  7702635.7870 |      651.9340 |
+|  1 | P1      |      -26.9310 |       23.4021 |   721993.7810 |  7702659.1891 |      651.8065 |
+|  2 | P2      |        1.1625 |       15.2473 |   721994.9435 |  7702674.4364 |      651.8989 |
+|  3 | E1      |       25.7720 |      -38.6536 |   722020.7155 |  7702635.7828 |      651.9386 |
++----+---------+---------------+---------------+---------------+---------------+---------------+
+
+========================================================================================================================
+CAPÍTULO 3: MEMÓRIA ANALÍTICA DE AJUSTAMENTO E RATEIO DE ERROS
+========================================================================================================================
+Estratégia Aplicada: COMPENSAÇÃO PROPORCIONAL DE BOWDITCH (NBR 13.133)
+Norma de Referência: NBR 13133:2021 (Vigente)
+Status Normativo:    CONFORME (Aprovado nas tolerâncias normativas)
+Critério Angular:    Ta = (3 * 5" * √4) + 10"
+Critério Linear:     TP = L / 12000 (Item 5.6.6)
+
+3.1 Balanço de Fechamento e Tolerâncias Normativas:
+  * Fechamento Angular:     fa = 00°00'31.0" (Admissível Ta = 40.00") -> CONFORME
+  * Fechamento Linear:      fL = 0.0062 m (Admissível TL = 0.0081 m) -> CONFORME
+  * Precisão Linear:        1:15709 -> CONFORME
+  * Fechamento Altimétrico: fz = 0.0046 m (Admissível Tz = 0.0375 m) -> CONFORME
+
+3.2 Memória Analítica de Compensação e Rateio de Vértices (NBR 13.133):
++---------+----------------+---------------------------------+---------------------------------+-----------------------------------------------+
+| Vértice | Dist. Acum (m) | COMPENSAÇÃO LINEAR PARCIAL (mm) | CORREÇÃO VETORIAL ACUMULADA(mm) | COORDENADAS FINAIS COMPENSADAS (m)            |
+|         |                |   δEste   |  δNorte   |   δCota   |  ΔE Total |  ΔN Total |  ΔZ Total | Este (E)      | Norte (N)     | Cota (Z)      |
++---------+----------------+-----------+-----------+-----------+-----------+-----------+-----------+---------------+---------------+---------------+
+| E1      |         0.0000 |       0.0 |       0.0 |       0.0 |       0.0 |       0.0 |       0.0 |   722020.7120 |  7702635.7870 |      651.9340 |
+| P1      |        35.6782 |      -2.1 |       0.8 |      -1.5 |      -3.0 |      -0.2 |      -1.7 |   721993.7780 |  7702659.1889 |      651.8049 |
+| P2      |        50.9698 |      -3.0 |       1.2 |      -3.0 |      -5.1 |       0.2 |      -2.4 |   721994.9384 |  7702674.4366 |      651.8965 |
+| E1      |        97.4272 |      -5.8 |       2.2 |      -4.6 |      -3.5 |       4.2 |      -4.6 |   722020.7120 |  7702635.7870 |      651.9340 |
++---------+----------------+-----------+-----------+-----------+-----------+-----------+-----------+---------------+---------------+---------------+
+Vetor Final no Vértice de Chegada:
+  * Compensação Linear Parcial (Bowditch): δEste = -5.8 mm | δNorte = +2.2 mm | δCota = -4.6 mm
+  * Correção Vetorial Total Acumulada:     ΔEste = -3.5 mm | ΔNorte = +4.2 mm | ΔCota = -4.6 mm
+
+Nota Técnica:
+1. 'COMPENSAÇÃO LINEAR PARCIAL' representa a distribuição proporcional estrita de Bowditch para o erro linear residual (fL) ao longo dos lances.
+2. 'CORREÇÃO VETORIAL ACUMULADA' representa a variação vetorial líquida completa sofrida por cada marco em relação às coordenadas brutas instrumentais.
+
+
+NOTA PERICIAL NORMATIVA:
+Os valores numéricos de fechamento linear e angular apresentados neste laudo foram
+formatados nas unidades [Milimetros / Segundos] conforme preferência do projeto.
+A avaliação de conformidade seguiu os parâmetros da NBR 13.133 para a Classe: Poligonal Principal (PP)
+(p = 5.0", Ca = 10.0", razão de referência linear 1:12 000).
+Critério de Avaliação Linear: Fechamento linear relativo — erro de fechamento linear após a
+compensação angular comparado ao limite L / 12 000 (NBR 13133:2021, itens 5.6.5 b e 5.6.6 b).
+================================================================================

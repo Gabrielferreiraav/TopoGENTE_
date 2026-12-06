@@ -1,0 +1,18 @@
+        MEMORIA CALCULO LEVANTAMENTO TOPOGRAFICO        
+---------------------------------------------------------
+Cenario Processamneto : Fechada
+Perimetro Total Calculado : 97.427 m
+ERROS DE FECHAMENTO : 
+Erro Angular (eA) : 0.0086º
+Erro Linear X (fX) : 0.0058m
+Erro Linear Y (fY) : -0.0022m
+Erro Altimetrico Z : 0.0046m
+Erro Linear Total : 0.0062m
+Precisao Relativa : 1:15709
+
+COORDENADAS FINAIS (POLIGONAL )  :  
+Nome Ponto;X (E) ;Y (N) ;Z (Cota);Azimute Chegada
+E1;722020.712;7702635.787;651.934;339.0450
+P1;721993.778;7702659.189;651.805;310.9873
+P2;721994.938;7702674.437;651.897;4.3557
+E1;722020.712;7702635.787;651.934;146.3005

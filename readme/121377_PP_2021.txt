@@ -1,0 +1,164 @@
+﻿================================================================================
+          LAUDO TÉCNICO DE AUDITORIA E CONTROLE DE QUALIDADE (NBR 13.133)       
+================================================================================
+Data de Emissão: 06/12/2026 19:52:11
+Arquivo Base:    121377.FBK
+Situação do Ajustamento: Erro de Tolerância (NBR Reprovada)
+
+FECHAMENTOS E TOLERÂNCIAS NBR 13.133:2021:
+  - Classe Normativa:          Poligonal Principal (PP)
+  - Tolerância Angular Ta:     p = 5.0", Ca = 10.0" [Ta = (3 · p · √n) + Ca] (Item 5.6.6 a)
+  - Critério Linear:           Fechamento linear relativo (Itens 5.6.5 b e 5.6.6 b)
+  - Razão de Referência:       1:12 000 (aplicada) [limite = L / 12 000]
+  - Tolerância Altimétrica C:  120.0 mm/√km [Tz = (C / 1000) · √L_km]
+  - Tolerâncias de Controle:   dXY = 0.010 m, dZ = 0.015 m
+
+RESULTADOS DA AUDITORIA:
+  - Erro Angular:              69.84" (Admissível: 40.00") | Status: REPROVADO
+  - Fechamento linear relativo (razão de referência 1:12 000):
+      Erro linear de fechamento:  13.47 mm
+      Limite (L / 12 000):        11.44 mm  [L = 137.23 m]
+      Razão obtida:               1:10 192
+      Status:                     REPROVADO (DIAGNÓSTICO – POLIGONAL SEM COMPENSAÇÃO)
+      Observação: O erro angular excedeu a tolerância: o ajustamento não foi executado e a poligonal ficou sem compensação (NBR 13133:2021, 5.6.4 e 5.6.5). O fechamento linear exibido é apenas diagnóstico.
+  - Erro Altimétrico:          -7.62 mm (Admissível: 44.45 mm) | Status: CONFORME
+
+ESTATÍSTICAS DA SUPERFÍCIE:
+  - Total de Pontos:      167
+  - Triângulos TIN (MDT): 0
+  - Cota Mínima:          651.275 m
+  - Cota Máxima:          653.186 m
+  - Desnível Total:       1.911 m
+
+INSPEÇÃO DE PONTOS DE CONTROLE E DUPLA VISADA:
+  (Verificações independentes do fechamento do circuito: não alteram a decisão angular/linear acima.)
+  * Ponto: E4         | Estação: E1         | dXY:   0.0101 m | dZ:   0.0067 m | Status: REPROVADO
+    Detalhes: Amarração Ré 'E1' -> 'E4': ΔXY=0.010m, ΔZ=0.007m
+  * Ponto: 73         | Estação: P1         | dXY:  12.0446 m | dZ:   0.0899 m | Status: REPROVADO
+    Detalhes: Homólogo 'P1' -> '73': ΔXY=12.045m, ΔZ=0.090m
+  * Ponto: 74         | Estação: P1         | dXY:  41.2068 m | dZ:   0.3572 m | Status: REPROVADO
+    Detalhes: Homólogo 'P1' -> '74': ΔXY=41.207m, ΔZ=0.357m
+  * Ponto: 85         | Estação: E1         | dXY:   0.6109 m | dZ:   0.0323 m | Status: REPROVADO
+    Detalhes: Homólogo 'E1' -> '85': ΔXY=0.611m, ΔZ=0.032m
+  * Ponto: 86         | Estação: E1         | dXY:   0.0490 m | dZ:   0.0011 m | Status: REPROVADO
+    Detalhes: Homólogo 'E1' -> '86': ΔXY=0.049m, ΔZ=0.001m
+  * Ponto: 106        | Estação: E1         | dXY:   0.0454 m | dZ:   0.0004 m | Status: REPROVADO
+    Detalhes: Homólogo 'E1' -> '106': ΔXY=0.045m, ΔZ=0.000m
+  * Ponto: 111        | Estação: E1         | dXY:   1.2239 m | dZ:   0.0194 m | Status: REPROVADO
+    Detalhes: Homólogo 'E1' -> '111': ΔXY=1.224m, ΔZ=0.019m
+  * Ponto: 70         | Estação: P1         | dXY:  38.0498 m | dZ:   0.4319 m | Status: REPROVADO
+    Detalhes: Homólogo 'P1' -> '70': ΔXY=38.050m, ΔZ=0.432m
+  * Ponto: 150        | Estação: P1         | dXY:  19.8438 m | dZ:   0.0301 m | Status: REPROVADO
+    Detalhes: Homólogo 'P1' -> '150': ΔXY=19.844m, ΔZ=0.030m
+  * Ponto: 67         | Estação: P1         | dXY:   3.8593 m | dZ:   0.0149 m | Status: REPROVADO
+    Detalhes: Homólogo 'P1' -> '67': ΔXY=3.859m, ΔZ=0.015m
+
+========================================================================================================================
+CAPÍTULO 1: HISTÓRICO OPERACIONAL E OCUPAÇÃO DE ESTAÇÕES
+========================================================================================================================
+Estrutura Operacional: Levantamento composto por 4 ocupação(ões) de estação, 9 ponto(s) de controle com dupla visada e 0 registro(s) nulo(s) descartado(s).
+
+1.1 Histórico de Ocupações de Estação e Funções no Levantamento:
++---------+--------+---------+-------------------------+-----------+---------+------------------+-------------------------------------------------------------+
+| Estação | Sessão | HI (m)  | Função no Levantamento  | Ré Ref.   | Irrad.  | Linhas Caderneta | Finalidade da Ocupação / Decisão Técnica                    |
++---------+--------+---------+-------------------------+-----------+---------+------------------+-------------------------------------------------------------+
+| E1      |      1 |  1.5210 | Partida da Poligonal    | E4        |     144 | 6-155            | Marco inicial de coordenadas conhecidas amarrado à ré 'E4'  |
+|         |        |         |                         |           |         |                  | (HI = 1.5210 m).                                            |
+| P1      |      1 |  1.6210 | Vértice de Apoio        | E1        |      16 | 157-177          | Vértice intermediário de apoio na poligonal com orientação  |
+|         |        |         |                         |           |         |                  | sobre a ré 'E1' (HI = 1.6210 m).                            |
+| P2      |      1 |  1.5410 | Vértice de Apoio        | P1        |       3 | 179-188          | Vértice intermediário de apoio na poligonal com orientação  |
+|         |        |         |                         |           |         |                  | sobre a ré 'P1' (HI = 1.5410 m).                            |
+| E1      |      2 |  1.4990 | Reocupação / Fechamento | P2        |       0 | 190-197          | Segunda ocupação de 'E1' por alteração da altura do         |
+|         |        |         |                         |           |         |                  | instrumento (ΔHI = -0.0220 m). Realizou visada de           |
+|         |        |         |                         |           |         |                  | fechamento angular.                                         |
++---------+--------+---------+-------------------------+-----------+---------+------------------+-------------------------------------------------------------+
+
+1.2 Conferência de Pontos com Dupla Visada (Checkpoints de Controle):
++-------+-------------------------+-------------------------+-------------+-------------------------------------------------------------+
+| Ponto | 1ª Visada (Est / Linha) | 2ª Visada (Est / Linha) | MDT Adotado | Justificativa Técnica                                       |
++-------+-------------------------+-------------------------+-------------+-------------------------------------------------------------+
+| 73    | E1 (Linha 79)           | P1 (Linha 163)          | SIM (1ª)    | 1ª Visada na Estação 'E1' (ordem 79) eleita para o MDT; 2ª  |
+|       |                         |                         |             | Visada na Estação 'P1' (ordem 163) auditada como checkpoint |
+|       |                         |                         |             | pericial.                                                   |
+| 74    | E1 (Linha 80)           | P1 (Linha 164)          | SIM (1ª)    | 1ª Visada na Estação 'E1' (ordem 80) eleita para o MDT; 2ª  |
+|       |                         |                         |             | Visada na Estação 'P1' (ordem 164) auditada como checkpoint |
+|       |                         |                         |             | pericial.                                                   |
+| 85    | E1 (Linha 93)           | E1 (Linha 94)           | SIM (1ª)    | 1ª Visada na Estação 'E1' (ordem 93) eleita para o MDT; 2ª  |
+|       |                         |                         |             | Visada na Estação 'E1' (ordem 94) auditada como checkpoint  |
+|       |                         |                         |             | pericial.                                                   |
+| 86    | E1 (Linha 95)           | E1 (Linha 96)           | SIM (1ª)    | 1ª Visada na Estação 'E1' (ordem 95) eleita para o MDT; 2ª  |
+|       |                         |                         |             | Visada na Estação 'E1' (ordem 96) auditada como checkpoint  |
+|       |                         |                         |             | pericial.                                                   |
+| 106   | E1 (Linha 116)          | E1 (Linha 117)          | SIM (1ª)    | 1ª Visada na Estação 'E1' (ordem 116) eleita para o MDT; 2ª |
+|       |                         |                         |             | Visada na Estação 'E1' (ordem 117) auditada como checkpoint |
+|       |                         |                         |             | pericial.                                                   |
+| 111   | E1 (Linha 121)          | E1 (Linha 122)          | SIM (1ª)    | 1ª Visada na Estação 'E1' (ordem 121) eleita para o MDT; 2ª |
+|       |                         |                         |             | Visada na Estação 'E1' (ordem 122) auditada como checkpoint |
+|       |                         |                         |             | pericial.                                                   |
+| 70    | P1 (Linha 162)          | P1 (Linha 177)          | SIM (1ª)    | 1ª Visada na Estação 'P1' (ordem 162) eleita para o MDT; 2ª |
+|       |                         |                         |             | Visada na Estação 'P1' (ordem 177) auditada como checkpoint |
+|       |                         |                         |             | pericial.                                                   |
+| 150   | P1 (Linha 167)          | P1 (Linha 174)          | SIM (1ª)    | 1ª Visada na Estação 'P1' (ordem 167) eleita para o MDT; 2ª |
+|       |                         |                         |             | Visada na Estação 'P1' (ordem 174) auditada como checkpoint |
+|       |                         |                         |             | pericial.                                                   |
+| 67    | P1 (Linha 175)          | P1 (Linha 176)          | SIM (1ª)    | 1ª Visada na Estação 'P1' (ordem 175) eleita para o MDT; 2ª |
+|       |                         |                         |             | Visada na Estação 'P1' (ordem 176) auditada como checkpoint |
+|       |                         |                         |             | pericial.                                                   |
++-------+-------------------------+-------------------------+-------------+-------------------------------------------------------------+
+
+1.3 Linhas em Branco ou Registros Nulos Descartados:
+  (Nenhuma linha residual ou registro nulo descartado)
+
+========================================================================================================================
+CAPÍTULO 2: MEMORIAL DE REDUÇÃO GEOMÉTRICA E TRANSPORTE ANALÍTICO (LANCE A LANCE)
+========================================================================================================================
+Modelagem de Redução Geométrica e Orientação:
+  Distância Horizontal (DH):  DH = DI · sin(Z)
+  Desnível Trigonométrico:    ΔZ = DI · cos(Z) + HI - AP
+  Projeção Este:              ΔE = DH · sin(Az)
+  Projeção Norte:             ΔN = DH · cos(Az)
+
+2.1 Observações Instrumentais Brutas e Reduções Geométricas:
++----+--------------+-------+--------------+--------------+----------+--------+--------+----------+----------+--------------+
+| N° | De -> Para   | Ré    | Âng. Hz (AH) | Âng. Zen (Z) | DI (m)   | HI (m) | AP (m) | DH (m)   | ΔZ (m)   | Azimute Vante|
++----+--------------+-------+--------------+--------------+----------+--------+--------+----------+----------+--------------+
+|  1 | E1 -> P1     | E4    | 346°53'04.9" |  90°01'07.0" |  66.3220 | 1.5210 | 1.5800 |  66.3225 |  -0.0942 | 325°55'45.9" |
+|  2 | P1 -> P2     | E1    |  37°22'54.1" |  90°26'34.1" |  17.2880 | 1.6210 | 1.5800 |  17.2878 |  -0.1165 | 183°18'40.1" |
+|  3 | P2 -> E1     | P1    | 131°19'37.9" |  89°43'32.9" |  53.6230 | 1.5410 | 1.5800 |  53.6236 |   0.2031 | 134°38'18.0" |
++----+--------------+-------+--------------+--------------+----------+--------+--------+----------+----------+--------------+
+Convenções: AH = Ângulo Horizontal | Z = Ângulo Zenital | DI = Distância Inclinada | DH = Distância Horizontal | HI = Altura Instrumento | AP = Altura Prisma
+Perímetro Total Desenvolvido: 137.2339 m
+
+2.2 Transporte de Coordenadas Cartesianas Brutas:
++----+---------+---------------+---------------+---------------+---------------+---------------+
+| N° | Vértice | ΔEste Bruto(m)| ΔNorte Brut(m)| Este Bruta(m) | Norte Bruta(m)| Cota Bruta(m) |
++----+---------+---------------+---------------+---------------+---------------+---------------+
+|  0 | E1      |           --- |           --- |   722020.7120 |  7702635.7870 |      651.9340 |
+|  1 | P1      |      -37.1548 |       54.9381 |   721983.5572 |  7702690.7251 |      651.8398 |
+|  2 | P2      |       -0.9985 |      -17.2589 |   721982.5587 |  7702673.4662 |      651.7233 |
+|  3 | E1      |       38.1562 |      -37.6775 |   722020.7150 |  7702635.7887 |      651.9264 |
++----+---------+---------------+---------------+---------------+---------------+---------------+
+
+========================================================================================================================
+CAPÍTULO 3: MEMÓRIA ANALÍTICA DE AJUSTAMENTO E RATEIO DE ERROS
+========================================================================================================================
+Estratégia Aplicada: SEM COMPENSAÇÃO (POLIGONAL FECHADA — REPROVADA NA NORMA)
+Norma de Referência: NBR 13133:2021 (Vigente)
+Status Normativo:    NÃO COMPENSADO
+Critério Angular:    Ta = (3 * 5" * √4) + 10"
+Critério Linear:     TP = L / 12000 (Item 5.6.6)
+
+3.1 Fechamento Linear e Angular (poligonal rejeitada antes do ajustamento):
+  * Fechamento Angular:     fa = 00°01'09.8" (Admissível Ta = 40.00") -> REPROVADO
+  * Fechamento Linear (diagnóstico): fL = 0.0135 m (Admissível TL = 0.0114 m) -> REPROVADO
+  (Ajustamento não executado: coordenadas mantidas brutas, sem compensação.)
+
+
+NOTA PERICIAL NORMATIVA:
+Os valores numéricos de fechamento linear e angular apresentados neste laudo foram
+formatados nas unidades [Milimetros / Segundos] conforme preferência do projeto.
+A avaliação de conformidade seguiu os parâmetros da NBR 13.133 para a Classe: Poligonal Principal (PP)
+(p = 5.0", Ca = 10.0", razão de referência linear 1:12 000).
+Critério de Avaliação Linear: Fechamento linear relativo — erro de fechamento linear após a
+compensação angular comparado ao limite L / 12 000 (NBR 13133:2021, itens 5.6.5 b e 5.6.6 b).
+================================================================================
