@@ -119,7 +119,7 @@ namespace TopoGente.Test
             est2.AdicionarVisada(new LeituraEstacaoTotal { EstacaoOcupada = "E2", PontoVisado = "70", Tipo = TipoLeitura.Irradiacao, OrdemArquivo = 21 });
 
             var est3 = new Estacao { Nome = "E1", NumeroSessao = 2, AlturaInstrumento = 1.480 };
-            est3.AdicionarVisada(new LeituraEstacaoTotal { EstacaoOcupada = "E1", PontoVisado = "E4", Tipo = TipoLeitura.Re, Purpose = "re", OrdemArquivo = 30 });
+            est3.AdicionarVisada(new LeituraEstacaoTotal { EstacaoOcupada = "E1", PontoVisado = "E4", Tipo = TipoLeitura.Poligonal, Purpose = "vante", OrdemArquivo = 30 });
 
             var estacoes = new List<Estacao> { est1, est2, est3 };
 

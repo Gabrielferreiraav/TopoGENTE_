@@ -47,6 +47,12 @@ namespace TopoGente.Core.Entities
         public ModoAvaliacaoLinearEnum ModoAvaliacaoLinearUtilizado { get; set; } = ModoAvaliacaoLinearEnum.AmbosRigorosoNBR;
         public bool AltimetricoConforme { get; set; } = true;
 
+        public EdicaoNorma13133Enum EdicaoNorma => ToleranciasAplicadas?.EdicaoNorma ?? EdicaoNorma13133Enum.Nbr13133_2021;
+        public string NomeNormaAplicada => ToleranciasAplicadas?.ObterStrategy().NomeExibicao ?? "NBR 13.133:2021";
+        public string FormulaAngularDescritiva => ToleranciasAplicadas?.ObterStrategy().ObterFormulaAngularFormatada(1, ToleranciasAplicadas) ?? string.Empty;
+        public string FormulaLinearDescritiva => ToleranciasAplicadas?.ObterStrategy().ObterFormulaLinearFormatada(1000.0, ToleranciasAplicadas) ?? string.Empty;
+        public string FormulaAltimetricaDescritiva => ToleranciasAplicadas?.ObterStrategy().ObterFormulaAltimetricaFormatada(1000.0, ToleranciasAplicadas) ?? string.Empty;
+
         public bool TodosChecksConformes =>
             (Checks == null || Checks.TrueForAll(c => !c.ExcedeuDeltaXY && !c.ExcedeuDeltaZ)) &&
             AngularConforme &&

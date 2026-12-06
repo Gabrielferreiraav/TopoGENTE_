@@ -207,6 +207,18 @@ namespace TopoGente.Core.Strategies
         private static (List<PontoCoordenada> pontos, double perimetroTotal) TransportarAnalitico(
             CompensacaoPoligonalInputDTO entrada)
         {
+            if (PoligonalBrutaCorrespondeAEntrada(entrada))
+            {
+                double perimetroBruto = 0.0;
+                foreach (var leitura in entrada.Leituras)
+                {
+                    perimetroBruto += GeometriaTopograficaHelper.CalcularDistanciaHorizontal(
+                        leitura.DistanciaInclinada, leitura.AnguloVertical);
+                }
+
+                return (entrada.PoligonalBruta, perimetroBruto);
+            }
+
             var pontos = new List<PontoCoordenada>
             {
                 new PontoCoordenada
@@ -255,6 +267,21 @@ namespace TopoGente.Core.Strategies
             }
 
             return (pontos, perimetroTotal);
+        }
+
+        private static bool PoligonalBrutaCorrespondeAEntrada(CompensacaoPoligonalInputDTO entrada)
+        {
+            if (entrada.PoligonalBruta == null || entrada.PoligonalBruta.Count != entrada.Leituras.Count + 1)
+            {
+                return false;
+            }
+
+            var p0 = entrada.PoligonalBruta[0];
+            return string.Equals(p0.Nome, entrada.PontoPartida.Nome, StringComparison.OrdinalIgnoreCase) &&
+                   Math.Abs(p0.X - entrada.PontoPartida.X) <= EpsilonLinear &&
+                   Math.Abs(p0.Y - entrada.PontoPartida.Y) <= EpsilonLinear &&
+                   Math.Abs(p0.Z - entrada.PontoPartida.Z) <= EpsilonLinear &&
+                   Math.Abs(GeometriaTopograficaHelper.NormalizarErroAngular(p0.AzimuteChegada - entrada.AzimuteInicial)) <= EpsilonAngular;
         }
 
         private static MemorialLancesDto CriarMemorialLances(

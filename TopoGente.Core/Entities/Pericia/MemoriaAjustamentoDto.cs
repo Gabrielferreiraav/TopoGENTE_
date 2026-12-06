@@ -9,6 +9,12 @@ namespace TopoGente.Core.Entities.Pericia
     public sealed record MemoriaAjustamentoDto
     {
         public TipoEstrategiaAjustamento Tipo { get; init; } = TipoEstrategiaAjustamento.SemAjustamento;
+        public TipoCenarioPoligonal CenarioTopologico { get; init; } = TipoCenarioPoligonal.Fechada;
+        public int NumeroEstacoesAngulares { get; init; }
+        public EdicaoNorma13133Enum EdicaoNorma { get; init; } = EdicaoNorma13133Enum.Nbr13133_2021;
+        public string DescricaoNormativa { get; init; } = "NBR 13133:2021 (Vigente)";
+        public string FormulaAngularDescricao { get; init; } = string.Empty;
+        public string FormulaLinearDescricao { get; init; } = string.Empty;
 
         // Grandezas Angulares
         public double ErroFechamentoAngularSegundos { get; init; }

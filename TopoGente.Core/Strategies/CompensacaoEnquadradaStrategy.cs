@@ -256,10 +256,8 @@ namespace TopoGente.Core.Strategies
         private static double CalcularErroAngularEnquadrada(CompensacaoPoligonalInputDTO entrada)
         {
             double azimuteCalculadoFinal = entrada.PoligonalBruta[^1].AzimuteChegada;
-            double azimuteCalculadoChegada = Math.Abs(entrada.AnguloFechamento) > 0.0001
-                ? GeometriaTopograficaHelper.Normalizar360(
-                    GeometriaTopograficaHelper.Normalizar360(azimuteCalculadoFinal + 180) + entrada.AnguloFechamento)
-                : GeometriaTopograficaHelper.Normalizar360(azimuteCalculadoFinal + 180);
+            double azimuteCalculadoChegada = GeometriaTopograficaHelper.Normalizar360(
+                GeometriaTopograficaHelper.Normalizar360(azimuteCalculadoFinal + 180) + entrada.AnguloFechamento);
 
             return GeometriaTopograficaHelper.NormalizarErroAngular(
                 azimuteCalculadoChegada - entrada.AzimuteChegada.GetValueOrDefault());

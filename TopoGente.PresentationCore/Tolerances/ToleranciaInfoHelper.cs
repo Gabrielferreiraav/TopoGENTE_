@@ -12,6 +12,24 @@ public static class ToleranciaInfoHelper
 {
     private static readonly Dictionary<PresetToleranciaEnum, ToleranciaPresetInfo> PresetsInfo = new()
     {
+        [PresetToleranciaEnum.PoligonalPrincipalPP] = new(
+            Preset: PresetToleranciaEnum.PoligonalPrincipalPP,
+            Titulo: "Poligonal Principal (PP) — NBR 13.133:2021 (Vigente)",
+            NomeExibicao: "Poligonal Principal (PP)",
+            ParametrosResumo: "p ≤ 5'' | 1/P = 1:12.000 | Tα = (3·p·√n) + 10'' | Tz = 120 mm·√K",
+            Descricao: "Poligonal de apoio planimétrico fundamental segundo a ABNT NBR 13.133:2021 (Tabela 4 e 5). Exige estação total classe 1 ou 2 (precisão p ≤ 5''), medições em duas posições de luneta (PD e PE). Tolerância angular Tα = (3·p·√n) + 10'', tolerância linear relativa mínima de 1:12.000 e altimetria de 120 mm·√K.",
+            Aplicacoes: "• Implantação e adensamento da rede de apoio topográfico georreferenciado municipal/estadual.\n• Projetos executivos de engenharia civil, infraestrutura rodoviária e urbana.\n• Regularização fundiária (REURB), loteamentos e cadastros multifinalitários.\n• Apoio fundamental para laudos periciais demarcatórios judiciais."
+        ),
+
+        [PresetToleranciaEnum.PoligonalSecundariaPS] = new(
+            Preset: PresetToleranciaEnum.PoligonalSecundariaPS,
+            Titulo: "Poligonal Secundária (PS) — NBR 13.133:2021 (Vigente)",
+            NomeExibicao: "Poligonal Secundária (PS)",
+            ParametrosResumo: "p ≤ 10'' | 1/P = 1:12.000 | Tα = (3·p·√n) + 10'' | Tz = 200 mm·√K",
+            Descricao: "Poligonal de detalhamento vinculada à poligonal principal segundo a ABNT NBR 13.133:2021 (Tabela 4 e 5). Permite estação total classe 3 (precisão p ≤ 10''). Aplica tolerância angular Tα = (3·p·√n) + 10'', tolerância linear mínima de 1:12.000 e altimetria de 200 mm·√K.",
+            Aplicacoes: "• Poligonais secundárias de amarração vinculadas aos vértices da poligonal principal (PP).\n• Detalhamento planialtimétrico cadastral de quadras e divisas de glebas secundárias.\n• Apoio para irradiações de detalhes de engenharia e cadastro físico."
+        ),
+
         [PresetToleranciaEnum.ClasseIP] = new(
             Preset: PresetToleranciaEnum.ClasseIP,
             Titulo: "Classe I P — Alta Precisão (Adensamento Geodésico e Monitoramento)",
@@ -108,11 +126,37 @@ public static class ToleranciaInfoHelper
 
     public static ToleranciaPresetInfo ObterInfo(PresetToleranciaEnum preset)
     {
-        return PresetsInfo.TryGetValue(preset, out var info) ? info : PresetsInfo[PresetToleranciaEnum.ClasseIIP];
+        return PresetsInfo.TryGetValue(preset, out var info) ? info : PresetsInfo[PresetToleranciaEnum.PoligonalPrincipalPP];
     }
 
     public static ModoAvaliacaoLinearInfo ObterInfoModo(ModoAvaliacaoLinearEnum modo)
     {
         return ModosInfo.TryGetValue(modo, out var info) ? info : ModosInfo[ModoAvaliacaoLinearEnum.AmbosRigorosoNBR];
+    }
+
+    public static IReadOnlyList<PresetToleranciaEnum> ObterPresetsPorNorma(EdicaoNorma13133Enum norma)
+    {
+        return norma switch
+        {
+            EdicaoNorma13133Enum.Nbr13133_2021 => new[]
+            {
+                PresetToleranciaEnum.PoligonalPrincipalPP,
+                PresetToleranciaEnum.PoligonalSecundariaPS
+            },
+            EdicaoNorma13133Enum.Nbr13133_1994 => new[]
+            {
+                PresetToleranciaEnum.ClasseIP,
+                PresetToleranciaEnum.ClasseIIP,
+                PresetToleranciaEnum.ClasseIIIP,
+                PresetToleranciaEnum.ClasseIVP,
+                PresetToleranciaEnum.ClasseVP,
+                PresetToleranciaEnum.PoligonalTrigonometrica
+            },
+            EdicaoNorma13133Enum.Personalizado => new[]
+            {
+                PresetToleranciaEnum.Personalizado
+            },
+            _ => new[] { PresetToleranciaEnum.PoligonalPrincipalPP }
+        };
     }
 }

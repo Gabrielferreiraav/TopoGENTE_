@@ -894,502 +894,406 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
 
 
-        // === Tolerâncias Customizáveis NBR 13.133 (Módulo 2) ===
+        // === Tolerâncias Normativas (NBR 13.133:2021 / NBR 13.133:1994 / Personalizado) ===
 
-        private PresetToleranciaEnum _presetToleranciaSelecionado = PresetToleranciaEnum.ClasseIIP;
-
-        public PresetToleranciaEnum PresetToleranciaSelecionado
-
+        private EdicaoNorma13133Enum _edicaoNormaSelecionada = EdicaoNorma13133Enum.Nbr13133_2021;
+        public EdicaoNorma13133Enum EdicaoNormaSelecionada
         {
-
-            get => _presetToleranciaSelecionado;
-
+            get => _edicaoNormaSelecionada;
             set
-
             {
-
-                if (SetProperty(ref _presetToleranciaSelecionado, value))
-
+                if (SetProperty(ref _edicaoNormaSelecionada, value))
                 {
-
-                    AplicarPresetTolerancia(value);
-
-                    RecalcularLaudoQa();
-
+                    SelecionarEdicaoNorma(value);
                 }
-
             }
-
         }
 
+        public bool IsNorma2021Ativa
+        {
+            get => _edicaoNormaSelecionada == EdicaoNorma13133Enum.Nbr13133_2021;
+            set
+            {
+                if (value && _edicaoNormaSelecionada != EdicaoNorma13133Enum.Nbr13133_2021)
+                {
+                    EdicaoNormaSelecionada = EdicaoNorma13133Enum.Nbr13133_2021;
+                }
+            }
+        }
 
+        public bool IsNorma1994Ativa
+        {
+            get => _edicaoNormaSelecionada == EdicaoNorma13133Enum.Nbr13133_1994;
+            set
+            {
+                if (value && _edicaoNormaSelecionada != EdicaoNorma13133Enum.Nbr13133_1994)
+                {
+                    EdicaoNormaSelecionada = EdicaoNorma13133Enum.Nbr13133_1994;
+                }
+            }
+        }
 
-        public IReadOnlyList<PresetToleranciaEnum> PresetsToleranciaDisponiveis { get; } =
+        public bool IsNormaPersonalizadaAtiva
+        {
+            get => _edicaoNormaSelecionada == EdicaoNorma13133Enum.Personalizado;
+            set
+            {
+                if (value && _edicaoNormaSelecionada != EdicaoNorma13133Enum.Personalizado)
+                {
+                    EdicaoNormaSelecionada = EdicaoNorma13133Enum.Personalizado;
+                }
+            }
+        }
 
-            Enum.GetValues<PresetToleranciaEnum>();
+        public bool ExibirCamposLegados1994 => _edicaoNormaSelecionada == EdicaoNorma13133Enum.Nbr13133_1994;
+        public bool ExibirCamposNorma2021 => _edicaoNormaSelecionada == EdicaoNorma13133Enum.Nbr13133_2021;
+        public bool ExibirCamposNorma2021OuPersonalizada => _edicaoNormaSelecionada != EdicaoNorma13133Enum.Nbr13133_1994;
+        public bool IsNormaCustomizavel => _edicaoNormaSelecionada == EdicaoNorma13133Enum.Personalizado;
 
+        private PresetToleranciaEnum _presetToleranciaSelecionado = PresetToleranciaEnum.PoligonalPrincipalPP;
+        public PresetToleranciaEnum PresetToleranciaSelecionado
+        {
+            get => _presetToleranciaSelecionado;
+            set
+            {
+                if (SetProperty(ref _presetToleranciaSelecionado, value))
+                {
+                    AplicarPresetTolerancia(value);
+                    RecalcularLaudoQa();
+                }
+            }
+        }
 
+        public IReadOnlyList<PresetToleranciaEnum> PresetsToleranciaDisponiveis =>
+            ToleranciaInfoHelper.ObterPresetsPorNorma(_edicaoNormaSelecionada);
+
+        private double _toleranciaPrecisaoP = 5.0;
+        public double ToleranciaPrecisaoP
+        {
+            get => _toleranciaPrecisaoP;
+            set
+            {
+                if (SetProperty(ref _toleranciaPrecisaoP, value) && !EstaAtualizandoInternamente)
+                {
+                    _toleranciaB = 3.0 * _toleranciaPrecisaoP;
+                    _toleranciaSigmaA = _toleranciaPrecisaoP;
+                    OnPropertyChanged(nameof(ToleranciaB));
+                    OnPropertyChanged(nameof(ToleranciaSigmaA));
+                    AjustarParaPresetPersonalizado();
+                    RecalcularLaudoQa();
+                }
+            }
+        }
 
         private double _toleranciaB = 15.0;
-
         public double ToleranciaB
-
         {
-
             get => _toleranciaB;
-
             set
-
             {
-
                 if (SetProperty(ref _toleranciaB, value))
-
                 {
-
-                    if (!_atualizandoPresetInternamente)
-
+                    if (!EstaAtualizandoInternamente)
                     {
-
-                        _toleranciaSigmaA = _toleranciaB / Math.Max(0.1, _toleranciaK);
-
-                        OnPropertyChanged(nameof(ToleranciaSigmaA));
+                        if (_edicaoNormaSelecionada == EdicaoNorma13133Enum.Nbr13133_2021 || _edicaoNormaSelecionada == EdicaoNorma13133Enum.Personalizado)
+                        {
+                            _toleranciaPrecisaoP = _toleranciaB / 3.0;
+                            OnPropertyChanged(nameof(ToleranciaPrecisaoP));
+                        }
+                        else
+                        {
+                            _toleranciaSigmaA = _toleranciaB / Math.Max(0.1, _toleranciaK);
+                            OnPropertyChanged(nameof(ToleranciaSigmaA));
+                        }
 
                         AjustarParaPresetPersonalizado();
-
                         RecalcularLaudoQa();
-
                     }
-
                 }
-
             }
-
         }
 
-
-
-        private double _toleranciaK = 2.0;
-
+        private double _toleranciaK = 3.0;
         public double ToleranciaK
-
         {
-
             get => _toleranciaK;
-
             set
-
             {
-
                 if (SetProperty(ref _toleranciaK, value))
-
                 {
-
-                    if (!_atualizandoPresetInternamente)
-
+                    if (!EstaAtualizandoInternamente)
                     {
-
                         _toleranciaSigmaA = _toleranciaB / Math.Max(0.1, _toleranciaK);
-
                         OnPropertyChanged(nameof(ToleranciaSigmaA));
-
                         AjustarParaPresetPersonalizado();
-
                         RecalcularLaudoQa();
-
                     }
-
                 }
-
             }
-
         }
 
-
-
-        private double _toleranciaSigmaA = 7.5;
-
+        private double _toleranciaSigmaA = 5.0;
         public double ToleranciaSigmaA
-
         {
-
             get => _toleranciaSigmaA;
-
             set
-
             {
-
                 if (SetProperty(ref _toleranciaSigmaA, value))
-
                 {
-
-                    if (!_atualizandoPresetInternamente)
-
+                    if (!EstaAtualizandoInternamente)
                     {
-
                         _toleranciaB = _toleranciaK * _toleranciaSigmaA;
-
                         OnPropertyChanged(nameof(ToleranciaB));
-
                         AjustarParaPresetPersonalizado();
-
                         RecalcularLaudoQa();
-
                     }
-
                 }
-
             }
-
         }
 
-
-
-        private double _toleranciaTermoCentragemCa = 0.0;
-
+        private double _toleranciaTermoCentragemCa = 10.0;
         public double ToleranciaTermoCentragemCa
-
         {
-
             get => _toleranciaTermoCentragemCa;
-
             set
-
             {
-
-                if (SetProperty(ref _toleranciaTermoCentragemCa, value) && !_atualizandoPresetInternamente)
-
+                if (SetProperty(ref _toleranciaTermoCentragemCa, value) && !EstaAtualizandoInternamente)
                 {
-
                     AjustarParaPresetPersonalizado();
-
                     RecalcularLaudoQa();
-
                 }
-
             }
-
         }
 
-
-
-        private int _toleranciaDenominadorLinear = 5000;
-
+        private int _toleranciaDenominadorLinear = 12000;
         public int ToleranciaDenominadorLinear
-
         {
-
             get => _toleranciaDenominadorLinear;
-
             set
-
             {
-
-                if (SetProperty(ref _toleranciaDenominadorLinear, value) && !_atualizandoPresetInternamente)
-
+                if (SetProperty(ref _toleranciaDenominadorLinear, value) && !EstaAtualizandoInternamente)
                 {
-
                     AjustarParaPresetPersonalizado();
-
                     RecalcularLaudoQa();
-
                 }
-
             }
-
         }
 
-
-
-        private double _toleranciaC = 3.0;
-
+        private double _toleranciaC = 120.0;
         public double ToleranciaC
-
         {
-
             get => _toleranciaC;
-
             set
-
             {
-
-                if (SetProperty(ref _toleranciaC, value) && !_atualizandoPresetInternamente)
-
+                if (SetProperty(ref _toleranciaC, value) && !EstaAtualizandoInternamente)
                 {
-
                     AjustarParaPresetPersonalizado();
-
                     RecalcularLaudoQa();
-
                 }
-
             }
-
         }
-
-
 
         private double _toleranciaCheckDeltaXY = 0.01;
-
         public double ToleranciaCheckDeltaXY
-
         {
-
             get => _toleranciaCheckDeltaXY;
-
             set
-
             {
-
-                if (SetProperty(ref _toleranciaCheckDeltaXY, value) && !_atualizandoPresetInternamente)
-
+                if (SetProperty(ref _toleranciaCheckDeltaXY, value) && !EstaAtualizandoInternamente)
                 {
-
                     AjustarParaPresetPersonalizado();
-
                     RecalcularLaudoQa();
-
                 }
-
             }
-
         }
 
-
-
-        private double _toleranciaCheckDeltaZ = 0.02;
-
+        private double _toleranciaCheckDeltaZ = 0.015;
         public double ToleranciaCheckDeltaZ
-
         {
-
             get => _toleranciaCheckDeltaZ;
-
             set
-
             {
-
-                if (SetProperty(ref _toleranciaCheckDeltaZ, value) && !_atualizandoPresetInternamente)
-
+                if (SetProperty(ref _toleranciaCheckDeltaZ, value) && !EstaAtualizandoInternamente)
                 {
-
                     AjustarParaPresetPersonalizado();
-
                     RecalcularLaudoQa();
-
                 }
-
             }
-
         }
 
-
-
-        private double _toleranciaCLinear = 0.0030;
-
+        private double _toleranciaCLinear = 0.0;
         public double ToleranciaCLinear
-
         {
-
             get => _toleranciaCLinear;
-
             set
-
             {
-
-                if (SetProperty(ref _toleranciaCLinear, value) && !_atualizandoPresetInternamente)
-
+                if (SetProperty(ref _toleranciaCLinear, value) && !EstaAtualizandoInternamente)
                 {
-
                     AjustarParaPresetPersonalizado();
-
                     RecalcularLaudoQa();
-
                 }
-
             }
-
         }
 
-
-
-        private double _toleranciaDLinear = 0.30;
-
+        private double _toleranciaDLinear = 0.0;
         public double ToleranciaDLinear
-
         {
-
             get => _toleranciaDLinear;
-
             set
-
             {
-
-                if (SetProperty(ref _toleranciaDLinear, value) && !_atualizandoPresetInternamente)
-
+                if (SetProperty(ref _toleranciaDLinear, value) && !EstaAtualizandoInternamente)
                 {
-
                     AjustarParaPresetPersonalizado();
-
                     RecalcularLaudoQa();
-
                 }
-
             }
-
         }
 
-
-
-        private ModoAvaliacaoLinearEnum _modoAvaliacaoLinearSelecionado = ModoAvaliacaoLinearEnum.AmbosRigorosoNBR;
-
+        private ModoAvaliacaoLinearEnum _modoAvaliacaoLinearSelecionado = ModoAvaliacaoLinearEnum.ApenasRelativo;
         public ModoAvaliacaoLinearEnum ModoAvaliacaoLinearSelecionado
-
         {
-
             get => _modoAvaliacaoLinearSelecionado;
-
             set
-
             {
-
-                if (SetProperty(ref _modoAvaliacaoLinearSelecionado, value) && !_atualizandoPresetInternamente)
-
+                if (SetProperty(ref _modoAvaliacaoLinearSelecionado, value) && !EstaAtualizandoInternamente)
                 {
-
                     RecalcularLaudoQa();
-
                 }
-
             }
-
         }
 
         public IReadOnlyList<ModoAvaliacaoLinearEnum> ModosAvaliacaoLinearDisponiveis { get; } =
-
             Enum.GetValues<ModoAvaliacaoLinearEnum>();
 
-
-
         public ParametrosTolerancia ToleranciasAtuais => new()
-
         {
-
+            EdicaoNorma = _edicaoNormaSelecionada,
+            PrecisaoInstrumentoP = _toleranciaPrecisaoP,
             FactorK = _toleranciaK,
-
             CoeficienteAngularB = _toleranciaB,
-
             SigmaA = _toleranciaSigmaA,
-
             TermoCentragemCa = _toleranciaTermoCentragemCa,
-
             DenominadorPrecisaoLinear = Math.Max(1, _toleranciaDenominadorLinear),
-
             ErroLinearConstanteC = _toleranciaCLinear,
-
             CoeficienteLinearD = _toleranciaDLinear,
-
             C = _toleranciaC,
-
             ModoAvaliacaoLinear = _modoAvaliacaoLinearSelecionado,
-
             ToleranciaCheckDeltaXY = _toleranciaCheckDeltaXY,
-
             ToleranciaCheckDeltaZ = _toleranciaCheckDeltaZ,
-
             Preset = _presetToleranciaSelecionado
-
         };
 
+        private int _profundidadeAtualizacaoInterna;
+        private bool EstaAtualizandoInternamente => _profundidadeAtualizacaoInterna > 0;
 
-
-        private bool _atualizandoPresetInternamente;
-
-        private void AplicarPresetTolerancia(PresetToleranciaEnum preset)
-
+        private void SelecionarEdicaoNorma(EdicaoNorma13133Enum norma)
         {
+            var normaAnterior = _edicaoNormaSelecionada;
+            _edicaoNormaSelecionada = norma;
+            OnPropertyChanged(nameof(EdicaoNormaSelecionada));
+            OnPropertyChanged(nameof(IsNorma2021Ativa));
+            OnPropertyChanged(nameof(IsNorma1994Ativa));
+            OnPropertyChanged(nameof(IsNormaPersonalizadaAtiva));
+            OnPropertyChanged(nameof(ExibirCamposLegados1994));
+            OnPropertyChanged(nameof(ExibirCamposNorma2021));
+            OnPropertyChanged(nameof(ExibirCamposNorma2021OuPersonalizada));
+            OnPropertyChanged(nameof(IsNormaCustomizavel));
+            OnPropertyChanged(nameof(PresetsToleranciaDisponiveis));
 
-            if (preset == PresetToleranciaEnum.Personalizado) return;
-
-
-
-            _atualizandoPresetInternamente = true;
-
-            try
-
+            var defaultPreset = norma switch
             {
+                EdicaoNorma13133Enum.Nbr13133_2021 => PresetToleranciaEnum.PoligonalPrincipalPP,
+                EdicaoNorma13133Enum.Nbr13133_1994 => PresetToleranciaEnum.ClasseIIP,
+                EdicaoNorma13133Enum.Personalizado => PresetToleranciaEnum.Personalizado,
+                _ => PresetToleranciaEnum.PoligonalPrincipalPP
+            };
 
-                var basePreset = preset switch
-
+            if (defaultPreset == PresetToleranciaEnum.Personalizado)
+            {
+                if (normaAnterior == EdicaoNorma13133Enum.Nbr13133_1994)
                 {
-
-                    PresetToleranciaEnum.ClasseIP => ParametrosTolerancia.ClasseIP,
-
-                    PresetToleranciaEnum.ClasseIIP => ParametrosTolerancia.ClasseIIP,
-
-                    PresetToleranciaEnum.ClasseIIIP => ParametrosTolerancia.ClasseIIIP,
-
-                    PresetToleranciaEnum.ClasseIVP => ParametrosTolerancia.ClasseIVP,
-
-                    PresetToleranciaEnum.ClasseVP => ParametrosTolerancia.ClasseVP,
-
-                    PresetToleranciaEnum.PoligonalTrigonometrica => ParametrosTolerancia.PoligonalTrigonometrica,
-
-                    _ => ParametrosTolerancia.ClasseIIP
-
-                };
-
-
-
-                ToleranciaK = basePreset.FactorK;
-
-                ToleranciaB = basePreset.CoeficienteAngularB;
-
-                ToleranciaSigmaA = basePreset.SigmaA;
-
-                ToleranciaTermoCentragemCa = basePreset.TermoCentragemCa;
-
-                ToleranciaDenominadorLinear = basePreset.DenominadorPrecisaoLinear;
-
-                ToleranciaCLinear = basePreset.ErroLinearConstanteC;
-
-                ToleranciaDLinear = basePreset.CoeficienteLinearD;
-
-                ToleranciaC = basePreset.C;
-
-                ToleranciaCheckDeltaXY = basePreset.ToleranciaCheckDeltaXY;
-
-                ToleranciaCheckDeltaZ = basePreset.ToleranciaCheckDeltaZ;
-
-                ModoAvaliacaoLinearSelecionado = basePreset.ModoAvaliacaoLinear;
-
+                    AplicarPresetTolerancia(PresetToleranciaEnum.PoligonalPrincipalPP);
+                    _edicaoNormaSelecionada = EdicaoNorma13133Enum.Personalizado;
+                    OnPropertyChanged(nameof(EdicaoNormaSelecionada));
+                }
+                _presetToleranciaSelecionado = PresetToleranciaEnum.Personalizado;
+                OnPropertyChanged(nameof(PresetToleranciaSelecionado));
             }
-
-            finally
-
+            else
             {
-
-                _atualizandoPresetInternamente = false;
-
+                PresetToleranciaSelecionado = defaultPreset;
             }
 
+            RecalcularLaudoQa();
         }
 
+        private void AplicarPresetTolerancia(PresetToleranciaEnum preset)
+        {
+            if (preset == PresetToleranciaEnum.Personalizado) return;
 
+            _profundidadeAtualizacaoInterna++;
+            try
+            {
+                var basePreset = preset switch
+                {
+                    PresetToleranciaEnum.PoligonalPrincipalPP => ParametrosTolerancia.PoligonalPrincipalPP,
+                    PresetToleranciaEnum.PoligonalSecundariaPS => ParametrosTolerancia.PoligonalSecundariaPS,
+                    PresetToleranciaEnum.ClasseIP => ParametrosTolerancia.ClasseIP,
+                    PresetToleranciaEnum.ClasseIIP => ParametrosTolerancia.ClasseIIP,
+                    PresetToleranciaEnum.ClasseIIIP => ParametrosTolerancia.ClasseIIIP,
+                    PresetToleranciaEnum.ClasseIVP => ParametrosTolerancia.ClasseIVP,
+                    PresetToleranciaEnum.ClasseVP => ParametrosTolerancia.ClasseVP,
+                    PresetToleranciaEnum.PoligonalTrigonometrica => ParametrosTolerancia.PoligonalTrigonometrica,
+                    _ => ParametrosTolerancia.PoligonalPrincipalPP
+                };
+
+                _edicaoNormaSelecionada = basePreset.EdicaoNorma;
+                OnPropertyChanged(nameof(EdicaoNormaSelecionada));
+                OnPropertyChanged(nameof(IsNorma2021Ativa));
+                OnPropertyChanged(nameof(IsNorma1994Ativa));
+                OnPropertyChanged(nameof(IsNormaPersonalizadaAtiva));
+                OnPropertyChanged(nameof(ExibirCamposLegados1994));
+                OnPropertyChanged(nameof(ExibirCamposNorma2021));
+                OnPropertyChanged(nameof(ExibirCamposNorma2021OuPersonalizada));
+                OnPropertyChanged(nameof(IsNormaCustomizavel));
+                OnPropertyChanged(nameof(PresetsToleranciaDisponiveis));
+
+                ToleranciaPrecisaoP = basePreset.PrecisaoInstrumentoP;
+                ToleranciaK = basePreset.FactorK;
+                ToleranciaB = basePreset.CoeficienteAngularB;
+                ToleranciaSigmaA = basePreset.SigmaA;
+                ToleranciaTermoCentragemCa = basePreset.TermoCentragemCa;
+                ToleranciaDenominadorLinear = basePreset.DenominadorPrecisaoLinear;
+                ToleranciaCLinear = basePreset.ErroLinearConstanteC;
+                ToleranciaDLinear = basePreset.CoeficienteLinearD;
+                ToleranciaC = basePreset.C;
+                ToleranciaCheckDeltaXY = basePreset.ToleranciaCheckDeltaXY;
+                ToleranciaCheckDeltaZ = basePreset.ToleranciaCheckDeltaZ;
+                ModoAvaliacaoLinearSelecionado = basePreset.ModoAvaliacaoLinear;
+            }
+            finally
+            {
+                _profundidadeAtualizacaoInterna = Math.Max(0, _profundidadeAtualizacaoInterna - 1);
+            }
+        }
 
         private void AjustarParaPresetPersonalizado()
-
         {
-
-            if (!_atualizandoPresetInternamente && _presetToleranciaSelecionado != PresetToleranciaEnum.Personalizado)
-
+            if (!EstaAtualizandoInternamente && _presetToleranciaSelecionado != PresetToleranciaEnum.Personalizado)
             {
-
+                _edicaoNormaSelecionada = EdicaoNorma13133Enum.Personalizado;
                 _presetToleranciaSelecionado = PresetToleranciaEnum.Personalizado;
-
+                OnPropertyChanged(nameof(EdicaoNormaSelecionada));
+                OnPropertyChanged(nameof(IsNorma2021Ativa));
+                OnPropertyChanged(nameof(IsNorma1994Ativa));
+                OnPropertyChanged(nameof(IsNormaPersonalizadaAtiva));
+                OnPropertyChanged(nameof(ExibirCamposLegados1994));
+                OnPropertyChanged(nameof(ExibirCamposNorma2021));
+                OnPropertyChanged(nameof(ExibirCamposNorma2021OuPersonalizada));
+                OnPropertyChanged(nameof(IsNormaCustomizavel));
+                OnPropertyChanged(nameof(PresetsToleranciaDisponiveis));
                 OnPropertyChanged(nameof(PresetToleranciaSelecionado));
-
             }
-
         }
 
 
@@ -1423,6 +1327,8 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
 
             RelatorioQaAtual = relatorio;
+            OnPropertyChanged(nameof(TextoStatusBar));
+            NotificarPropriedadesFormatadas();
 
         }
 
@@ -4639,10 +4545,12 @@ private async Task ProcessarAsync()
                 if (projeto.Tolerancias != null)
                 {
                     var tol = projeto.Tolerancias;
-                    _atualizandoPresetInternamente = true;
+                    _profundidadeAtualizacaoInterna++;
                     try
                     {
+                        EdicaoNormaSelecionada = tol.EdicaoNorma;
                         PresetToleranciaSelecionado = tol.Preset;
+                        ToleranciaPrecisaoP = tol.PrecisaoInstrumentoP;
                         ToleranciaB = tol.CoeficienteAngularB;
                         ToleranciaK = tol.FactorK;
                         ToleranciaSigmaA = tol.SigmaA;
@@ -4657,7 +4565,7 @@ private async Task ProcessarAsync()
                     }
                     finally
                     {
-                        _atualizandoPresetInternamente = false;
+                        _profundidadeAtualizacaoInterna = Math.Max(0, _profundidadeAtualizacaoInterna - 1);
                     }
                 }
 
@@ -5011,19 +4919,29 @@ private async Task ProcessarAsync()
 
                 var tol = RelatorioQaAtual.ToleranciasAplicadas;
                 string nomeClasseExibicao = ToleranciaInfoHelper.ObterInfo(tol.Preset)?.NomeExibicao ?? tol.Preset.ToString();
-                sb.AppendLine("FECHAMENTOS E TOLERÂNCIAS NBR 13.133:");
+                bool eh2021 = tol.EdicaoNorma != EdicaoNorma13133Enum.Nbr13133_1994;
+                sb.AppendLine(eh2021 ? "FECHAMENTOS E TOLERÂNCIAS NBR 13.133:2021:" : "FECHAMENTOS E TOLERÂNCIAS NBR 13.133:1994:");
                 sb.AppendLine($"  - Classe Normativa:          {nomeClasseExibicao}");
-                sb.AppendLine($"  - Tolerância Angular Ta:     b = {tol.CoeficienteAngularB:F1}\", Ca = {tol.TermoCentragemCa:F1}\" [Ta = b · √n + Ca]");
-                sb.AppendLine($"  - Parâmetros Estatísticos:   k = {tol.FactorK:F1}, σa = {tol.SigmaA:F1}\"");
-                sb.AppendLine($"  - Denom. Linear Mín. (1/P):  1:{tol.DenominadorPrecisaoLinear}");
-                sb.AppendLine($"  - Limite Linear Absoluto TP: c = {tol.ErroLinearConstanteC:F4} m, d = {tol.CoeficienteLinearD:F2} m/√km [TP = c + d · √L_km]");
+                if (eh2021)
+                {
+                    sb.AppendLine($"  - Tolerância Angular Ta:     p = {tol.PrecisaoInstrumentoP:F1}\", Ca = {tol.TermoCentragemCa:F1}\" [Ta = (3 · p · √n) + Ca]");
+                    sb.AppendLine($"  - Denom. Linear Mín. (1/P):  1:{tol.DenominadorPrecisaoLinear} [TP = L / {tol.DenominadorPrecisaoLinear} (Item 5.6.6)]");
+                }
+                else
+                {
+                    sb.AppendLine($"  - Tolerância Angular Ta:     b = {tol.CoeficienteAngularB:F1}\", Ca = {tol.TermoCentragemCa:F1}\" [Ta = b · √n + Ca]");
+                    sb.AppendLine($"  - Parâmetros Estatísticos:   k = {tol.FactorK:F1}, σa = {tol.SigmaA:F1}\"");
+                    sb.AppendLine($"  - Denom. Linear Mín. (1/P):  1:{tol.DenominadorPrecisaoLinear}");
+                    sb.AppendLine($"  - Limite Linear Absoluto TP: c = {tol.ErroLinearConstanteC:F4} m, d = {tol.CoeficienteLinearD:F2} m/√km [TP = c + d · √L_km]");
+                }
                 sb.AppendLine($"  - Tolerância Altimétrica C:  {tol.C:F1} mm/√km [Tz = (C / 1000) · √L_km]");
                 sb.AppendLine($"  - Tolerâncias de Controle:   dXY = {tol.ToleranciaCheckDeltaXY:F3} m, dZ = {tol.ToleranciaCheckDeltaZ:F3} m");
                 sb.AppendLine($"  - Modo Julgamento Linear:    {RelatorioQaAtual.ModoAvaliacaoLinearUtilizado}");
                 sb.AppendLine();
                 sb.AppendLine("RESULTADOS DA AUDITORIA:");
                 sb.AppendLine($"  - Erro Angular:              {FormatadorUnidades.FormatarAngular(RelatorioQaAtual.ErroAngular, UnidadeAngularSelecionada, 2)} (Admissível: {FormatadorUnidades.FormatarAngular(RelatorioQaAtual.ToleranciaAngularAdmissivel, UnidadeAngularSelecionada, 2)}) | Status: {(RelatorioQaAtual.AngularConforme ? "CONFORME" : "REPROVADO")}");
-                sb.AppendLine($"  - Erro Linear Absoluto:      {FormatadorUnidades.FormatarLinear(RelatorioQaAtual.ErroLinear, UnidadeLinearSelecionada)} (Admissível TP: {FormatadorUnidades.FormatarLinear(RelatorioQaAtual.ToleranciaLinearAbsolutaMetros, UnidadeLinearSelecionada)}) | Status: {(RelatorioQaAtual.AprovadoAbsoluto ? "CONFORME" : "REPROVADO")}");
+                double tpAdmissivel = eh2021 ? RelatorioQaAtual.ToleranciaLinearAdmissivel : RelatorioQaAtual.ToleranciaLinearAbsolutaMetros;
+                sb.AppendLine($"  - Erro Linear Absoluto:      {FormatadorUnidades.FormatarLinear(RelatorioQaAtual.ErroLinear, UnidadeLinearSelecionada)} (Admissível TP: {FormatadorUnidades.FormatarLinear(tpAdmissivel, UnidadeLinearSelecionada)}) | Status: {(RelatorioQaAtual.AprovadoAbsoluto ? "CONFORME" : "REPROVADO")}");
                 sb.AppendLine($"  - Precisão Linear Relativa:  1:{Math.Round(RelatorioQaAtual.PrecisaoLinearObtidaDenominador)} (Mínima: 1:{tol.DenominadorPrecisaoLinear}) | Status: {(RelatorioQaAtual.AprovadoRelativo ? "CONFORME" : "REPROVADO")}");
                 sb.AppendLine($"  - Conformidade Linear Geral: {(RelatorioQaAtual.AprovadoLinearGeral ? "APROVADO" : "REPROVADO")}");
                 sb.AppendLine($"  - Erro Altimétrico:          {FormatadorUnidades.FormatarLinear(RelatorioQaAtual.ErroAltimetrico, UnidadeLinearSelecionada)} (Admissível: {FormatadorUnidades.FormatarLinear(RelatorioQaAtual.ToleranciaAltimetricaAdmissivel, UnidadeLinearSelecionada)}) | Status: {(RelatorioQaAtual.AltimetricoConforme ? "CONFORME" : "REPROVADO")}");
@@ -5034,11 +4952,21 @@ private async Task ProcessarAsync()
 
                 sb.AppendLine($"  - Triângulos TIN (MDT): {TotalTriangulosMdt}");
 
-                sb.AppendLine($"  - Cota Mínima:          {CotaMinimaTerreno:F3} m");
+                double cotaMin = CotaMinimaTerreno;
+                double cotaMax = CotaMaximaTerreno;
+                double desnivel = DesnivelTerreno;
+                if (TotalTriangulosMdt == 0 && _resultadoAtual?.TodosOsPontos != null && _resultadoAtual.TodosOsPontos.Count > 0)
+                {
+                    cotaMin = _resultadoAtual.TodosOsPontos.Min(p => p.Z);
+                    cotaMax = _resultadoAtual.TodosOsPontos.Max(p => p.Z);
+                    desnivel = cotaMax - cotaMin;
+                }
 
-                sb.AppendLine($"  - Cota Máxima:          {CotaMaximaTerreno:F3} m");
+                sb.AppendLine($"  - Cota Mínima:          {cotaMin:F3} m");
 
-                sb.AppendLine($"  - Desnível Total:       {DesnivelTerreno:F3} m");
+                sb.AppendLine($"  - Cota Máxima:          {cotaMax:F3} m");
+
+                sb.AppendLine($"  - Desnível Total:       {desnivel:F3} m");
 
                 sb.AppendLine();
 

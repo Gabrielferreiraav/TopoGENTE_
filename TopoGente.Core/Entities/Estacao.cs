@@ -14,13 +14,15 @@ namespace TopoGente.Core.Entities
 
         public double AlturaInstrumento { get; set; }
 
-        // O compilador sabe em tempo de execução que 'this' é uma Estação.
-        // Ele despacha para o método VisitEstacao do Visitor.
         public void Accept(ITopografiaVisitor visitor)
         {
             visitor.VisitarEstacao(this);
 
-            foreach (var leitura in _leituras)
+            foreach (var leitura in _leituras
+                .Select((leitura, indice) => (leitura, indice))
+                .OrderBy(item => item.leitura.OrdemArquivo)
+                .ThenBy(item => item.indice)
+                .Select(item => item.leitura))
             {
                 leitura.Accept(visitor);
             }
@@ -43,14 +45,14 @@ namespace TopoGente.Core.Entities
 
         public void SubstituirLeitura(string leituraIdAntiga, string novoPontoVisado, double novoAngH, double novoAngV, double novaDistI, double novaAltPrisma, string novaObservacao)
         {
-            var leituraExistente = _leituras.FirstOrDefault(l => l.Id == leituraIdAntiga);
-            if (leituraExistente == null) return; // Retorno silencioso: bloqueia o "Double-Fire" fantasma do WPF.
+            int indiceExistente = _leituras.FindIndex(l => l.Id == leituraIdAntiga);
+            if (indiceExistente < 0) return;
 
-            _leituras.Remove(leituraExistente);
+            var leituraExistente = _leituras[indiceExistente];
 
             var novaLeitura = new LeituraEstacaoTotal
             {
-                Id = Guid.NewGuid().ToString(), // Garantia de novo Fato Físico
+                Id = Guid.NewGuid().ToString(),
                 SetupId = leituraExistente.SetupId,
                 TimeStamp = leituraExistente.TimeStamp,
                 EstacaoOcupada = leituraExistente.EstacaoOcupada,
@@ -58,8 +60,6 @@ namespace TopoGente.Core.Entities
                 OrdemArquivo = leituraExistente.OrdemArquivo,
                 Tipo = leituraExistente.Tipo,
                 Purpose = leituraExistente.Purpose,
-                
-                // Novos valores alterados na UI
                 PontoVisado = novoPontoVisado,
                 AnguloHorizontal = novoAngH,
                 AnguloVertical = novoAngV,
@@ -68,7 +68,7 @@ namespace TopoGente.Core.Entities
                 Observacao = novaObservacao ?? string.Empty
             };
 
-            _leituras.Add(novaLeitura);
+            _leituras[indiceExistente] = novaLeitura;
         }
 
         private readonly List<PontoCoordenada> _pontosCalculados = new();

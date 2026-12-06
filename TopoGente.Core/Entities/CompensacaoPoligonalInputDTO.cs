@@ -14,6 +14,9 @@ namespace TopoGente.Core.Entities
         public double? AzimuteChegada { get; init; }
 
         public double AnguloFechamento { get; init; }
+        public int NumeroEstacoesAngulares { get; init; }
+        public bool? PossuiVisadaFechamentoExterna { get; init; }
+        public IReadOnlyList<(double DistanciaHorizontal, double Desnivel)>? ReducoesReciprocas { get; init; }
         public List<LeituraEstacaoTotal> Leituras { get; init; } = new();
         public List<PontoCoordenada> PoligonalBruta { get; init; } = new();
     }

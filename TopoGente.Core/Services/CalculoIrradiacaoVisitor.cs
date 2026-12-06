@@ -12,6 +12,10 @@ namespace TopoGente.Core.Services
         // Estado local acumulado durante o percurso da estrutura 
         private PontoCoordenada? _estacaoAtual;
         private Estacao? _estacaoBase;
+        private string? _nomeEstacaoAnterior;
+        private double _hiEstacaoAnterior;
+        private int _sessaoEstacaoAnterior;
+        private string? _setupIdVigente;
         private double? _azimuteReVigente;
         private double? _anguloHorizontalReVigente;
         private readonly double _azimuteInicial;
@@ -34,25 +38,45 @@ namespace TopoGente.Core.Services
 
         public void VisitarEstacao(Estacao estacao)
         {
-            _estacaoBase = estacao;
+            bool mesmoBlocoConsecutivo = _nomeEstacaoAnterior != null &&
+                string.Equals(_nomeEstacaoAnterior, estacao.Nome, StringComparison.OrdinalIgnoreCase) &&
+                Math.Abs(_hiEstacaoAnterior - estacao.AlturaInstrumento) <= 1e-6 &&
+                _sessaoEstacaoAnterior == estacao.NumeroSessao;
 
-            // O visitante acessa no Nó. Atualiza o contexto espacial buscando a coordenada compensada.
+            _estacaoBase = estacao;
+            _nomeEstacaoAnterior = estacao.Nome;
+            _hiEstacaoAnterior = estacao.AlturaInstrumento;
+            _sessaoEstacaoAnterior = estacao.NumeroSessao;
+
             if (_pontosCompensados.TryGetValue(estacao.Nome, out var pontoCalculado))
                 _estacaoAtual = pontoCalculado;
             else
                 _estacaoAtual = null;
 
-            // A cada nova ocupação de estação, a orientação de ré anterior é descartada
-            _azimuteReVigente = null;
-            _anguloHorizontalReVigente = null;
+            if (!mesmoBlocoConsecutivo)
+            {
+                _azimuteReVigente = null;
+                _anguloHorizontalReVigente = null;
+                _setupIdVigente = null;
+            }
         }
 
         public void VisitarLeitura(LeituraEstacaoTotal leitura)
         {
-            //  se a estação atual for inválida, ele não opera
             if (_estacaoAtual == null) return;
 
-            // O Double-Dispatch auto-seleciona a operação.
+            if (!string.IsNullOrWhiteSpace(leitura.SetupId))
+            {
+                if (!string.IsNullOrWhiteSpace(_setupIdVigente) &&
+                    !string.Equals(_setupIdVigente, leitura.SetupId, StringComparison.Ordinal))
+                {
+                    _azimuteReVigente = null;
+                    _anguloHorizontalReVigente = null;
+                }
+
+                _setupIdVigente = leitura.SetupId;
+            }
+
             if (leitura.Tipo == TipoLeitura.Re || leitura.Tipo == TipoLeitura.ReLocal)
             {
                 DefinirOrientacaoDeRe(leitura);
@@ -77,9 +101,9 @@ namespace TopoGente.Core.Services
                 _azimuteReVigente = GeometriaTopograficaHelper.CalcularAzimutePorCoordenadas(
                     _estacaoAtual!.X, _estacaoAtual.Y, pontoRe.X, pontoRe.Y);
             }
-            else if (leitura.EstacaoOcupada.Equals(_pontosCompensados.Values.First().Nome, StringComparison.OrdinalIgnoreCase))
+            else if (_pontosCompensados.Count > 0 &&
+                     (_estacaoAtual?.Nome ?? leitura.EstacaoOcupada).Equals(_pontosCompensados.Values.First().Nome, StringComparison.OrdinalIgnoreCase))
             {
-                // Fallback: Se for a primeira estação e a ré não tem coordenadas, assume a orientação inicial
                 _azimuteReVigente = _azimuteInicial;
             }
 

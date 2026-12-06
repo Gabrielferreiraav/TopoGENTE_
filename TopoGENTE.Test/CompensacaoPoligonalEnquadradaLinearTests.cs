@@ -37,7 +37,8 @@ namespace TopoGente.Test
                 AzimuteChegada = 90.0,
                 AnguloFechamento = 180.0,
                 Leituras = leituras,
-                PoligonalBruta = poligonalBruta
+                PoligonalBruta = poligonalBruta,
+                Tolerancias = ParametrosTolerancia.PoligonalPrincipalPP
             };
 
             var strategy = new CompensacaoStrategyFactory().Criar(TipoCenarioPoligonal.Enquadrada);
@@ -75,7 +76,8 @@ namespace TopoGente.Test
                 AzimuteChegada = 90.0,
                 AnguloFechamento = 180.0,
                 Leituras = leituras,
-                PoligonalBruta = poligonalBruta
+                PoligonalBruta = poligonalBruta,
+                Tolerancias = ParametrosTolerancia.PoligonalPrincipalPP
             };
 
             var strategy = new CompensacaoStrategyFactory().Criar(TipoCenarioPoligonal.Enquadrada);
@@ -86,24 +88,46 @@ namespace TopoGente.Test
             Assert.Contains("inferior ao exigido (1:12000)", resultado.AlertaReprovacao);
         }
 
-        [Fact]
-        public void Compensar_NoLimiteExatoDaPrecisaoLinearNormativa_AprovaLevantamento()
+        // ─────────────────────────────────────────────────────────────────────────────
+        // Análise de valores-limite do critério linear — NBR 13.133:2021, itens 5.6.5(b) e 5.6.6(b)
+        // (Pressman, 2011, pp. 441–442: particionamento de equivalência e valores-limite).
+        //
+        // Operação exercitada : CompensacaoEnquadradaStrategy.Compensar (via CompensacaoStrategyFactory).
+        // Dados constantes    : partida M1 (0; 0; 0), Az. de partida 90° (leste), um lance de
+        //                       1 200,00 m horizontal (zenital 90°, hi = hp = 0) → X calculado = 1 200,00 m;
+        //                       fechamento angular nulo (90 + 180 + 180 ≡ 90°) e desnível nulo.
+        // Variável            : somente o X de referência do ponto de chegada M2.
+        // Oráculo (manual)    : e_L = |1 200,00 − X_ref|;  T_L = L / 12 000 = 1 200 / 12 000 = 0,10 m.
+        //                       Aprova ⇔ e_L ≤ T_L (a igualdade é aceita pela regra normativa).
+        // Margem da asserção  : 1e-9 m sobre e_L (ruído de representação IEEE 754); não se confunde com
+        //                       a tolerância topográfica T_L = 0,10 m, que é a grandeza julgada.
+        // ─────────────────────────────────────────────────────────────────────────────
+        private const double PerimetroFronteiraMetros = 1200.0;
+        private const double ToleranciaLinearPP2021Metros = 1200.0 / 12000.0; // 0,10 m (oráculo)
+        private const double MargemNumericaMetros = 1e-9;
+
+        [Theory]
+        [InlineData(1199.91, 0.09, true)]  // abaixo da fronteira  → aprova
+        [InlineData(1199.90, 0.10, true)]  // na fronteira (e_L = T_L) → aprova
+        [InlineData(1199.89, 0.11, false)] // acima da fronteira  → reprova pelo critério linear
+        public void Compensar_FronteiraDoFechamentoLinearPP2021_DecideConformeLimite1Para12000(
+            double xReferenciaChegada,
+            double erroLinearEsperado,
+            bool aprovacaoEsperada)
         {
-            // Análise de Valor Limite e blindagem IEEE 754.
-            // A leitura dita 1200.0m de deslocamento. O ponto de chegada está matematicamente fixado em 1199.90m.
-            // Erro Linear exato: 0.10m. Razão exata: 0.10 / 1200.0 = 1:12.000.
+            // Arrange
             var pontoPartida = new PontoCoordenada { X = 0, Y = 0, Z = 0, Nome = "M1", AzimuteChegada = 90.0 };
-            var pontoChegada = new PontoCoordenada { X = 1199.90, Y = 0, Z = 0, Nome = "M2" };
+            var pontoChegada = new PontoCoordenada { X = xReferenciaChegada, Y = 0, Z = 0, Nome = "M2" };
 
             var leituras = new List<LeituraEstacaoTotal>
             {
-                new LeituraEstacaoTotal { DistanciaInclinada = 1200.0, AnguloHorizontal = 180.0, AnguloVertical = 90.0, AlturaInstrumento = 0, AlturaPrisma = 0 }
+                new LeituraEstacaoTotal { PontoVisado = "M2", DistanciaInclinada = PerimetroFronteiraMetros, AnguloHorizontal = 180.0, AnguloVertical = 90.0, AlturaInstrumento = 0, AlturaPrisma = 0 }
             };
 
             var poligonalBruta = new List<PontoCoordenada>
             {
                 pontoPartida,
-                new PontoCoordenada { X = 1200.0, Y = 0, Z = 0, Nome = "M2", AzimuteChegada = 90.0 }
+                new PontoCoordenada { X = PerimetroFronteiraMetros, Y = 0, Z = 0, Nome = "M2", AzimuteChegada = 90.0 }
             };
 
             var entrada = new CompensacaoPoligonalInputDTO
@@ -114,14 +138,39 @@ namespace TopoGente.Test
                 AzimuteChegada = 90.0,
                 AnguloFechamento = 180.0,
                 Leituras = leituras,
-                PoligonalBruta = poligonalBruta
+                PoligonalBruta = poligonalBruta,
+                Tolerancias = ParametrosTolerancia.PoligonalPrincipalPP
             };
 
+            // Act
             var strategy = new CompensacaoStrategyFactory().Criar(TipoCenarioPoligonal.Enquadrada);
             var resultado = strategy.Compensar(entrada);
 
-            Assert.True(resultado.AprovadoNorma);
-            Assert.Empty(resultado.AlertaReprovacao);
+            // Assert — grandeza calculada (margem numérica, não a tolerância topográfica)
+            Assert.Equal(erroLinearEsperado, resultado.ErroLinearTotal, MargemNumericaMetros);
+            Assert.Equal(erroLinearEsperado / PerimetroFronteiraMetros, resultado.PrecisaoRelativa, MargemNumericaMetros);
+
+            // Assert — condições mantidas constantes (o julgamento não depende delas)
+            var ajuste = resultado.Memorial!.Ajustamento;
+            Assert.Equal(0.0, resultado.ErroAngular, 1e-12);
+            Assert.True(ajuste.AngularAprovado);
+            Assert.True(ajuste.AltimetricoAprovado);
+            Assert.Equal(ToleranciaLinearPP2021Metros, ajuste.ToleranciaLinearMetros, MargemNumericaMetros);
+
+            // Assert — decisão pelo critério linear (campo específico de conformidade)
+            Assert.Equal(aprovacaoEsperada, ajuste.LinearAprovado);
+            Assert.Equal(aprovacaoEsperada, resultado.AprovadoNorma);
+
+            if (aprovacaoEsperada)
+            {
+                Assert.Empty(resultado.AlertaReprovacao);
+            }
+            else
+            {
+                // A rejeição decorre do fechamento linear, e não do angular ou do altimétrico.
+                Assert.StartsWith("Precisão Linear", resultado.AlertaReprovacao);
+                Assert.Contains("inferior ao exigido (1:12000)", resultado.AlertaReprovacao);
+            }
         }
     }
 }

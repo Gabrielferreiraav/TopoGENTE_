@@ -25,6 +25,7 @@ namespace TopoGente.Test
         {
             var parametros = new ParametrosTolerancia
             {
+                EdicaoNorma = EdicaoNorma13133Enum.Nbr13133_1994,
                 CoeficienteAngularB = b,
                 TermoCentragemCa = ca,
                 FactorK = 2.0,
@@ -80,6 +81,7 @@ namespace TopoGente.Test
             // Absoluto com c=0.001 e d=0.10: TP = 0.001 + 0.10*sqrt(0.6) = 0.078m -> Absoluto Reprovaria (0.10 > 0.078)
             var parametros = new ParametrosTolerancia
             {
+                EdicaoNorma = EdicaoNorma13133Enum.Nbr13133_1994,
                 ModoAvaliacaoLinear = ModoAvaliacaoLinearEnum.ApenasRelativo,
                 DenominadorPrecisaoLinear = 3000,
                 ErroLinearConstanteC = 0.001,
@@ -180,7 +182,7 @@ namespace TopoGente.Test
                     Metadados = new MetadadosCenario
                     {
                         TipoCenario = TipoCenarioPoligonal.Fechada,
-                        Tolerancias = ParametrosTolerancia.ClasseIIIP,
+                        Tolerancias = ParametrosTolerancia.PoligonalPrincipalPP,
                         NomeRe = "E4",
                         NomeChegada = "E4",
                         UsarCoordenadaRe = true,
@@ -226,7 +228,7 @@ namespace TopoGente.Test
             var ptPartida = ptosConhecidos["E1"];
             var ptRe = ptosConhecidos["E4"];
 
-            var tolComCentragem = ParametrosTolerancia.ClasseIIP with { TermoCentragemCa = 10.0 };
+            var tolComCentragem = ParametrosTolerancia.PoligonalPrincipalPP with { TermoCentragemCa = 10.0 };
 
             var seqs = new List<SequenciaPoligonal>
             {
@@ -300,6 +302,36 @@ namespace TopoGente.Test
             Assert.False(string.IsNullOrWhiteSpace(info.Descricao));
             Assert.False(string.IsNullOrWhiteSpace(info.Aplicacoes));
             Assert.Contains("•", info.Aplicacoes);
+        }
+
+        [Fact]
+        public void Nbr2021_PoligonalPrincipalPP_CalculaToleranciasConformeNorma()
+        {
+            var p = ParametrosTolerancia.PoligonalPrincipalPP;
+            // Ta = (3 * p * sqrt(n)) + 10" para p=5", n=4: (3 * 5 * 2) + 10 = 40"
+            double ta = p.CalcularToleranciaAngularSegundos(4);
+            Assert.Equal(40.0, ta, precision: 2);
+
+            // Linear: L / 12000. Para L=1200m -> 0.10m
+            double tl = p.CalcularToleranciaLinearMetros(1200.0);
+            Assert.Equal(0.10, tl, precision: 4);
+
+            // Altimetria: Tz = (120/1000) * sqrt(1.0) = 0.120m para 1km
+            double tz = p.CalcularToleranciaAltimetricaMetros(1000.0);
+            Assert.Equal(0.120, tz, precision: 4);
+        }
+
+        [Fact]
+        public void Nbr2021_PoligonalSecundariaPS_CalculaToleranciasConformeNorma()
+        {
+            var p = ParametrosTolerancia.PoligonalSecundariaPS;
+            // Ta = (3 * p * sqrt(n)) + 10" para p=10", n=4: (3 * 10 * 2) + 10 = 70"
+            double ta = p.CalcularToleranciaAngularSegundos(4);
+            Assert.Equal(70.0, ta, precision: 2);
+
+            // Altimetria: Tz = (200/1000) * sqrt(1.0) = 0.200m para 1km
+            double tz = p.CalcularToleranciaAltimetricaMetros(1000.0);
+            Assert.Equal(0.200, tz, precision: 4);
         }
     }
 }

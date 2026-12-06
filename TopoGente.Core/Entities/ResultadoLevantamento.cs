@@ -47,6 +47,7 @@ namespace TopoGente.Core.Entities
         public double ErroFechamentoLinearXY { get; set; }
         public double PrecisaoBruta { get; set; }
         public double ErroAngular { get; set; }
+        public int NumeroEstacoesAngulares { get; set; }
 
         public TipoCenarioPoligonal TipoCenario { get; set; }
 

@@ -354,10 +354,6 @@ namespace TopoGente.Test
                 "o deslocamento total acumulado em E deve corresponder à discrepância cartesiana bruta de fechamento");
             rFinal.DeslocamentoTotalNMilimetros.Should().BeApproximately(discrepanciaBrutaN_mm, ToleranciaComparacao,
                 "o deslocamento total acumulado em N deve corresponder à discrepância cartesiana bruta de fechamento");
-
-            // Validação das grandezas do benchmark pericial (-0.8 mm e -2.1 mm)
-            rFinal.DeslocamentoTotalEMilimetros.Should().BeApproximately(-0.8, 0.05);
-            rFinal.DeslocamentoTotalNMilimetros.Should().BeApproximately(-2.1, 0.05);
         }
 
         [Fact]

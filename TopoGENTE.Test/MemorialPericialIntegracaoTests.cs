@@ -30,8 +30,7 @@ namespace TopoGente.Test
             {
                 Path.Combine(diretorioAtual, "readme", nomeArquivo),
                 Path.Combine(diretorioAtual, "..", "..", "..", "..", "readme", nomeArquivo),
-                Path.Combine(diretorioAtual, "..", "..", "..", "readme", nomeArquivo),
-                Path.Combine(@"c:\Users\gabri\source\repos\TopoGENTE_\readme", nomeArquivo)
+                Path.Combine(diretorioAtual, "..", "..", "..", "readme", nomeArquivo)
             };
 
             foreach (var candidato in caminhosCandidatos)

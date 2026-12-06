@@ -265,10 +265,10 @@ public sealed class VerificacaoLinhaBaseDimensionalTests
         Assert.False(memoria.LinearAprovado, "Fechamento linear planar deve ser reprovado por exceder a tolerância");
 
         // Altimetria 1D: aprovado com tolerância altimétrica esperada exata
-        double tolAltimetricaEsperada = (150.0 / 1000.0) * Math.Sqrt(0.1);
+        double tolAltimetricaEsperada = (ParametrosTolerancia.Padrao.C / 1000.0) * Math.Sqrt(0.1);
         Assert.Equal(-0.010, memoria.ErroAltimetricoMetros, precision: 6);
         Assert.Equal(tolAltimetricaEsperada, memoria.ToleranciaAltimetricaMetros, precision: 6);
-        Assert.True(memoria.AltimetricoAprovado, "Fechamento altimétrico deve ser aprovado dentro da tolerância de 47.43mm");
+        Assert.True(memoria.AltimetricoAprovado, "Fechamento altimétrico deve ser aprovado dentro da tolerância normativa");
 
         Assert.False(resultado.AprovadoNorma, "Resultado geral da norma deve ser reprovado devido ao fechamento planar");
     }

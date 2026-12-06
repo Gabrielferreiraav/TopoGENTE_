@@ -1,4 +1,6 @@
 using System;
+using TopoGente.Core.Interfaces;
+using TopoGente.Core.Strategies;
 
 namespace TopoGente.Core.Entities;
 
@@ -7,13 +9,20 @@ namespace TopoGente.Core.Entities;
 /// </summary>
 public enum PresetToleranciaEnum
 {
-    ClasseIP,        // Classe I P: b=6",   k=2.0, sigma=3.0",  1/P=1:10000, c=1.5mm,  d=0.10 m/sqrt(km)
-    ClasseIIP,       // Classe II P: b=15",  k=2.0, sigma=7.5",  1/P=1:5000,  c=3.0mm,  d=0.30 m/sqrt(km)
-    ClasseIIIP,      // Classe III P: b=30", k=2.0, sigma=15.0", 1/P=1:3000,  c=5.0mm,  d=0.42 m/sqrt(km)
-    ClasseIVP,       // Classe IV P: b=60",  k=2.0, sigma=30.0", 1/P=1:1000,  c=10.0mm, d=0.50 m/sqrt(km)
-    ClasseVP,        // Classe V P: b=180",  k=2.0, sigma=90.0", 1/P=1:500,   c=20.0mm, d=1.00 m/sqrt(km)
-    PoligonalTrigonometrica, // Poligonal Trigonométrica / Estação Total (C = 200 mm/sqrt(km))
-    Personalizado    // Customizado pelo operador (INCRA, DER, etc.)
+    // NBR 13.133:2021 (Vigente)
+    PoligonalPrincipalPP,
+    PoligonalSecundariaPS,
+
+    // NBR 13.133:1994 (Legado)
+    ClasseIP,
+    ClasseIIP,
+    ClasseIIIP,
+    ClasseIVP,
+    ClasseVP,
+    PoligonalTrigonometrica,
+
+    // Customizado
+    Personalizado
 }
 
 /// <summary>
@@ -21,22 +30,28 @@ public enum PresetToleranciaEnum
 /// </summary>
 public enum ModoAvaliacaoLinearEnum
 {
-    AmbosRigorosoNBR,  // AprovadoRelativo && AprovadoAbsoluto (Padrão NBR 13.133)
-    ApenasRelativo,    // P_obtido >= P_minimo (el <= perimetro / P)
+    AmbosRigorosoNBR,  // AprovadoRelativo && AprovadoAbsoluto (Padrão NBR 13.133:1994)
+    ApenasRelativo,    // el <= perimetro / P (Padrão NBR 13.133:2021)
     ApenasAbsoluto     // el <= TP = c + d * sqrt(L_km)
 }
 
 /// <summary>
 /// Value Object imutável que encapsula parâmetros normativos de tolerância (NBR 13.133).
-/// Todas as grandezas são mantidas nas unidades canônicas do SI (metros, graus e segundos de arco).
+/// Delega cálculos específicos para a estratégia correspondente à edição da norma.
 /// </summary>
 public sealed record ParametrosTolerancia
 {
-    /// <summary>Coeficiente angular b em segundos de arco (NBR 13.133: Ta = b * sqrt(n) + Ca).</summary>
+    /// <summary>Edição da ABNT NBR 13.133 aplicada (2021 vigente, 1994 legado ou personalizado).</summary>
+    public EdicaoNorma13133Enum EdicaoNorma { get; init; } = EdicaoNorma13133Enum.Nbr13133_2021;
+
+    /// <summary>Precisão nominal do instrumento p em segundos de arco (NBR 2021: p &lt;= 5" para PP, p &lt;= 10" para PS).</summary>
+    public double PrecisaoInstrumentoP { get; init; } = 5.0;
+
+    /// <summary>Coeficiente angular b em segundos de arco (NBR 1994: Ta = b * sqrt(n) + Ca; NBR 2021: b = 3*p).</summary>
     public double CoeficienteAngularB { get; init; } = 15.0;
 
-    /// <summary>Fator de segurança angular k (NBR 13.133: k=2.0 para 95.4% de confiança, k=3.0 para 99.7%).</summary>
-    public double FactorK { get; init; } = 2.0;
+    /// <summary>Fator de segurança angular k (NBR 1994: k=2.0 para 95.4%, k=3.0 para 99.7%; NBR 2021: k=3.0).</summary>
+    public double FactorK { get; init; } = 3.0;
 
     /// <summary>Alias para FactorK para compatibilidade de código.</summary>
     public double K
@@ -46,10 +61,10 @@ public sealed record ParametrosTolerancia
     }
 
     /// <summary>Desvio padrão nominal do equipamento em segundos de arco (sigma_a = b / k).</summary>
-    public double SigmaA { get; init; } = 7.5;
+    public double SigmaA { get; init; } = 5.0;
 
     /// <summary>Termo constante aditivo de centragem em segundos de arco (Ca).</summary>
-    public double TermoCentragemCa { get; init; } = 0.0;
+    public double TermoCentragemCa { get; init; } = 10.0;
 
     /// <summary>Alias para TermoCentragemCa para compatibilidade de código.</summary>
     public double TermoConstanteAngularSegundos
@@ -58,54 +73,44 @@ public sealed record ParametrosTolerancia
         init => TermoCentragemCa = value;
     }
 
-    /// <summary>Denominador da precisão linear relativa mínima P (ex: 10000 para 1:10.000, 5000 para 1:5.000).</summary>
-    public int DenominadorPrecisaoLinear { get; init; } = 5000;
+    /// <summary>Denominador da precisão linear relativa mínima P (ex: 12000 para NBR 2021; 5000 para Classe II P).</summary>
+    public int DenominadorPrecisaoLinear { get; init; } = 12000;
 
-    /// <summary>Constante linear c em metros para a tolerância absoluta TP = c + d * sqrt(L_km) (ex: 0.0030 m).</summary>
+    /// <summary>Constante linear c em metros para a tolerância absoluta TP = c + d * sqrt(L_km) (Legado 1994).</summary>
     public double ErroLinearConstanteC { get; init; } = 0.003;
 
-    /// <summary>Coeficiente linear d em m/sqrt(km) para TP = c + d * sqrt(L_km) (ex: 0.30 m/sqrt(km)).</summary>
+    /// <summary>Coeficiente linear d em m/sqrt(km) para TP = c + d * sqrt(L_km) (Legado 1994).</summary>
     public double CoeficienteLinearD { get; init; } = 0.30;
 
-    /// <summary>Coeficiente altimétrico em mm/sqrt(km) (NBR 13.133: Tz = (c/1000) * sqrt(L_km)).</summary>
-    public double C { get; init; } = 3.0;
+    /// <summary>Coeficiente altimétrico em mm/sqrt(km) (NBR 2021 Tabela 6: 120 ou 200 mm/√km; NBR 1994 Tabela 8).</summary>
+    public double C { get; init; } = 120.0;
 
-    /// <summary>Modo de julgamento de aprovação linear (Ambos, ApenasRelativo ou ApenasAbsoluto).</summary>
-    public ModoAvaliacaoLinearEnum ModoAvaliacaoLinear { get; init; } = ModoAvaliacaoLinearEnum.AmbosRigorosoNBR;
+    /// <summary>Modo de julgamento de aprovação linear.</summary>
+    public ModoAvaliacaoLinearEnum ModoAvaliacaoLinear { get; init; } = ModoAvaliacaoLinearEnum.ApenasRelativo;
 
     /// <summary>Tolerância de checagem planar DeltaXY em metros para visadas de check.</summary>
     public double ToleranciaCheckDeltaXY { get; init; } = 0.01;
 
     /// <summary>Tolerância de checagem altimétrica DeltaZ em metros para visadas de check.</summary>
-    public double ToleranciaCheckDeltaZ { get; init; } = 0.02;
+    public double ToleranciaCheckDeltaZ { get; init; } = 0.015;
 
     /// <summary>Preset normativo selecionado.</summary>
-    public PresetToleranciaEnum Preset { get; init; } = PresetToleranciaEnum.ClasseIIP;
+    public PresetToleranciaEnum Preset { get; init; } = PresetToleranciaEnum.PoligonalPrincipalPP;
 
     /// <summary>Precisão linear mínima expressa em valor decimal (1.0 / P).</summary>
     public double PrecisaoLinearMinima => DenominadorPrecisaoLinear > 0 ? 1.0 / DenominadorPrecisaoLinear : 0.0;
 
-    /// <summary>
-    /// Calcula a tolerância angular admissível Ta em segundos de arco: Ta = b * sqrt(n) + Ca.
-    /// </summary>
-    public double CalcularToleranciaAngularSegundos(int nEstacoes)
-    {
-        if (nEstacoes <= 0) return 0.0;
-        double b = CoeficienteAngularB > 0 ? CoeficienteAngularB : (FactorK * SigmaA);
-        return (b * Math.Sqrt(nEstacoes)) + TermoCentragemCa;
-    }
+    public IToleranciaNormativaStrategy ObterStrategy() => ToleranciaStrategyFactory.ObterStrategy(EdicaoNorma);
 
-    /// <summary>
-    /// Calcula a tolerância angular admissível Ta em graus decimais.
-    /// </summary>
-    public double CalcularToleranciaAngularGraus(int nEstacoes)
-    {
-        return CalcularToleranciaAngularSegundos(nEstacoes) / 3600.0;
-    }
+    public double CalcularToleranciaAngularSegundos(int nEstacoes) =>
+        ObterStrategy().CalcularToleranciaAngularSegundos(nEstacoes, this);
 
-    /// <summary>
-    /// Calcula a tolerância linear absoluta admissível TP em metros: TP = c + d * sqrt(L_km).
-    /// </summary>
+    public double CalcularToleranciaAngularGraus(int nEstacoes) =>
+        ObterStrategy().CalcularToleranciaAngularGraus(nEstacoes, this);
+
+    public string ObterFormulaAngularFormatada(int nEstacoes) =>
+        ObterStrategy().ObterFormulaAngularFormatada(nEstacoes, this);
+
     public double CalcularToleranciaLinearAbsolutaMetros(double perimetroTotalMetros)
     {
         if (perimetroTotalMetros <= 0) return 0.0;
@@ -113,67 +118,78 @@ public sealed record ParametrosTolerancia
         return ErroLinearConstanteC + (CoeficienteLinearD * Math.Sqrt(perimetroKm));
     }
 
-    /// <summary>
-    /// Calcula a tolerância linear relativa admissível em metros: Tl = perimetro / P.
-    /// </summary>
     public double CalcularToleranciaLinearRelativaMetros(double perimetroTotalMetros)
     {
         if (perimetroTotalMetros <= 0 || DenominadorPrecisaoLinear <= 0) return 0.0;
         return perimetroTotalMetros / DenominadorPrecisaoLinear;
     }
 
-    /// <summary>
-    /// Calcula a tolerância linear planar admissível conforme o modo de avaliação selecionado.
-    /// </summary>
-    public double CalcularToleranciaLinearMetros(double perimetroTotalMetros)
-    {
-        return ModoAvaliacaoLinear switch
-        {
-            ModoAvaliacaoLinearEnum.ApenasAbsoluto => CalcularToleranciaLinearAbsolutaMetros(perimetroTotalMetros),
-            ModoAvaliacaoLinearEnum.ApenasRelativo => CalcularToleranciaLinearRelativaMetros(perimetroTotalMetros),
-            ModoAvaliacaoLinearEnum.AmbosRigorosoNBR => Math.Min(CalcularToleranciaLinearRelativaMetros(perimetroTotalMetros), CalcularToleranciaLinearAbsolutaMetros(perimetroTotalMetros)),
-            _ => Math.Min(CalcularToleranciaLinearRelativaMetros(perimetroTotalMetros), CalcularToleranciaLinearAbsolutaMetros(perimetroTotalMetros))
-        };
-    }
+    public double CalcularToleranciaLinearMetros(double perimetroTotalMetros) =>
+        ObterStrategy().CalcularToleranciaLinearMetros(perimetroTotalMetros, this);
 
-    /// <summary>
-    /// Avalia a conformidade linear retornando os status de aprovação geral, relativo e absoluto.
-    /// </summary>
+    public string ObterFormulaLinearFormatada(double perimetroTotalMetros) =>
+        ObterStrategy().ObterFormulaLinearFormatada(perimetroTotalMetros, this);
+
     public (bool AprovadoGeral, bool AprovadoRelativo, bool AprovadoAbsoluto) AvaliarConformidadeLinear(
-        double erroLinearMetros, double perimetroTotalMetros)
+        double erroLinearMetros, double perimetroTotalMetros) =>
+        ObterStrategy().AvaliarConformidadeLinear(erroLinearMetros, perimetroTotalMetros, this);
+
+    public double CalcularToleranciaAltimetricaMetros(double perimetroTotalMetros) =>
+        ObterStrategy().CalcularToleranciaAltimetricaMetros(perimetroTotalMetros, this);
+
+    public string ObterFormulaAltimetricaFormatada(double perimetroTotalMetros) =>
+        ObterStrategy().ObterFormulaAltimetricaFormatada(perimetroTotalMetros, this);
+
+    // === PRESETS NORMATIVOS NBR 13.133:2021 (VIGENTE) ===
+
+    /// <summary>Poligonal Principal PP (NBR 13.133:2021 — p &lt;= 5", 1:12.000, 120 mm/√km).</summary>
+    public static ParametrosTolerancia PoligonalPrincipalPP => new()
     {
-        if (perimetroTotalMetros <= 0) return (true, true, true);
+        EdicaoNorma = EdicaoNorma13133Enum.Nbr13133_2021,
+        PrecisaoInstrumentoP = 5.0,
+        CoeficienteAngularB = 15.0,
+        FactorK = 3.0,
+        SigmaA = 5.0,
+        TermoCentragemCa = 10.0,
+        DenominadorPrecisaoLinear = 12000,
+        ErroLinearConstanteC = 0.0,
+        CoeficienteLinearD = 0.0,
+        C = 120.0,
+        ToleranciaCheckDeltaXY = 0.01,
+        ToleranciaCheckDeltaZ = 0.015,
+        ModoAvaliacaoLinear = ModoAvaliacaoLinearEnum.ApenasRelativo,
+        Preset = PresetToleranciaEnum.PoligonalPrincipalPP
+    };
 
-        double tolAbsoluta = CalcularToleranciaLinearAbsolutaMetros(perimetroTotalMetros);
-        double tolRelativa = CalcularToleranciaLinearRelativaMetros(perimetroTotalMetros);
-
-        bool aprovadoAbsoluto = erroLinearMetros <= tolAbsoluta + 1e-6;
-        bool aprovadoRelativo = erroLinearMetros <= tolRelativa + 1e-6;
-
-        bool aprovadoGeral = ModoAvaliacaoLinear switch
-        {
-            ModoAvaliacaoLinearEnum.AmbosRigorosoNBR => aprovadoRelativo && aprovadoAbsoluto,
-            ModoAvaliacaoLinearEnum.ApenasRelativo   => aprovadoRelativo,
-            ModoAvaliacaoLinearEnum.ApenasAbsoluto   => aprovadoAbsoluto,
-            _ => aprovadoRelativo && aprovadoAbsoluto
-        };
-
-        return (aprovadoGeral, aprovadoRelativo, aprovadoAbsoluto);
-    }
-
-    /// <summary>Calcula a tolerância altimétrica admissível Tz em metros: Tz = (c / 1000) * sqrt(PerimetroKm).</summary>
-    public double CalcularToleranciaAltimetricaMetros(double perimetroTotalMetros)
+    /// <summary>Poligonal Secundária PS (NBR 13.133:2021 — p &lt;= 10", 1:12.000, 200 mm/√km).</summary>
+    public static ParametrosTolerancia PoligonalSecundariaPS => new()
     {
-        if (perimetroTotalMetros <= 0) return 0.0;
-        double perimetroKm = perimetroTotalMetros / 1000.0;
-        return (C / 1000.0) * Math.Sqrt(perimetroKm);
-    }
+        EdicaoNorma = EdicaoNorma13133Enum.Nbr13133_2021,
+        PrecisaoInstrumentoP = 10.0,
+        CoeficienteAngularB = 30.0,
+        FactorK = 3.0,
+        SigmaA = 10.0,
+        TermoCentragemCa = 10.0,
+        DenominadorPrecisaoLinear = 12000,
+        ErroLinearConstanteC = 0.0,
+        CoeficienteLinearD = 0.0,
+        C = 200.0,
+        ToleranciaCheckDeltaXY = 0.02,
+        ToleranciaCheckDeltaZ = 0.03,
+        ModoAvaliacaoLinear = ModoAvaliacaoLinearEnum.ApenasRelativo,
+        Preset = PresetToleranciaEnum.PoligonalSecundariaPS
+    };
 
-    // === PRESETS NORMATIVOS NBR 13.133 ===
+    /// <summary>Preset Padrão de Inicialização (NBR 13.133:2021 — Poligonal Principal).</summary>
+    public static ParametrosTolerancia Padrao => PoligonalPrincipalPP;
 
-    /// <summary>Classe I P (Alta Precisão - Adensamento Geodésico e Monitoramento).</summary>
+    // === PRESETS NORMATIVOS NBR 13.133:1994 (LEGADO HISTÓRICO) ===
+
+    /// <summary>Classe I P (NBR 1994: b=6", 1/P=1:10000, c=1.5mm, d=0.10 m/√km).</summary>
     public static ParametrosTolerancia ClasseIP => new()
     {
+        EdicaoNorma = EdicaoNorma13133Enum.Nbr13133_1994,
+        PrecisaoInstrumentoP = 2.0,
         CoeficienteAngularB = 6.0,
         FactorK = 2.0,
         SigmaA = 3.0,
@@ -188,9 +204,11 @@ public sealed record ParametrosTolerancia
         Preset = PresetToleranciaEnum.ClasseIP
     };
 
-    /// <summary>Classe II P (Média Precisão - Apoio para Projetos Básicos/Executivos e As-Built).</summary>
+    /// <summary>Classe II P (NBR 1994: b=15", 1/P=1:5000, c=3.0mm, d=0.30 m/√km).</summary>
     public static ParametrosTolerancia ClasseIIP => new()
     {
+        EdicaoNorma = EdicaoNorma13133Enum.Nbr13133_1994,
+        PrecisaoInstrumentoP = 5.0,
         CoeficienteAngularB = 15.0,
         FactorK = 2.0,
         SigmaA = 7.5,
@@ -205,9 +223,11 @@ public sealed record ParametrosTolerancia
         Preset = PresetToleranciaEnum.ClasseIIP
     };
 
-    /// <summary>Classe III P (Precisão Normal - Adensamento Urbano, Loteamentos e Cadastrais).</summary>
+    /// <summary>Classe III P (NBR 1994: b=30", 1/P=1:3000, c=5.0mm, d=0.42 m/√km).</summary>
     public static ParametrosTolerancia ClasseIIIP => new()
     {
+        EdicaoNorma = EdicaoNorma13133Enum.Nbr13133_1994,
+        PrecisaoInstrumentoP = 10.0,
         CoeficienteAngularB = 30.0,
         FactorK = 2.0,
         SigmaA = 15.0,
@@ -222,9 +242,11 @@ public sealed record ParametrosTolerancia
         Preset = PresetToleranciaEnum.ClasseIIIP
     };
 
-    /// <summary>Classe IV P (Baixa Precisão - Poligonais de Adensamento e Viabilidade).</summary>
+    /// <summary>Classe IV P (NBR 1994: b=60", 1/P=1:1000, c=10.0mm, d=0.50 m/√km).</summary>
     public static ParametrosTolerancia ClasseIVP => new()
     {
+        EdicaoNorma = EdicaoNorma13133Enum.Nbr13133_1994,
+        PrecisaoInstrumentoP = 20.0,
         CoeficienteAngularB = 60.0,
         FactorK = 2.0,
         SigmaA = 30.0,
@@ -239,9 +261,11 @@ public sealed record ParametrosTolerancia
         Preset = PresetToleranciaEnum.ClasseIVP
     };
 
-    /// <summary>Classe V P (Aproximada - Estudos Expeditos e Pré-Viabilidade).</summary>
+    /// <summary>Classe V P (NBR 1994: b=180", 1/P=1:500, c=20.0mm, d=1.00 m/√km).</summary>
     public static ParametrosTolerancia ClasseVP => new()
     {
+        EdicaoNorma = EdicaoNorma13133Enum.Nbr13133_1994,
+        PrecisaoInstrumentoP = 30.0,
         CoeficienteAngularB = 180.0,
         FactorK = 2.0,
         SigmaA = 90.0,
@@ -256,9 +280,11 @@ public sealed record ParametrosTolerancia
         Preset = PresetToleranciaEnum.ClasseVP
     };
 
-    /// <summary>Poligonal com nivelamento trigonométrico via Estação Total (NBR 13.133: C = 200 mm/√km).</summary>
+    /// <summary>Poligonal trigonométrica legada (NBR 1994: C = 200 mm/√km).</summary>
     public static ParametrosTolerancia PoligonalTrigonometrica => new()
     {
+        EdicaoNorma = EdicaoNorma13133Enum.Nbr13133_1994,
+        PrecisaoInstrumentoP = 20.0,
         CoeficienteAngularB = 60.0,
         FactorK = 2.0,
         SigmaA = 30.0,
@@ -273,24 +299,7 @@ public sealed record ParametrosTolerancia
         Preset = PresetToleranciaEnum.PoligonalTrigonometrica
     };
 
-    /// <summary>Preset Padrão de Fábrica (conservador, compatível com a NBR 13.133 taqueométrica e legado topoGRAPH 98 SE).</summary>
-    public static ParametrosTolerancia Padrao => new()
-    {
-        CoeficienteAngularB = 15.0,
-        FactorK = 3.0,
-        SigmaA = 5.0,
-        TermoCentragemCa = 10.0,
-        DenominadorPrecisaoLinear = 12000,
-        ErroLinearConstanteC = 0.0030,
-        CoeficienteLinearD = 0.30,
-        C = 150.0,
-        ToleranciaCheckDeltaXY = 0.01,
-        ToleranciaCheckDeltaZ = 0.02,
-        ModoAvaliacaoLinear = ModoAvaliacaoLinearEnum.AmbosRigorosoNBR,
-        Preset = PresetToleranciaEnum.ClasseIIP
-    };
-
-    /// <summary>Cria uma instância personalizada configurada pelo operador.</summary>
+    /// <summary>Cria uma instância personalizada configurada pelo operador com base na NBR vigente.</summary>
     public static ParametrosTolerancia CriarPersonalizado(
         double b,
         double ca,
@@ -298,13 +307,17 @@ public sealed record ParametrosTolerancia
         double cLinear,
         double dLinear,
         double cAltimetrico,
-        ModoAvaliacaoLinearEnum modoLinear = ModoAvaliacaoLinearEnum.AmbosRigorosoNBR,
+        ModoAvaliacaoLinearEnum modoLinear = ModoAvaliacaoLinearEnum.ApenasRelativo,
         double checkXY = 0.01,
         double checkZ = 0.02,
-        double k = 2.0)
+        double k = 3.0,
+        EdicaoNorma13133Enum edicao = EdicaoNorma13133Enum.Personalizado,
+        double p = 5.0)
     {
         return new ParametrosTolerancia
         {
+            EdicaoNorma = edicao,
+            PrecisaoInstrumentoP = p,
             CoeficienteAngularB = b,
             FactorK = k,
             SigmaA = k > 0 ? b / k : 0,
@@ -340,6 +353,7 @@ public sealed record ParametrosTolerancia
             modoLinear: ModoAvaliacaoLinearEnum.AmbosRigorosoNBR,
             checkXY: checkXY,
             checkZ: checkZ,
-            k: k);
+            k: k,
+            edicao: EdicaoNorma13133Enum.Nbr13133_1994);
     }
 }

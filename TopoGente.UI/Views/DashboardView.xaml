@@ -113,7 +113,7 @@
 
                     <RadioButton x:Name="TabPoligonal" Content="Poligonal" IsChecked="True" GroupName="Abas" Style="{DynamicResource MahApps.Styles.RadioButton.Toggle}" Margin="4"/>
 
-                    <RadioButton x:Name="TabDiagnostico" Content="Diagnóstico/QA" GroupName="Abas" Style="{DynamicResource MahApps.Styles.RadioButton.Toggle}" Margin="4"/>
+                    <RadioButton x:Name="TabDiagnostico" Content="Fechamento e Tolerâncias" GroupName="Abas" Style="{DynamicResource MahApps.Styles.RadioButton.Toggle}" Margin="4"/>
 
                     <RadioButton x:Name="TabCamadas" Content="Camadas" GroupName="Abas" Style="{DynamicResource MahApps.Styles.RadioButton.Toggle}" Margin="4"/>
 
@@ -589,17 +589,16 @@
                         <StackPanel Margin="0,0,5,0">
 
                             <DockPanel Margin="0,0,0,8" LastChildFill="False">
-
-                                <TextBlock Text="Laudo Técnico de Auditoria (NBR 13.133)" FontWeight="Bold" FontSize="13" 
-
-                                           Foreground="{DynamicResource MahApps.Brushes.ThemeForeground}" VerticalAlignment="Center"/>
-
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="Laudo Técnico de Auditoria" FontWeight="Bold" FontSize="13" 
+                                               Foreground="{DynamicResource MahApps.Brushes.ThemeForeground}" VerticalAlignment="Center"/>
+                                    <Border Background="#1E3A8A" CornerRadius="3" Padding="4,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding RelatorioQaAtual.NomeNormaAplicada}" FontSize="9" FontWeight="SemiBold" Foreground="#93C5FD"/>
+                                    </Border>
+                                </StackPanel>
                                 <Button DockPanel.Dock="Right" Command="{Binding ExportarRelatorioQaCommand}" 
-
                                         Content="Exportar TXT" Style="{DynamicResource MaterialDesignOutlinedButton}" 
-
                                         Height="26" Padding="6,0" FontSize="10"/>
-
                             </DockPanel>
 
 
@@ -651,21 +650,40 @@
                             </Border>
 
                             <!-- EXPANDER DE TOLERÂNCIAS NBR 13.133 -->
-
                             <Expander Header="Parâmetros de Tolerância (NBR 13.133)" 
-
                                       IsExpanded="True" 
-
                                       Background="{DynamicResource MahApps.Brushes.ThemeBackground}" 
-
                                       BorderBrush="#33FFFFFF" BorderThickness="1" 
-
                                       Margin="0,0,0,12">
-
                                 <StackPanel Margin="8">
+                                    <!-- SELETOR DE NORMA (ABAS NORMATIVAS) -->
+                                    <Border Background="{DynamicResource MahApps.Brushes.ThemeBackground}" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="4" Padding="4" Margin="0,0,0,8">
+                                        <StackPanel>
+                                            <TextBlock Text="Norma Regulamentadora de Tolerâncias:" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}" Margin="2,0,0,4"/>
+                                            <UniformGrid Columns="3">
+                                                <RadioButton Content="NBR 13133:2021 (Vigente)" 
+                                                             IsChecked="{Binding IsNorma2021Ativa, Mode=TwoWay}"
+                                                             GroupName="NormasToleranciaGroup"
+                                                             Style="{DynamicResource MahApps.Styles.RadioButton.Toggle}"
+                                                             Margin="2" FontSize="10" FontWeight="SemiBold"
+                                                             ToolTip="Aplica as fórmulas e limites da ABNT NBR 13133:2021 (Estação Total e GNSS - Tabela 4)."/>
+                                                <RadioButton Content="NBR 13133:1994 (Legado)" 
+                                                             IsChecked="{Binding IsNorma1994Ativa, Mode=TwoWay}"
+                                                             GroupName="NormasToleranciaGroup"
+                                                             Style="{DynamicResource MahApps.Styles.RadioButton.Toggle}"
+                                                             Margin="2" FontSize="10" FontWeight="SemiBold"
+                                                             ToolTip="Aplica as fórmulas e limites históricos da ABNT NBR 13133:1994 (Classes I P a V P - Tabela 7)."/>
+                                                <RadioButton Content="Personalizado" 
+                                                             IsChecked="{Binding IsNormaPersonalizadaAtiva, Mode=TwoWay}"
+                                                             GroupName="NormasToleranciaGroup"
+                                                             Style="{DynamicResource MahApps.Styles.RadioButton.Toggle}"
+                                                             Margin="2" FontSize="10" FontWeight="SemiBold"
+                                                             ToolTip="Permite edição livre com base nas formulações da norma vigente."/>
+                                            </UniformGrid>
+                                        </StackPanel>
+                                    </Border>
 
-                                    <TextBlock Text="Preset Normativo NBR 13.133:" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}" Margin="0,0,0,2"/>
-
+                                    <TextBlock Text="Preset Normativo:" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}" Margin="0,0,0,2"/>
                                     <ComboBox ItemsSource="{Binding PresetsToleranciaDisponiveis}" 
                                               SelectedItem="{Binding PresetToleranciaSelecionado, Mode=TwoWay}" 
                                               ToolTipService.InitialShowDelay="100"
@@ -700,209 +718,315 @@
                                         </ComboBox.ItemContainerStyle>
                                     </ComboBox>
 
-                                    <TextBlock Text="Modo de Julgamento Linear:" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}" Margin="0,0,0,2"/>
-                                    <ComboBox ItemsSource="{Binding ModosAvaliacaoLinearDisponiveis}" 
-                                              SelectedItem="{Binding ModoAvaliacaoLinearSelecionado, Mode=TwoWay}" 
-                                              ToolTipService.InitialShowDelay="100"
-                                              ToolTipService.ShowDuration="30000"
-                                              ToolTipService.BetweenShowDelay="50"
-                                              Margin="0,0,0,8">
-                                        <ComboBox.ToolTip>
-                                            <ToolTip Background="Transparent" BorderThickness="0" Padding="0">
-                                                <ContentControl Content="{Binding ModoAvaliacaoLinearSelecionado, Converter={StaticResource ModoAvaliacaoLinearInfoConverter}}"
-                                                                ContentTemplate="{StaticResource ModoLinearTooltipTemplate}"/>
-                                            </ToolTip>
-                                        </ComboBox.ToolTip>
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <TextBlock Text="{Binding Converter={StaticResource ModoAvaliacaoLinearDisplayNameConverter}}"/>
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                        <ComboBox.ItemContainerStyle>
-                                            <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
-                                                <Setter Property="ToolTipService.InitialShowDelay" Value="100"/>
-                                                <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
-                                                <Setter Property="ToolTipService.BetweenShowDelay" Value="50"/>
-                                                <Setter Property="ToolTip">
-                                                    <Setter.Value>
-                                                        <ToolTip Background="Transparent" BorderThickness="0" Padding="0">
-                                                            <ContentControl Content="{Binding Converter={StaticResource ModoAvaliacaoLinearInfoConverter}}"
-                                                                            ContentTemplate="{StaticResource ModoLinearTooltipTemplate}"/>
+                                    <!-- Modo de Julgamento Linear (Exclusivo Legado NBR 1994) -->
+                                    <StackPanel Visibility="{Binding ExibirCamposLegados1994, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <TextBlock Text="Modo de Julgamento Linear (NBR 1994):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}" Margin="0,0,0,2"/>
+                                        <ComboBox ItemsSource="{Binding ModosAvaliacaoLinearDisponiveis}" 
+                                                  SelectedItem="{Binding ModoAvaliacaoLinearSelecionado, Mode=TwoWay}" 
+                                                  ToolTipService.InitialShowDelay="100"
+                                                  ToolTipService.ShowDuration="30000"
+                                                  ToolTipService.BetweenShowDelay="50"
+                                                  Margin="0,0,0,8">
+                                            <ComboBox.ToolTip>
+                                                <ToolTip Background="Transparent" BorderThickness="0" Padding="0">
+                                                    <ContentControl Content="{Binding ModoAvaliacaoLinearSelecionado, Converter={StaticResource ModoAvaliacaoLinearInfoConverter}}"
+                                                                    ContentTemplate="{StaticResource ModoLinearTooltipTemplate}"/>
+                                                </ToolTip>
+                                            </ComboBox.ToolTip>
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Converter={StaticResource ModoAvaliacaoLinearDisplayNameConverter}}"/>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                            <ComboBox.ItemContainerStyle>
+                                                <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                                                    <Setter Property="ToolTipService.InitialShowDelay" Value="100"/>
+                                                    <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
+                                                    <Setter Property="ToolTipService.BetweenShowDelay" Value="50"/>
+                                                    <Setter Property="ToolTip">
+                                                        <Setter.Value>
+                                                            <ToolTip Background="Transparent" BorderThickness="0" Padding="0">
+                                                                <ContentControl Content="{Binding Converter={StaticResource ModoAvaliacaoLinearInfoConverter}}"
+                                                                                ContentTemplate="{StaticResource ModoLinearTooltipTemplate}"/>
+                                                            </ToolTip>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </Style>
+                                            </ComboBox.ItemContainerStyle>
+                                        </ComboBox>
+                                    </StackPanel>
+
+                                    <!-- PAINEL 1: NBR 13.133:2021 (VIGENTE) E PERSONALIZADO -->
+                                    <StackPanel Visibility="{Binding ExibirCamposNorma2021OuPersonalizada, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <Grid Margin="0,0,0,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+
+                                            <!-- Precisão Nominal p e Constante Angular Ca -->
+                                            <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,4,4">
+                                                <TextBlock Text="Precisão Instrum. p ('') [NBR 2021]:" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                <TextBox Text="{Binding ToleranciaPrecisaoP, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    <TextBox.ToolTip>
+                                                        <ToolTip MaxWidth="320">
+                                                            <StackPanel>
+                                                                <TextBlock Text="Precisão Nominal do Instrumento (p)" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="Precisão angular nominal da estação total (NBR 13133:2021 Tabela 4):" TextWrapping="Wrap" Margin="0,0,0,2"/>
+                                                                <TextBlock Text="• PP: p ≤ 2'' ou 5''" TextWrapping="Wrap"/>
+                                                                <TextBlock Text="• PS: p ≤ 10''" TextWrapping="Wrap"/>
+                                                                <TextBlock Text="Fórmula: Tα = (3 · p · √n) + 10''" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                                            </StackPanel>
                                                         </ToolTip>
-                                                    </Setter.Value>
-                                                </Setter>
-                                            </Style>
-                                        </ComboBox.ItemContainerStyle>
-                                    </ComboBox>
+                                                    </TextBox.ToolTip>
+                                                </TextBox>
+                                            </StackPanel>
 
-                                    <Grid Margin="0,0,0,4">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="Auto"/>
-                                        </Grid.RowDefinitions>
+                                            <StackPanel Grid.Row="0" Grid.Column="1" Margin="4,0,0,4">
+                                                <TextBlock Text="Termo Aditivo ('') [Ca]:" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                <TextBox Text="{Binding ToleranciaTermoCentragemCa, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    <TextBox.ToolTip>
+                                                        <ToolTip MaxWidth="320">
+                                                            <StackPanel>
+                                                                <TextBlock Text="Termo Aditivo Angular (10'')" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="Parcela aditiva constante da tolerância angular da NBR 13133:2021: Tα = (3·p·√n) + 10''." TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                        </ToolTip>
+                                                    </TextBox.ToolTip>
+                                                </TextBox>
+                                            </StackPanel>
 
-                                        <!-- Coef. b e Centragem Ca -->
-                                        <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,4,4">
-                                            <TextBlock Text="Coef. b (''):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
-                                            <TextBox Text="{Binding ToleranciaB, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                                <TextBox.ToolTip>
-                                                    <ToolTip MaxWidth="320">
-                                                        <StackPanel>
-                                                            <TextBlock Text="Coeficiente Angular da NBR 13.133 (b)" FontWeight="Bold" Margin="0,0,0,4"/>
-                                                            <TextBlock Text="Constante angular da classe (Ta = b &#183; &#x221A;n + Ca):" TextWrapping="Wrap" Margin="0,0,0,2"/>
-                                                            <TextBlock Text="• I P: 6'' | II P: 15'' | III P: 30'' | IV P: 60'' | V P: 180''" TextWrapping="Wrap"/>
-                                                        </StackPanel>
-                                                    </ToolTip>
-                                                </TextBox.ToolTip>
-                                            </TextBox>
-                                        </StackPanel>
+                                            <!-- Denom. Linear (P) e Altimetria C -->
+                                            <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,4,4">
+                                                <TextBlock Text="Denom. Linear (1/P):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                <TextBox Text="{Binding ToleranciaDenominadorLinear, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    <TextBox.ToolTip>
+                                                        <ToolTip MaxWidth="320">
+                                                            <StackPanel>
+                                                                <TextBlock Text="Precisão Linear Relativa Mínima (1/P)" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="Denominador da relação de fechamento linear (NBR 13133:2021 Item 5.6.6 b: 1:12.000)." TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                        </ToolTip>
+                                                    </TextBox.ToolTip>
+                                                </TextBox>
+                                            </StackPanel>
 
-                                        <StackPanel Grid.Row="0" Grid.Column="1" Margin="4,0,0,4">
-                                            <TextBlock Text="Centragem Ca (''):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
-                                            <TextBox Text="{Binding ToleranciaTermoCentragemCa, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                                <TextBox.ToolTip>
-                                                    <ToolTip MaxWidth="320">
-                                                        <StackPanel>
-                                                            <TextBlock Text="Termo Aditivo de Centragem (Ca)" FontWeight="Bold" Margin="0,0,0,4"/>
-                                                            <TextBlock Text="Recomendado na NBR 13.133 para poligonais de lances curtos (&lt; 50 m) em áreas urbanas (10'' a 15'')." TextWrapping="Wrap"/>
-                                                        </StackPanel>
-                                                    </ToolTip>
-                                                </TextBox.ToolTip>
-                                            </TextBox>
-                                        </StackPanel>
+                                            <StackPanel Grid.Row="1" Grid.Column="1" Margin="4,0,0,4">
+                                                <TextBlock Text="Altimetria C (mm/√km):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                <TextBox Text="{Binding ToleranciaC, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    <TextBox.ToolTip>
+                                                        <ToolTip MaxWidth="320">
+                                                            <StackPanel>
+                                                                <TextBlock Text="Tolerância Altimétrica (C)" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="NBR 13133:2021 Tabela 6: PP = 120 mm/√km, PS = 200 mm/√km para nivelamento trigonométrico." TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                        </ToolTip>
+                                                    </TextBox.ToolTip>
+                                                </TextBox>
+                                            </StackPanel>
 
-                                        <!-- k e sigmaA -->
-                                        <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,4,4">
-                                            <TextBlock Text="Fator k:" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
-                                            <TextBox Text="{Binding ToleranciaK, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                                <TextBox.ToolTip>
-                                                    <ToolTip MaxWidth="320">
-                                                        <StackPanel>
-                                                            <TextBlock Text="Fator de Segurança Angular (k)" FontWeight="Bold" Margin="0,0,0,4"/>
-                                                            <TextBlock Text="• k = 2,0: Nível de confiança 95% (NBR 13.133)." TextWrapping="Wrap"/>
-                                                        </StackPanel>
-                                                    </ToolTip>
-                                                </TextBox.ToolTip>
-                                            </TextBox>
-                                        </StackPanel>
+                                            <!-- Check XY e Check Z -->
+                                            <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,4,0">
+                                                <TextBlock Text="Check dXY (m):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                <TextBox Text="{Binding ToleranciaCheckDeltaXY, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    <TextBox.ToolTip>
+                                                        <ToolTip MaxWidth="320">
+                                                            <StackPanel>
+                                                                <TextBlock Text="Tolerância Planar de Verificação (Check dXY)" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="Discrepância horizontal máxima para checagem em pontos de apoio conhecidos." TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                        </ToolTip>
+                                                    </TextBox.ToolTip>
+                                                </TextBox>
+                                            </StackPanel>
 
-                                        <StackPanel Grid.Row="1" Grid.Column="1" Margin="4,0,0,4">
-                                            <TextBlock Text="Desvio &#x3C3;a (''):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
-                                            <TextBox Text="{Binding ToleranciaSigmaA, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                                <TextBox.ToolTip>
-                                                    <ToolTip MaxWidth="320">
-                                                        <StackPanel>
-                                                            <TextBlock Text="Desvio Padrão Nominal Angular (&#x3C3;a = b / k)" FontWeight="Bold" Margin="0,0,0,4"/>
-                                                            <TextBlock Text="Precisão nominal da estação total." TextWrapping="Wrap"/>
-                                                        </StackPanel>
-                                                    </ToolTip>
-                                                </TextBox.ToolTip>
-                                            </TextBox>
-                                        </StackPanel>
+                                            <StackPanel Grid.Row="2" Grid.Column="1" Margin="4,0,0,0">
+                                                <TextBlock Text="Check dZ (m):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                <TextBox Text="{Binding ToleranciaCheckDeltaZ, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    <TextBox.ToolTip>
+                                                        <ToolTip MaxWidth="320">
+                                                            <StackPanel>
+                                                                <TextBlock Text="Tolerância Altimétrica de Verificação (Check dZ)" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="Discrepância vertical máxima permitida." TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                        </ToolTip>
+                                                    </TextBox.ToolTip>
+                                                </TextBox>
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
 
-                                        <!-- 1/P e d Linear -->
-                                        <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,4,4">
-                                            <TextBlock Text="Denom. Linear (P):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
-                                            <TextBox Text="{Binding ToleranciaDenominadorLinear, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                                <TextBox.ToolTip>
-                                                    <ToolTip MaxWidth="320">
-                                                        <StackPanel>
-                                                            <TextBlock Text="Precisão Linear Relativa Mínima (1/P)" FontWeight="Bold" Margin="0,0,0,4"/>
-                                                            <TextBlock Text="Denominador P da relação de fechamento linear relativo (1:P)." TextWrapping="Wrap"/>
-                                                        </StackPanel>
-                                                    </ToolTip>
-                                                </TextBox.ToolTip>
-                                            </TextBox>
-                                        </StackPanel>
+                                    <!-- PAINEL 2: NBR 13.133:1994 (LEGADO HISTÓRICO) -->
+                                    <StackPanel Visibility="{Binding ExibirCamposLegados1994, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <Grid Margin="0,0,0,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
 
-                                        <StackPanel Grid.Row="2" Grid.Column="1" Margin="4,0,0,4">
-                                            <TextBlock Text="Coef. d (m/&#x221A;km):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
-                                            <TextBox Text="{Binding ToleranciaDLinear, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                                <TextBox.ToolTip>
-                                                    <ToolTip MaxWidth="320">
-                                                        <StackPanel>
-                                                            <TextBlock Text="Coeficiente Linear TP (d)" FontWeight="Bold" Margin="0,0,0,4"/>
-                                                            <TextBlock Text="Tolerância Linear Absoluta NBR 13.133: TP = c + d&#183;&#x221A;L (onde L está em km)." TextWrapping="Wrap"/>
-                                                        </StackPanel>
-                                                    </ToolTip>
-                                                </TextBox.ToolTip>
-                                            </TextBox>
-                                        </StackPanel>
+                                            <!-- Coef. b e Centragem Ca -->
+                                            <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,4,4">
+                                                <TextBlock Text="Coef. b (''):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                <TextBox Text="{Binding ToleranciaB, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    <TextBox.ToolTip>
+                                                        <ToolTip MaxWidth="320">
+                                                            <StackPanel>
+                                                                <TextBlock Text="Coeficiente Angular da NBR 13.133 (b)" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="Constante angular da classe (Ta = b · √n + Ca):" TextWrapping="Wrap" Margin="0,0,0,2"/>
+                                                                <TextBlock Text="• I P: 6'' | II P: 15'' | III P: 30'' | IV P: 60'' | V P: 180''" TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                        </ToolTip>
+                                                    </TextBox.ToolTip>
+                                                </TextBox>
+                                            </StackPanel>
 
-                                        <!-- Check XY e Z -->
-                                        <StackPanel Grid.Row="3" Grid.Column="0" Margin="0,0,4,4">
-                                            <TextBlock Text="Check dXY (m):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
-                                            <TextBox Text="{Binding ToleranciaCheckDeltaXY, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                                <TextBox.ToolTip>
-                                                    <ToolTip MaxWidth="320">
-                                                        <StackPanel>
-                                                            <TextBlock Text="Tolerância Planar de Verificação (Check dXY)" FontWeight="Bold" Margin="0,0,0,4"/>
-                                                            <TextBlock Text="Discrepância horizontal máxima permitida entre coordenadas conhecidas e calculadas." TextWrapping="Wrap"/>
-                                                        </StackPanel>
-                                                    </ToolTip>
-                                                </TextBox.ToolTip>
-                                            </TextBox>
-                                        </StackPanel>
+                                            <StackPanel Grid.Row="0" Grid.Column="1" Margin="4,0,0,4">
+                                                <TextBlock Text="Centragem Ca (''):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                <TextBox Text="{Binding ToleranciaTermoCentragemCa, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    <TextBox.ToolTip>
+                                                        <ToolTip MaxWidth="320">
+                                                            <StackPanel>
+                                                                <TextBlock Text="Termo Aditivo de Centragem (Ca)" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="Recomendado na NBR 13.133 para poligonais de lances curtos (&lt; 50 m) em áreas urbanas (10'' a 15'')." TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                        </ToolTip>
+                                                    </TextBox.ToolTip>
+                                                </TextBox>
+                                            </StackPanel>
 
-                                        <StackPanel Grid.Row="3" Grid.Column="1" Margin="4,0,0,4">
-                                            <TextBlock Text="Check dZ (m):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
-                                            <TextBox Text="{Binding ToleranciaCheckDeltaZ, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                                <TextBox.ToolTip>
-                                                    <ToolTip MaxWidth="320">
-                                                        <StackPanel>
-                                                            <TextBlock Text="Tolerância Altimétrica de Verificação (Check dZ)" FontWeight="Bold" Margin="0,0,0,4"/>
-                                                            <TextBlock Text="Discrepância vertical máxima permitida." TextWrapping="Wrap"/>
-                                                        </StackPanel>
-                                                    </ToolTip>
-                                                </TextBox.ToolTip>
-                                            </TextBox>
-                                        </StackPanel>
+                                            <!-- k e sigmaA -->
+                                            <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,4,4">
+                                                <TextBlock Text="Fator k:" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                <TextBox Text="{Binding ToleranciaK, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    <TextBox.ToolTip>
+                                                        <ToolTip MaxWidth="320">
+                                                            <StackPanel>
+                                                                <TextBlock Text="Fator de Segurança Angular (k)" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="• k = 2,0: Nível de confiança 95% (NBR 13.133)." TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                        </ToolTip>
+                                                    </TextBox.ToolTip>
+                                                </TextBox>
+                                            </StackPanel>
 
-                                        <!-- Altimetria C e Constante c Linear -->
-                                        <StackPanel Grid.Row="4" Grid.Column="0" Margin="0,0,4,0">
-                                            <TextBlock Text="Altimetria C (mm/&#x221A;km):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
-                                            <TextBox Text="{Binding ToleranciaC, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                                <TextBox.ToolTip>
-                                                    <ToolTip MaxWidth="320">
-                                                        <StackPanel>
-                                                            <TextBlock Text="Tolerância Altimétrica (C)" FontWeight="Bold" Margin="0,0,0,4"/>
-                                                            <TextBlock Text="NBR 13.133: Nivelamento Trigonométrico com Estação Total (150 a 200 mm/&#x221A;km) vs Nivelamento Geométrico (1.5 a 10 mm/&#x221A;km)." TextWrapping="Wrap"/>
-                                                        </StackPanel>
-                                                    </ToolTip>
-                                                </TextBox.ToolTip>
-                                            </TextBox>
-                                        </StackPanel>
+                                            <StackPanel Grid.Row="1" Grid.Column="1" Margin="4,0,0,4">
+                                                <TextBlock Text="Desvio σa (''):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                <TextBox Text="{Binding ToleranciaSigmaA, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    <TextBox.ToolTip>
+                                                        <ToolTip MaxWidth="320">
+                                                            <StackPanel>
+                                                                <TextBlock Text="Desvio Padrão Nominal Angular (σa = b / k)" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="Precisão nominal da estação total." TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                        </ToolTip>
+                                                    </TextBox.ToolTip>
+                                                </TextBox>
+                                            </StackPanel>
 
-                                        <StackPanel Grid.Row="4" Grid.Column="1" Margin="4,0,0,0">
-                                            <TextBlock Text="Constante c (m):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
-                                            <TextBox Text="{Binding ToleranciaCLinear, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                                <TextBox.ToolTip>
-                                                    <ToolTip MaxWidth="320">
-                                                        <StackPanel>
-                                                            <TextBlock Text="Termo Linear Constante (c)" FontWeight="Bold" Margin="0,0,0,4"/>
-                                                            <TextBlock Text="Termo Linear Constante da NBR 13.133 (c) em metros para TP = c + d&#183;&#x221A;L." TextWrapping="Wrap"/>
-                                                        </StackPanel>
-                                                    </ToolTip>
-                                                </TextBox.ToolTip>
-                                            </TextBox>
-                                        </StackPanel>
-                                    </Grid>
+                                            <!-- 1/P e d Linear -->
+                                            <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,4,4">
+                                                <TextBlock Text="Denom. Linear (P):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                <TextBox Text="{Binding ToleranciaDenominadorLinear, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    <TextBox.ToolTip>
+                                                        <ToolTip MaxWidth="320">
+                                                            <StackPanel>
+                                                                <TextBlock Text="Precisão Linear Relativa Mínima (1/P)" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="Denominador P da relação de fechamento linear relativo (1:P)." TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                        </ToolTip>
+                                                    </TextBox.ToolTip>
+                                                </TextBox>
+                                            </StackPanel>
 
+                                            <StackPanel Grid.Row="2" Grid.Column="1" Margin="4,0,0,4">
+                                                <TextBlock Text="Coef. d (m/√km):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                <TextBox Text="{Binding ToleranciaDLinear, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    <TextBox.ToolTip>
+                                                        <ToolTip MaxWidth="320">
+                                                            <StackPanel>
+                                                                <TextBlock Text="Coeficiente Linear TP (d)" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="Tolerância Linear Absoluta NBR 13.133: TP = c + d·√L (onde L está em km)." TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                        </ToolTip>
+                                                    </TextBox.ToolTip>
+                                                </TextBox>
+                                            </StackPanel>
 
+                                            <!-- Check XY e Z -->
+                                            <StackPanel Grid.Row="3" Grid.Column="0" Margin="0,0,4,4">
+                                                <TextBlock Text="Check dXY (m):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                <TextBox Text="{Binding ToleranciaCheckDeltaXY, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    <TextBox.ToolTip>
+                                                        <ToolTip MaxWidth="320">
+                                                            <StackPanel>
+                                                                <TextBlock Text="Tolerância Planar de Verificação (Check dXY)" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="Discrepância horizontal máxima permitida entre coordenadas conhecidas e calculadas." TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                        </ToolTip>
+                                                    </TextBox.ToolTip>
+                                                </TextBox>
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Row="3" Grid.Column="1" Margin="4,0,0,4">
+                                                <TextBlock Text="Check dZ (m):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                <TextBox Text="{Binding ToleranciaCheckDeltaZ, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    <TextBox.ToolTip>
+                                                        <ToolTip MaxWidth="320">
+                                                            <StackPanel>
+                                                                <TextBlock Text="Tolerância Altimétrica de Verificação (Check dZ)" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="Discrepância vertical máxima permitida." TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                        </ToolTip>
+                                                    </TextBox.ToolTip>
+                                                </TextBox>
+                                            </StackPanel>
+
+                                            <!-- Altimetria C e Constante c Linear -->
+                                            <StackPanel Grid.Row="4" Grid.Column="0" Margin="0,0,4,0">
+                                                <TextBlock Text="Altimetria C (mm/√km):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                <TextBox Text="{Binding ToleranciaC, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    <TextBox.ToolTip>
+                                                        <ToolTip MaxWidth="320">
+                                                            <StackPanel>
+                                                                <TextBlock Text="Tolerância Altimétrica (C)" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="NBR 13.133: Nivelamento Trigonométrico com Estação Total (150 a 200 mm/√km) vs Nivelamento Geométrico (1.5 a 10 mm/√km)." TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                        </ToolTip>
+                                                    </TextBox.ToolTip>
+                                                </TextBox>
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Row="4" Grid.Column="1" Margin="4,0,0,0">
+                                                <TextBlock Text="Constante c (m):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                <TextBox Text="{Binding ToleranciaCLinear, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                    <TextBox.ToolTip>
+                                                        <ToolTip MaxWidth="320">
+                                                            <StackPanel>
+                                                                <TextBlock Text="Termo Linear Constante (c)" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="Termo Linear Constante da NBR 13.133 (c) em metros para TP = c + d·√L." TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                        </ToolTip>
+                                                    </TextBox.ToolTip>
+                                                </TextBox>
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
 
                                     <TextBlock Text="A alteração dos valores recalcula o laudo instantaneamente." 
-
                                                FontSize="9" FontStyle="Italic" Foreground="#94A3B8" Margin="0,4,0,0"/>
-
                                 </StackPanel>
-
                             </Expander>
 
 
@@ -1003,7 +1127,7 @@
 
                                         <Run Text=" / Tol: " Foreground="#94A3B8"/>
 
-                                        <Run Text="{Binding ToleranciaLinearAbsolutaFormatada, Mode=OneWay}" Foreground="#60A5FA"/>
+                                        <Run Text="{Binding ToleranciaLinearFormatada, Mode=OneWay}" Foreground="#60A5FA"/>
 
                                     </TextBlock>
 
@@ -1200,7 +1324,7 @@
 
                             <TextBlock Text="Inspeção de Checkpoints / Visadas de Checagem" FontWeight="Bold" Foreground="{DynamicResource MahApps.Brushes.ThemeForeground}" Margin="0,0,0,4"/>
 
-                            <ListBox ItemsSource="{Binding RelatorioQaAtual.Checks}" Background="{DynamicResource MahApps.Brushes.Control.Background}" Foreground="#E57373" MinHeight="100" Margin="0,0,0,15"/>
+                            <ListBox ItemsSource="{Binding RelatorioQaAtual.Checks}" DisplayMemberPath="Mensagem" Background="{DynamicResource MahApps.Brushes.Control.Background}" Foreground="#E57373" MinHeight="100" Margin="0,0,0,15"/>
 
                         </StackPanel>
 

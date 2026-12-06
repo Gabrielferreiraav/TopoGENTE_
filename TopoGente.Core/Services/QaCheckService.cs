@@ -26,10 +26,12 @@ namespace TopoGente.Core.Services
 
             if (resultado != null)
             {
-                int nEstacoes = resultado.Poligonal != null && resultado.Poligonal.Count > 1 &&
-                                resultado.Poligonal[0].Nome.Equals(resultado.Poligonal[^1].Nome, StringComparison.OrdinalIgnoreCase)
-                    ? resultado.Poligonal.Count - 1
-                    : (resultado.Poligonal?.Count ?? 0);
+                int nEstacoes = resultado.NumeroEstacoesAngulares > 0
+                    ? resultado.NumeroEstacoesAngulares
+                    : (resultado.Poligonal != null && resultado.Poligonal.Count > 1 &&
+                       resultado.Poligonal[0].Nome.Equals(resultado.Poligonal[^1].Nome, StringComparison.OrdinalIgnoreCase)
+                        ? resultado.Poligonal.Count - 1
+                        : (resultado.Poligonal?.Count ?? 0));
 
                 double perimetro = resultado.Perimetro;
 
@@ -143,7 +145,113 @@ namespace TopoGente.Core.Services
                 }
             }
 
+            AuditarAmarracaoRePartida(estacoesOrganizadas, resultado, pontosConhecidos, rel);
+            AuditarHomologos(estacoesOrganizadas, poligonalPorNome, resultado.Poligonal.First(), rel);
+
             return rel;
+        }
+
+        private static void AuditarAmarracaoRePartida(
+            List<Estacao> estacoesOrganizadas,
+            ResultadoLevantamento resultado,
+            Dictionary<string, PontoCoordenada> pontosConhecidos,
+            RelatorioQA rel)
+        {
+            var estPartida = estacoesOrganizadas.FirstOrDefault();
+            var pPartida = resultado.Poligonal.FirstOrDefault();
+            if (estPartida == null || pPartida == null || pontosConhecidos == null) return;
+
+            var re = estPartida.Leituras.LastOrDefault(l =>
+                (l.Tipo == TipoLeitura.Re || l.Tipo == TipoLeitura.ReLocal ||
+                 string.Equals(l.Purpose, "re", StringComparison.OrdinalIgnoreCase)) &&
+                l.DistanciaInclinada > 0.0);
+
+            if (re == null || !pontosConhecidos.TryGetValue(re.PontoVisado, out var pReConhecido)) return;
+
+            double dhMedido = GeometriaTopograficaHelper.CalcularDistanciaHorizontal(re.DistanciaInclinada, re.AnguloVertical);
+            double dx = pReConhecido.X - pPartida.X;
+            double dy = pReConhecido.Y - pPartida.Y;
+            double dhTeorico = Math.Sqrt((dx * dx) + (dy * dy));
+            double deltaXY = Math.Abs(dhMedido - dhTeorico);
+            double deltaZ = Math.Abs((pPartida.Z + GeometriaTopograficaHelper.CalcularDesnivel(re.DistanciaInclinada, re.AnguloVertical, re.AlturaInstrumento, re.AlturaPrisma)) - pReConhecido.Z);
+
+            rel.Checks.Add(new EventoQACheck
+            {
+                SetupId = re.SetupId ?? estPartida.Id,
+                TargetPoint = re.PontoVisado,
+                TimeStamp = re.TimeStamp,
+                EstacaoOcupada = estPartida.Nome,
+                DeltaXY = deltaXY,
+                DeltaZ = deltaZ,
+                ExcedeuDeltaXY = deltaXY > rel.ToleranciaCheckDeltaXY,
+                ExcedeuDeltaZ = deltaZ > rel.ToleranciaCheckDeltaZ,
+                Mensagem = $"Amarração Ré '{estPartida.Nome}' -> '{re.PontoVisado}': ΔXY={deltaXY:F3}m, ΔZ={deltaZ:F3}m"
+            });
+        }
+
+        private static void AuditarHomologos(
+            List<Estacao> estacoesOrganizadas,
+            Dictionary<string, PontoCoordenada> poligonalPorNome,
+            PontoCoordenada pontoPartida,
+            RelatorioQA rel)
+        {
+            var observacoes = new List<(Estacao Estacao, LeituraEstacaoTotal Leitura, PontoCoordenada Ponto)>();
+
+            foreach (var estacao in estacoesOrganizadas)
+            {
+                if (!poligonalPorNome.TryGetValue(estacao.Nome, out var pEstacao))
+                {
+                    pEstacao = estacao.CoordenadaConhecida;
+                }
+                if (pEstacao == null) continue;
+
+                double azOrientacao = ReferenceEquals(pEstacao, pontoPartida) || pEstacao.Nome.Equals(pontoPartida.Nome, StringComparison.OrdinalIgnoreCase)
+                    ? pontoPartida.AzimuteChegada
+                    : (pEstacao.AzimuteChegada < 180 ? pEstacao.AzimuteChegada + 180 : pEstacao.AzimuteChegada - 180);
+
+                foreach (var l in estacao.Leituras)
+                {
+                    if (l.Tipo != TipoLeitura.Irradiacao ||
+                        string.Equals(l.Purpose, "re", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(l.Purpose, "vante", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(l.Purpose, "check", StringComparison.OrdinalIgnoreCase) ||
+                        string.IsNullOrWhiteSpace(l.PontoVisado))
+                    {
+                        continue;
+                    }
+
+                    var pObs = GeometriaTopograficaHelper.CalcularPontoIrradiado(pEstacao, l, azOrientacao);
+                    observacoes.Add((estacao, l, pObs));
+                }
+            }
+
+            foreach (var grupo in observacoes.GroupBy(o => o.Leitura.PontoVisado.Trim(), StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+            {
+                var lista = grupo.ToList();
+                var refObs = lista[0].Ponto;
+
+                for (int i = 1; i < lista.Count; i++)
+                {
+                    var atual = lista[i];
+                    double dx = atual.Ponto.X - refObs.X;
+                    double dy = atual.Ponto.Y - refObs.Y;
+                    double deltaXY = Math.Sqrt((dx * dx) + (dy * dy));
+                    double deltaZ = Math.Abs(atual.Ponto.Z - refObs.Z);
+
+                    rel.Checks.Add(new EventoQACheck
+                    {
+                        SetupId = atual.Leitura.SetupId ?? atual.Estacao.Id,
+                        TargetPoint = atual.Leitura.PontoVisado,
+                        TimeStamp = atual.Leitura.TimeStamp,
+                        EstacaoOcupada = atual.Estacao.Nome,
+                        DeltaXY = deltaXY,
+                        DeltaZ = deltaZ,
+                        ExcedeuDeltaXY = deltaXY > rel.ToleranciaCheckDeltaXY,
+                        ExcedeuDeltaZ = deltaZ > rel.ToleranciaCheckDeltaZ,
+                        Mensagem = $"Homólogo '{atual.Estacao.Nome}' -> '{atual.Leitura.PontoVisado}': ΔXY={deltaXY:F3}m, ΔZ={deltaZ:F3}m"
+                    });
+                }
+            }
         }
 
         public static RelatorioQA Avaliar(

@@ -164,7 +164,30 @@ namespace TopoGente.Core.Services
                 }
             }
 
-            var irradiacoes = OrquestrarCalculoIrradiacoes(poligonaisCompensadas, todasEstacoes, pontosConhecidos, principal.Metadados.AzimutePartida);
+            double azimuteInicialPrincipal = principal.Metadados.UsarCoordenadaRe
+                ? GeometriaTopograficaHelper.CalcularAzimutePorCoordenadas(
+                    principal.Metadados.PartidaX, principal.Metadados.PartidaY,
+                    principal.Metadados.ReX, principal.Metadados.ReY)
+                : principal.Metadados.AzimutePartida;
+
+            foreach (var seq in sequencias)
+            {
+                if (seq.Metadados != null &&
+                    seq.Metadados.UsarCoordenadaRe &&
+                    !string.IsNullOrWhiteSpace(seq.Metadados.NomeRe) &&
+                    !pontosConhecidos.ContainsKey(seq.Metadados.NomeRe))
+                {
+                    pontosConhecidos[seq.Metadados.NomeRe] = new PontoCoordenada
+                    {
+                        Nome = seq.Metadados.NomeRe,
+                        X = seq.Metadados.ReX,
+                        Y = seq.Metadados.ReY,
+                        Z = seq.Metadados.ReZ
+                    };
+                }
+            }
+
+            var irradiacoes = OrquestrarCalculoIrradiacoes(poligonaisCompensadas, todasEstacoes, pontosConhecidos, azimuteInicialPrincipal);
 
             return new ResultadoLevantamento
             {
@@ -174,6 +197,7 @@ namespace TopoGente.Core.Services
                 Alertas = resultadoPrincipal.Alertas,
                 AprovadoNorma = resultadoPrincipal.AprovadoNorma,
                 ErroAngular = resultadoPrincipal.ErroAngular,
+                NumeroEstacoesAngulares = resultadoPrincipal.NumeroEstacoesAngulares,
                 ErroLinear = resultadoPrincipal.ErroLinear,
                 Precisao = resultadoPrincipal.Precisao,
                 ErroFechamentoX = resultadoPrincipal.ErroFechamentoX,
@@ -239,7 +263,7 @@ namespace TopoGente.Core.Services
             };
 
             _classificadorGrafo.ClassificarArestasGrafo(todasEstacoes, metadadosAtuais);
-            var todasLeituras = todasEstacoes.SelectMany(e => e.Leituras).ToList();
+            var todasLeituras = OrdenarLeiturasCronologicamente(todasEstacoes.SelectMany(e => e.Leituras));
             var leiturasRe = todasLeituras.Where(l => l.Tipo == TipoLeitura.Re).ToList();
             var leiturasIrradiadas = todasLeituras.Where(l => l.Tipo == TipoLeitura.Irradiacao).ToList();
 
@@ -251,9 +275,11 @@ namespace TopoGente.Core.Services
                 string estacaoPara = sequenciaEstacoes[i + 1];
 
                 var estacaoOrigem = estacoesOrigem[i];
-                var leituraAlvo = estacaoOrigem?.Leituras.FirstOrDefault(l =>
-                    l.Tipo == TipoLeitura.Poligonal &&
-                    string.Equals(l.PontoVisado, estacaoPara, StringComparison.OrdinalIgnoreCase));
+                var leituraAlvo = estacaoOrigem == null
+                    ? null
+                    : OrdenarLeiturasCronologicamente(estacaoOrigem.Leituras).FirstOrDefault(l =>
+                        l.Tipo == TipoLeitura.Poligonal &&
+                        string.Equals(l.PontoVisado, estacaoPara, StringComparison.OrdinalIgnoreCase));
 
                 if (leituraAlvo != null)
                 {
@@ -265,7 +291,8 @@ namespace TopoGente.Core.Services
                 }
             }
 
-            var poligonalBrutaLocal = CalcularMalhaBruta(pontoPartida, leiturasPoligonal);
+            var reducoesPoligonal = CalcularReducoesPoligonal(leiturasPoligonal, todasEstacoes);
+            var poligonalBrutaLocal = CalcularMalhaBruta(pontoPartida, leiturasPoligonal, estacoesOrigem, todasEstacoes, reducoesPoligonal);
 
             double minX = poligonalBrutaLocal.Min(p => p.X);
             double maxX = poligonalBrutaLocal.Max(p => p.X);
@@ -291,9 +318,9 @@ namespace TopoGente.Core.Services
             double perimetro = 0;
             if (poligonalBrutaLocal.Count > 1)
             {
-                foreach (var leitura in leiturasPoligonal)
+                for (int idx = 0; idx < leiturasPoligonal.Count; idx++)
                 {
-                    perimetro += GeometriaTopograficaHelper.CalcularDistanciaHorizontal(leitura.DistanciaInclinada, leitura.AnguloVertical);
+                    perimetro += reducoesPoligonal[idx].DistanciaHorizontal;
                 }
             }
 
@@ -392,51 +419,18 @@ namespace TopoGente.Core.Services
                 };
             }
 
-            double anguloFechamento = 0;
+            var (anguloFechamento, possuiVisadaFechamentoExterna) = ResolverFechamentoAngular(
+                metadadosAtuais,
+                pontoPartida,
+                sequenciaEstacoes,
+                leiturasPoligonal,
+                estacoesOrigem,
+                todasEstacoes,
+                todasLeituras);
 
-            string nomeEstacaoInicial = !string.IsNullOrWhiteSpace(leiturasPoligonal.FirstOrDefault()?.EstacaoOcupada)
-                ? leiturasPoligonal.First().EstacaoOcupada
-                : pontoPartida.Nome;
-
-            var reInicial = leiturasRe.FirstOrDefault(r => string.Equals(r.EstacaoOcupada, nomeEstacaoInicial, StringComparison.OrdinalIgnoreCase))
-                ?? todasLeituras.FirstOrDefault(r => string.Equals(r.EstacaoOcupada, nomeEstacaoInicial, StringComparison.OrdinalIgnoreCase) && EhLeituraRe(r))
-                ?? todasEstacoes.FirstOrDefault(e => string.Equals(e.Nome, nomeEstacaoInicial, StringComparison.OrdinalIgnoreCase))?.Leituras.FirstOrDefault(EhLeituraRe);
-
-            if (reInicial != null)
-            {
-                string nomePontoReInicial = reInicial.PontoVisado;
-                var leituraFechamento = todasLeituras
-                    .Where(r => (string.Equals(r.EstacaoOcupada, nomeEstacaoInicial, StringComparison.OrdinalIgnoreCase) ||
-                                 todasEstacoes.Any(e => string.Equals(e.Nome, nomeEstacaoInicial, StringComparison.OrdinalIgnoreCase) && e.Leituras.Contains(r)))
-                                && string.Equals(r.PontoVisado, nomePontoReInicial, StringComparison.OrdinalIgnoreCase))
-                    .LastOrDefault();
-
-                if (leituraFechamento != null)
-                {
-                    string penultimaEstacao = leiturasPoligonal.LastOrDefault()?.EstacaoOcupada
-                        ?? (sequenciaEstacoes.Count >= 2 ? sequenciaEstacoes[^2] : string.Empty);
-
-                    var leituraReSessao = ObterLeituraReSessaoFechamento(
-                        leituraFechamento,
-                        nomeEstacaoInicial,
-                        nomePontoReInicial,
-                        penultimaEstacao,
-                        todasEstacoes,
-                        todasLeituras);
-
-                    double hzRe = leituraReSessao?.AnguloHorizontal ?? 0.0;
-                    double hzVante = leituraFechamento.AnguloHorizontal;
-                    anguloFechamento = GeometriaTopograficaHelper.Normalizar360(hzVante - hzRe);
-                }
-                else
-                {
-                    anguloFechamento = leiturasRe.LastOrDefault()?.AnguloHorizontal ?? 0;
-                }
-            }
-            else
-            {
-                anguloFechamento = leiturasRe.LastOrDefault()?.AnguloHorizontal ?? 0;
-            }
+            int nEstacoesAngulares = metadadosAtuais.TipoCenario == TipoCenarioPoligonal.Fechada && possuiVisadaFechamentoExterna
+                ? leiturasPoligonal.Count + 1
+                : leiturasPoligonal.Count;
 
             PontoCoordenada pontoChegada = pontoPartida;
             if (metadadosAtuais.TipoCenario == TipoCenarioPoligonal.Enquadrada ||
@@ -468,6 +462,9 @@ namespace TopoGente.Core.Services
                 AzimuteInicial = pontoPartida.AzimuteChegada,
                 AzimuteChegada = metadadosAtuais.AzimuteChegada,
                 AnguloFechamento = anguloFechamento,
+                NumeroEstacoesAngulares = nEstacoesAngulares,
+                PossuiVisadaFechamentoExterna = possuiVisadaFechamentoExterna,
+                ReducoesReciprocas = reducoesPoligonal,
                 Leituras = leiturasPoligonal,
                 PoligonalBruta = poligonalBrutaLocal,
                 Tolerancias = metadadosAtuais.Tolerancias ?? ParametrosTolerancia.Padrao
@@ -503,6 +500,7 @@ namespace TopoGente.Core.Services
                 Alertas = alertasLocal,
                 AprovadoNorma = compensacao.AprovadoNorma,
                 ErroAngular = compensacao.ErroAngular,
+                NumeroEstacoesAngulares = compensacao.NumeroEstacoesAngulares > 0 ? compensacao.NumeroEstacoesAngulares : nEstacoesAngulares,
                 ErroLinear = compensacao.ErroLinearTotal,
                 Precisao = compensacao.PrecisaoRelativa,
                 ErroFechamentoX = compensacao.ErroX,
@@ -556,17 +554,37 @@ namespace TopoGente.Core.Services
         private static List<Estacao?> VincularEstacoesDeOrigem(List<Estacao> todasEstacoes, IReadOnlyList<string> sequencia)
         {
             var usadasPorNome = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var estacoesConsumidas = new HashSet<Estacao>();
             var origemPorAresta = new List<Estacao?>();
 
             for (int i = 0; i < sequencia.Count - 1; i++)
             {
                 string nomeOrigem = sequencia[i].Trim();
+                string nomeDestino = sequencia[i + 1].Trim();
                 usadasPorNome.TryGetValue(nomeOrigem, out int usadas);
 
-                var estacao = todasEstacoes
+                var estacoesComNome = todasEstacoes
                     .Where(e => string.Equals(e.Nome, nomeOrigem, StringComparison.OrdinalIgnoreCase))
-                    .Skip(usadas)
-                    .FirstOrDefault();
+                    .ToList();
+
+                var comLeituras = estacoesComNome.Where(e => e.Leituras.Count > 0).ToList();
+                var fonte = comLeituras.Count > 0 ? comLeituras : estacoesComNome;
+
+                var estacao = fonte.FirstOrDefault(e =>
+                        !estacoesConsumidas.Contains(e) &&
+                        e.Leituras.Any(l =>
+                            l.Tipo == TipoLeitura.Poligonal &&
+                            string.Equals(l.PontoVisado, nomeDestino, StringComparison.OrdinalIgnoreCase)))
+                    ?? fonte.FirstOrDefault(e =>
+                        e.Leituras.Any(l =>
+                            l.Tipo == TipoLeitura.Poligonal &&
+                            string.Equals(l.PontoVisado, nomeDestino, StringComparison.OrdinalIgnoreCase)))
+                    ?? fonte.Skip(usadas).FirstOrDefault();
+
+                if (estacao != null)
+                {
+                    estacoesConsumidas.Add(estacao);
+                }
 
                 origemPorAresta.Add(estacao);
                 usadasPorNome[nomeOrigem] = usadas + 1;
@@ -593,12 +611,16 @@ namespace TopoGente.Core.Services
                 _classificadorGrafo.ClassificarArestasGrafo(todasEstacoes, principal.Metadados);
 
                 // 2. Resolve a Geometria Bruta da Poligonal Principal (Fase 1)
-                var seqEstacoesPrincipal = principal.Metadados.SequenciaEstacoesSelecionadas
+                var seqEstacoesPrincipal = (principal.Metadados.SequenciaEstacoesSelecionadas ?? Enumerable.Empty<string>())
                     .Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()).ToList();
 
                 var nomePartida = seqEstacoesPrincipal.FirstOrDefault() ?? "E1";
+                double azimuteInicialPrincipal = principal.Metadados.UsarCoordenadaRe
+                    ? GeometriaTopograficaHelper.CalcularAzimutePorCoordenadas(
+                        principal.Metadados.PartidaX, principal.Metadados.PartidaY,
+                        principal.Metadados.ReX, principal.Metadados.ReY)
+                    : principal.Metadados.AzimutePartida;
 
-                // 1. Inicializa o ponto de partida da Poligonal Principal
                 var pontoPartida = new PontoCoordenada
                 {
                     Nome = nomePartida,
@@ -606,31 +628,49 @@ namespace TopoGente.Core.Services
                     Y = principal.Metadados.PartidaY,
                     Z = principal.Metadados.PartidaZ,
                     EhPontoPoligonal = true,
-                    AzimuteChegada = principal.Metadados.AzimutePartida,
+                    AzimuteChegada = azimuteInicialPrincipal,
                     XBruto = principal.Metadados.PartidaX,
                     YBruto = principal.Metadados.PartidaY,
                     ZBruto = principal.Metadados.PartidaZ
                 };
                 dicionarioBruto[pontoPartida.Nome] = pontoPartida;
+                if (principal.Metadados.UsarCoordenadaRe && !string.IsNullOrWhiteSpace(principal.Metadados.NomeRe))
+                {
+                    dicionarioBruto[principal.Metadados.NomeRe] = new PontoCoordenada
+                    {
+                        Nome = principal.Metadados.NomeRe,
+                        X = principal.Metadados.ReX,
+                        Y = principal.Metadados.ReY,
+                        Z = principal.Metadados.ReZ
+                    };
+                }
 
                 var estacoesOrigemPrin = VincularEstacoesDeOrigem(todasEstacoes, seqEstacoesPrincipal);
                 var leiturasPoligonalPrin = new List<LeituraEstacaoTotal>();
+                var estacoesOrigemPrinAlinhadas = new List<Estacao?>();
 
                 for (int i = 0; i < seqEstacoesPrincipal.Count - 1; i++)
                 {
                     string estacaoPara = seqEstacoesPrincipal[i + 1];
                     var estacaoOrigem = estacoesOrigemPrin[i];
-                    var leituraAlvo = estacaoOrigem?.Leituras.FirstOrDefault(l =>
-                        l.Tipo == TipoLeitura.Poligonal &&
-                        string.Equals(l.PontoVisado, estacaoPara, StringComparison.OrdinalIgnoreCase));
+                    var leituraAlvo = estacaoOrigem == null
+                        ? null
+                        : OrdenarLeiturasCronologicamente(estacaoOrigem.Leituras).FirstOrDefault(l =>
+                            l.Tipo == TipoLeitura.Poligonal &&
+                            string.Equals(l.PontoVisado, estacaoPara, StringComparison.OrdinalIgnoreCase));
 
                     if (leituraAlvo != null)
+                    {
                         leiturasPoligonalPrin.Add(leituraAlvo);
+                        estacoesOrigemPrinAlinhadas.Add(estacaoOrigem);
+                    }
                     else
+                    {
                         break;
+                    }
                 }
 
-                var malhaBrutaPrincipal = CalcularMalhaBruta(pontoPartida, leiturasPoligonalPrin);
+                var malhaBrutaPrincipal = CalcularMalhaBruta(pontoPartida, leiturasPoligonalPrin, estacoesOrigemPrinAlinhadas, todasEstacoes);
                 poligonaisBrutasTotais.AddRange(malhaBrutaPrincipal);
 
                 foreach (var p in malhaBrutaPrincipal)
@@ -647,6 +687,12 @@ namespace TopoGente.Core.Services
 
                     var ancoragemBruta = dicionarioBruto[sec.EstacaoAncoragemNome];
                     
+                    double azimuteInicialSec = sec.Metadados.UsarCoordenadaRe
+                        ? GeometriaTopograficaHelper.CalcularAzimutePorCoordenadas(
+                            ancoragemBruta.X, ancoragemBruta.Y,
+                            sec.Metadados.ReX, sec.Metadados.ReY)
+                        : sec.Metadados.AzimutePartida;
+
                     var pontoPartidaSec = new PontoCoordenada
                     {
                         Nome = ancoragemBruta.Nome,
@@ -654,33 +700,41 @@ namespace TopoGente.Core.Services
                         Y = ancoragemBruta.Y,
                         Z = ancoragemBruta.Z,
                         EhPontoPoligonal = true,
-                        AzimuteChegada = sec.Metadados.AzimutePartida,
+                        AzimuteChegada = azimuteInicialSec,
                         XBruto = ancoragemBruta.X,
                         YBruto = ancoragemBruta.Y,
                         ZBruto = ancoragemBruta.Z
                     };
 
-                    var seqEstacoesSec = sec.Metadados.SequenciaEstacoesSelecionadas
+                    var seqEstacoesSec = (sec.Metadados.SequenciaEstacoesSelecionadas ?? Enumerable.Empty<string>())
                         .Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()).ToList();
 
                     var estacoesOrigemSec = VincularEstacoesDeOrigem(todasEstacoes, seqEstacoesSec);
                     var leiturasPoligonalSec = new List<LeituraEstacaoTotal>();
+                    var estacoesOrigemSecAlinhadas = new List<Estacao?>();
 
                     for (int i = 0; i < seqEstacoesSec.Count - 1; i++)
                     {
                         string estacaoPara = seqEstacoesSec[i + 1];
                         var estacaoOrigem = estacoesOrigemSec[i];
-                        var leituraAlvo = estacaoOrigem?.Leituras.FirstOrDefault(l =>
-                            l.Tipo == TipoLeitura.Poligonal &&
-                            string.Equals(l.PontoVisado, estacaoPara, StringComparison.OrdinalIgnoreCase));
+                        var leituraAlvo = estacaoOrigem == null
+                            ? null
+                            : OrdenarLeiturasCronologicamente(estacaoOrigem.Leituras).FirstOrDefault(l =>
+                                l.Tipo == TipoLeitura.Poligonal &&
+                                string.Equals(l.PontoVisado, estacaoPara, StringComparison.OrdinalIgnoreCase));
 
                         if (leituraAlvo != null)
+                        {
                             leiturasPoligonalSec.Add(leituraAlvo);
+                            estacoesOrigemSecAlinhadas.Add(estacaoOrigem);
+                        }
                         else
+                        {
                             break;
+                        }
                     }
 
-                    var malhaBrutaSec = CalcularMalhaBruta(pontoPartidaSec, leiturasPoligonalSec);
+                    var malhaBrutaSec = CalcularMalhaBruta(pontoPartidaSec, leiturasPoligonalSec, estacoesOrigemSecAlinhadas, todasEstacoes);
                     poligonaisBrutasTotais.AddRange(malhaBrutaSec);
 
                     foreach (var p in malhaBrutaSec)
@@ -723,9 +777,7 @@ namespace TopoGente.Core.Services
                     }
                 }
 
-                // 5. Calcula as Irradiações Brutas sobre as estacas não compensadas (Fase 3)
-                // Passamos o dicionarioBruto para servir como a referência de origem espacial das visadas!
-                var irradiacoesBrutas = OrquestrarCalculoIrradiacoes(poligonaisBrutasTotais, todasEstacoes, dicionarioBruto, principal.Metadados.AzimutePartida);
+                var irradiacoesBrutas = OrquestrarCalculoIrradiacoes(poligonaisBrutasTotais, todasEstacoes, dicionarioBruto, azimuteInicialPrincipal);
 
                 // Preenche os atributos brutos de cada ponto irradiado para auditoria visual
                 foreach (var irr in irradiacoesBrutas)
@@ -766,7 +818,53 @@ namespace TopoGente.Core.Services
             // deixamos propagar para não mascarar falhas críticas de infraestrutura (Fail-Fast).
         }
 
-        private static List<PontoCoordenada> CalcularMalhaBruta(PontoCoordenada pontoPartida, List<LeituraEstacaoTotal> leiturasPoligonal)
+        private static List<(double DistanciaHorizontal, double Desnivel)> CalcularReducoesPoligonal(
+            IReadOnlyList<LeituraEstacaoTotal> leiturasPoligonal,
+            IReadOnlyList<Estacao> todasEstacoes)
+        {
+            var resultado = new List<(double, double)>(leiturasPoligonal.Count);
+            foreach (var leitura in leiturasPoligonal)
+            {
+                double dhAv = GeometriaTopograficaHelper.CalcularDistanciaHorizontal(leitura.DistanciaInclinada, leitura.AnguloVertical);
+                double dnAv = GeometriaTopograficaHelper.CalcularDesnivel(leitura.DistanciaInclinada, leitura.AnguloVertical, leitura.AlturaInstrumento, leitura.AlturaPrisma);
+
+                var reInversa = ObterLeituraReReciproca(leitura, todasEstacoes);
+                if (reInversa != null)
+                {
+                    double dhRe = GeometriaTopograficaHelper.CalcularDistanciaHorizontal(reInversa.DistanciaInclinada, reInversa.AnguloVertical);
+                    double dnRe = GeometriaTopograficaHelper.CalcularDesnivel(reInversa.DistanciaInclinada, reInversa.AnguloVertical, reInversa.AlturaInstrumento, reInversa.AlturaPrisma);
+                    resultado.Add(((dhAv + dhRe) * 0.5, (dnAv - dnRe) * 0.5));
+                }
+                else
+                {
+                    resultado.Add((dhAv, dnAv));
+                }
+            }
+            return resultado;
+        }
+
+        private static LeituraEstacaoTotal? ObterLeituraReReciproca(LeituraEstacaoTotal vante, IReadOnlyList<Estacao> todasEstacoes)
+        {
+            if (string.IsNullOrWhiteSpace(vante.EstacaoOcupada) || string.IsNullOrWhiteSpace(vante.PontoVisado))
+            {
+                return null;
+            }
+
+            return todasEstacoes
+                .Where(e => string.Equals(e.Nome, vante.PontoVisado, StringComparison.OrdinalIgnoreCase))
+                .SelectMany(e => OrdenarLeiturasCronologicamente(e.Leituras))
+                .LastOrDefault(l =>
+                    EhLeituraRe(l) &&
+                    l.DistanciaInclinada > 0.0 &&
+                    string.Equals(l.PontoVisado, vante.EstacaoOcupada, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static List<PontoCoordenada> CalcularMalhaBruta(
+            PontoCoordenada pontoPartida,
+            List<LeituraEstacaoTotal> leiturasPoligonal,
+            IReadOnlyList<Estacao?>? estacoesOrigem = null,
+            IReadOnlyList<Estacao>? todasEstacoes = null,
+            IReadOnlyList<(double DistanciaHorizontal, double Desnivel)>? reducoes = null)
         {
             var poligonalBruta = new List<PontoCoordenada>
             {
@@ -783,12 +881,20 @@ namespace TopoGente.Core.Services
 
             double azimuteVigente = pontoPartida.AzimuteChegada;
 
-            foreach (var leitura in leiturasPoligonal)
+            for (int i = 0; i < leiturasPoligonal.Count; i++)
             {
-                double dh = GeometriaTopograficaHelper.CalcularDistanciaHorizontal(leitura.DistanciaInclinada, leitura.AnguloVertical);
-                double dn = GeometriaTopograficaHelper.CalcularDesnivel(leitura.DistanciaInclinada, leitura.AnguloVertical, leitura.AlturaInstrumento, leitura.AlturaPrisma);
+                var leitura = leiturasPoligonal[i];
+                var estacaoOrigem = estacoesOrigem != null && i < estacoesOrigem.Count ? estacoesOrigem[i] : null;
+                var leituraRe = ObterLeituraReAtiva(estacaoOrigem, leitura, todasEstacoes);
+                double hzRe = leituraRe?.AnguloHorizontal ?? 0.0;
+                double anguloHorizontalLiquido = GeometriaTopograficaHelper.Normalizar360(leitura.AnguloHorizontal - hzRe);
 
-                azimuteVigente = GeometriaTopograficaHelper.Normalizar360(azimuteVigente + leitura.AnguloHorizontal);
+                var (dh, dn) = reducoes != null && i < reducoes.Count
+                    ? reducoes[i]
+                    : (GeometriaTopograficaHelper.CalcularDistanciaHorizontal(leitura.DistanciaInclinada, leitura.AnguloVertical),
+                       GeometriaTopograficaHelper.CalcularDesnivel(leitura.DistanciaInclinada, leitura.AnguloVertical, leitura.AlturaInstrumento, leitura.AlturaPrisma));
+
+                azimuteVigente = GeometriaTopograficaHelper.Normalizar360(azimuteVigente + anguloHorizontalLiquido);
                 var (dx, dy) = GeometriaTopograficaHelper.CalcularProjecao(dh, azimuteVigente);
 
                 var pontoAnterior = poligonalBruta[^1];
@@ -804,6 +910,332 @@ namespace TopoGente.Core.Services
                 azimuteVigente = GeometriaTopograficaHelper.Normalizar360(azimuteVigente + 180);
             }
             return poligonalBruta;
+        }
+
+        private static List<LeituraEstacaoTotal> OrdenarLeiturasCronologicamente(IEnumerable<LeituraEstacaoTotal> leituras)
+        {
+            return leituras
+                .Select((leitura, indice) => (leitura, indice))
+                .OrderBy(item => item.leitura.OrdemArquivo)
+                .ThenBy(item => item.indice)
+                .Select(item => item.leitura)
+                .ToList();
+        }
+
+        private static LeituraEstacaoTotal? ObterLeituraReAtiva(
+            Estacao? estacaoOrigem,
+            LeituraEstacaoTotal leituraVante,
+            IReadOnlyList<Estacao>? todasEstacoes = null)
+        {
+            if (estacaoOrigem == null || estacaoOrigem.Leituras.Count == 0)
+            {
+                return null;
+            }
+
+            var ordenadas = OrdenarLeiturasCronologicamente(estacaoOrigem.Leituras);
+            int indiceVante = ordenadas.FindIndex(r => ReferenceEquals(r, leituraVante) || r.Id == leituraVante.Id);
+            if (indiceVante > 0)
+            {
+                var anteriores = ordenadas.Take(indiceVante).ToList();
+                if (!string.IsNullOrWhiteSpace(leituraVante.SetupId))
+                {
+                    var reSetup = anteriores.LastOrDefault(r => r.SetupId == leituraVante.SetupId && EhLeituraRe(r));
+                    if (reSetup != null)
+                    {
+                        return reSetup;
+                    }
+
+                    var reSemSetup = anteriores.LastOrDefault(r => string.IsNullOrWhiteSpace(r.SetupId) && EhLeituraRe(r));
+                    if (reSemSetup != null)
+                    {
+                        return reSemSetup;
+                    }
+                }
+                else
+                {
+                    var reLocal = anteriores.LastOrDefault(EhLeituraRe);
+                    if (reLocal != null)
+                    {
+                        return reLocal;
+                    }
+                }
+            }
+
+            if (todasEstacoes != null)
+            {
+                int idxEstacao = -1;
+                for (int k = 0; k < todasEstacoes.Count; k++)
+                {
+                    if (ReferenceEquals(todasEstacoes[k], estacaoOrigem))
+                    {
+                        idxEstacao = k;
+                        break;
+                    }
+                }
+
+                for (int k = idxEstacao - 1; k >= 0; k--)
+                {
+                    var anterior = todasEstacoes[k];
+                    if (!string.Equals(anterior.Nome, estacaoOrigem.Nome, StringComparison.OrdinalIgnoreCase) ||
+                        Math.Abs(anterior.AlturaInstrumento - estacaoOrigem.AlturaInstrumento) > 1e-6)
+                    {
+                        break;
+                    }
+
+                    var ordenadasAnterior = OrdenarLeiturasCronologicamente(anterior.Leituras);
+                    var reAnterior = !string.IsNullOrWhiteSpace(leituraVante.SetupId)
+                        ? ordenadasAnterior.LastOrDefault(r => (r.SetupId == leituraVante.SetupId || string.IsNullOrWhiteSpace(r.SetupId)) && EhLeituraRe(r))
+                        : ordenadasAnterior.LastOrDefault(EhLeituraRe);
+                    if (reAnterior != null)
+                    {
+                        return reAnterior;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static (double AnguloFechamento, bool PossuiVisadaFechamentoExterna) ResolverFechamentoAngular(
+            MetadadosCenario metadadosAtuais,
+            PontoCoordenada pontoPartida,
+            IReadOnlyList<string> sequenciaEstacoes,
+            IReadOnlyList<LeituraEstacaoTotal> leiturasPoligonal,
+            IReadOnlyList<Estacao?> estacoesOrigem,
+            List<Estacao> todasEstacoes,
+            List<LeituraEstacaoTotal> todasLeituras)
+        {
+            if (metadadosAtuais.TipoCenario == TipoCenarioPoligonal.Enquadrada ||
+                (metadadosAtuais.TipoCenario == TipoCenarioPoligonal.VerificacaoLinhaBase &&
+                 sequenciaEstacoes.Count >= 2 &&
+                 !string.Equals(sequenciaEstacoes[0], sequenciaEstacoes[^1], StringComparison.OrdinalIgnoreCase)))
+            {
+                return (CalcularAnguloFechamentoEnquadrada(sequenciaEstacoes, leiturasPoligonal, todasEstacoes), false);
+            }
+
+            var leituraVanteInicial = leiturasPoligonal.FirstOrDefault();
+            var estacaoPartida = estacoesOrigem.FirstOrDefault();
+            string nomeEstacaoInicial = !string.IsNullOrWhiteSpace(leituraVanteInicial?.EstacaoOcupada)
+                ? leituraVanteInicial.EstacaoOcupada
+                : pontoPartida.Nome;
+
+            var reInicial = (leituraVanteInicial != null
+                    ? ObterLeituraReAtiva(estacaoPartida, leituraVanteInicial, todasEstacoes)
+                    : null)
+                ?? todasLeituras.FirstOrDefault(r => string.Equals(r.EstacaoOcupada, nomeEstacaoInicial, StringComparison.OrdinalIgnoreCase) && r.Tipo == TipoLeitura.Re)
+                ?? todasLeituras.FirstOrDefault(r => string.Equals(r.EstacaoOcupada, nomeEstacaoInicial, StringComparison.OrdinalIgnoreCase) && EhLeituraRe(r))
+                ?? todasEstacoes.FirstOrDefault(e => string.Equals(e.Nome, nomeEstacaoInicial, StringComparison.OrdinalIgnoreCase))?.Leituras.FirstOrDefault(EhLeituraRe);
+
+            string? nomePontoReInicial = !string.IsNullOrWhiteSpace(reInicial?.PontoVisado)
+                ? reInicial.PontoVisado
+                : metadadosAtuais.NomeRe;
+
+            if (string.IsNullOrWhiteSpace(nomePontoReInicial))
+            {
+                return (0.0, false);
+            }
+
+            string penultimaEstacao = leiturasPoligonal.LastOrDefault()?.EstacaoOcupada
+                ?? (sequenciaEstacoes.Count >= 2 ? sequenciaEstacoes[^2] : string.Empty);
+
+            int idxEstacaoPartida = estacaoPartida != null ? todasEstacoes.IndexOf(estacaoPartida) : -1;
+            int ordemVanteInicial = leituraVanteInicial?.OrdemArquivo ?? 0;
+
+            var sessoesReocupacao = todasEstacoes
+                .Select((estacao, idx) => (estacao, idx))
+                .Where(item =>
+                    !ReferenceEquals(item.estacao, estacaoPartida) &&
+                    item.estacao.Leituras.Count > 0 &&
+                    string.Equals(item.estacao.Nome, nomeEstacaoInicial, StringComparison.OrdinalIgnoreCase) &&
+                    (ordemVanteInicial > 0
+                        ? item.estacao.Leituras.Any(r => r.OrdemArquivo > ordemVanteInicial || (r.OrdemArquivo <= 0 && item.idx > idxEstacaoPartida))
+                        : (idxEstacaoPartida < 0 || item.idx > idxEstacaoPartida)))
+                .Select(item => item.estacao)
+                .ToList();
+
+            LeituraEstacaoTotal? leituraFechamento = null;
+            LeituraEstacaoTotal? leituraReSessao = null;
+
+            var candidatasPorSessao = sessoesReocupacao
+                .AsEnumerable()
+                .Reverse()
+                .Select(sessao => OrdenarLeiturasCronologicamente(sessao.Leituras)
+                    .Where(r =>
+                        (reInicial == null || (!ReferenceEquals(r, reInicial) && r.Id != reInicial.Id)) &&
+                        !EhLeituraRe(r) &&
+                        r.Tipo != TipoLeitura.Auxiliar &&
+                        !string.Equals(r.Purpose, "check", StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(r.PontoVisado, nomePontoReInicial, StringComparison.OrdinalIgnoreCase) &&
+                        (ordemVanteInicial <= 0 || r.OrdemArquivo <= 0 || r.OrdemArquivo > ordemVanteInicial))
+                    .ToList())
+                .ToList();
+
+            foreach (var candidatas in candidatasPorSessao)
+            {
+                var fechamentoExplicito = candidatas.LastOrDefault(EhLeituraVanteFechamento);
+                if (fechamentoExplicito != null)
+                {
+                    leituraFechamento = fechamentoExplicito;
+                    leituraReSessao = ObterLeituraReSessaoFechamento(
+                        leituraFechamento,
+                        nomeEstacaoInicial,
+                        nomePontoReInicial,
+                        penultimaEstacao,
+                        todasEstacoes,
+                        todasLeituras);
+                    break;
+                }
+            }
+
+            if (leituraFechamento == null)
+            {
+                foreach (var candidatas in candidatasPorSessao)
+                {
+                    var fechamentoImplicito = candidatas.LastOrDefault();
+                    if (fechamentoImplicito != null)
+                    {
+                        var reImplicita = ObterLeituraReSessaoFechamento(
+                            fechamentoImplicito,
+                            nomeEstacaoInicial,
+                            nomePontoReInicial,
+                            penultimaEstacao,
+                            todasEstacoes,
+                            todasLeituras);
+                        if (reImplicita != null)
+                        {
+                            leituraFechamento = fechamentoImplicito;
+                            leituraReSessao = reImplicita;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (leituraFechamento == null && estacaoPartida != null)
+            {
+                var ordenadasPartida = OrdenarLeiturasCronologicamente(estacaoPartida.Leituras);
+                int idxVantePartida = leituraVanteInicial != null
+                    ? ordenadasPartida.FindIndex(r => ReferenceEquals(r, leituraVanteInicial) || r.Id == leituraVanteInicial.Id)
+                    : -1;
+
+                leituraFechamento = ordenadasPartida
+                    .Where((r, idx) =>
+                        idx > idxVantePartida &&
+                        (reInicial == null || (!ReferenceEquals(r, reInicial) && r.Id != reInicial.Id)) &&
+                        !EhLeituraRe(r) &&
+                        string.Equals(r.PontoVisado, nomePontoReInicial, StringComparison.OrdinalIgnoreCase) &&
+                        EhLeituraVanteFechamento(r))
+                    .LastOrDefault();
+
+                if (leituraFechamento != null)
+                {
+                    leituraReSessao = ObterLeituraReSessaoFechamento(
+                        leituraFechamento,
+                        nomeEstacaoInicial,
+                        nomePontoReInicial,
+                        penultimaEstacao,
+                        todasEstacoes,
+                        todasLeituras);
+                }
+            }
+
+            if (leituraFechamento == null)
+            {
+                return (0.0, false);
+            }
+
+            double hzRe = leituraReSessao?.AnguloHorizontal ?? 0.0;
+            return (GeometriaTopograficaHelper.Normalizar360(leituraFechamento.AnguloHorizontal - hzRe), true);
+        }
+
+        private static double CalcularAnguloFechamentoEnquadrada(
+            IReadOnlyList<string> sequenciaEstacoes,
+            IReadOnlyList<LeituraEstacaoTotal> leiturasPoligonal,
+            List<Estacao> todasEstacoes)
+        {
+            if (sequenciaEstacoes.Count < 2)
+            {
+                return 0.0;
+            }
+
+            string nomeEstacaoChegada = sequenciaEstacoes[^1];
+            string penultimaEstacao = leiturasPoligonal.LastOrDefault()?.EstacaoOcupada
+                ?? sequenciaEstacoes[^2];
+
+            Estacao? estacaoChegada = null;
+            List<LeituraEstacaoTotal>? ordenadasChegada = null;
+            LeituraEstacaoTotal? leituraFechamento = null;
+
+            foreach (var estacao in Enumerable.Reverse(todasEstacoes))
+            {
+                if (!string.Equals(estacao.Nome, nomeEstacaoChegada, StringComparison.OrdinalIgnoreCase) ||
+                    estacao.Leituras.Count == 0)
+                {
+                    continue;
+                }
+
+                var ordenadas = OrdenarLeiturasCronologicamente(estacao.Leituras);
+                var candidata = ordenadas.LastOrDefault(l =>
+                    !EhLeituraRe(l) &&
+                    !string.Equals(l.Purpose, "check", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(l.PontoVisado, penultimaEstacao, StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(l.PontoVisado, nomeEstacaoChegada, StringComparison.OrdinalIgnoreCase) &&
+                    EhLeituraVanteFechamento(l));
+
+                if (candidata != null)
+                {
+                    estacaoChegada = estacao;
+                    ordenadasChegada = ordenadas;
+                    leituraFechamento = candidata;
+                    break;
+                }
+            }
+
+            if (estacaoChegada == null || ordenadasChegada == null || leituraFechamento == null)
+            {
+                return 0.0;
+            }
+
+            int idxFechamento = ordenadasChegada.FindIndex(r => ReferenceEquals(r, leituraFechamento) || r.Id == leituraFechamento.Id);
+            LeituraEstacaoTotal? leituraRe = null;
+
+            if (idxFechamento > 0)
+            {
+                var candidatas = ordenadasChegada.Take(idxFechamento).ToList();
+                if (!string.IsNullOrWhiteSpace(leituraFechamento.SetupId))
+                {
+                    leituraRe = SelecionarUltimaReFechamento(
+                        candidatas.Where(r => r.SetupId == leituraFechamento.SetupId).ToList(),
+                        penultimaEstacao)
+                        ?? SelecionarUltimaReFechamento(
+                            candidatas.Where(r => string.IsNullOrWhiteSpace(r.SetupId)).ToList(),
+                            penultimaEstacao);
+                }
+                else
+                {
+                    leituraRe = SelecionarUltimaReFechamento(candidatas, penultimaEstacao);
+                }
+            }
+
+            if (leituraRe == null)
+            {
+                leituraRe = BuscarReEmBlocosConsecutivosAnteriores(
+                    estacaoChegada,
+                    leituraFechamento,
+                    penultimaEstacao,
+                    excluirPonto: null,
+                    todasEstacoes);
+            }
+
+            double hzRe = leituraRe?.AnguloHorizontal ?? 0.0;
+            return GeometriaTopograficaHelper.Normalizar360(leituraFechamento.AnguloHorizontal - hzRe);
+        }
+
+        private static bool EhLeituraVanteFechamento(LeituraEstacaoTotal r)
+        {
+            return r.Tipo == TipoLeitura.Poligonal ||
+                   string.Equals(r.Purpose, "vante", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(r.Purpose, "fechamento", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool EhLeituraRe(LeituraEstacaoTotal r)
@@ -822,55 +1254,165 @@ namespace TopoGente.Core.Services
             List<Estacao> todasEstacoes,
             List<LeituraEstacaoTotal> todasLeituras)
         {
-            if (!string.IsNullOrWhiteSpace(leituraFechamento.SetupId))
-            {
-                var leituraReSetup = todasLeituras.FirstOrDefault(r =>
-                    r.Id != leituraFechamento.Id &&
-                    !ReferenceEquals(r, leituraFechamento) &&
-                    r.SetupId == leituraFechamento.SetupId &&
-                    (EhLeituraRe(r) || (!string.IsNullOrEmpty(penultimaEstacao) && string.Equals(r.PontoVisado, penultimaEstacao, StringComparison.OrdinalIgnoreCase))));
-
-                if (leituraReSetup != null) return leituraReSetup;
-            }
-
             var estacaoFechamento = todasEstacoes.LastOrDefault(e =>
                 e.Leituras.Any(l => l.Id == leituraFechamento.Id || ReferenceEquals(l, leituraFechamento)));
 
-            if (estacaoFechamento != null)
+            IEnumerable<LeituraEstacaoTotal> fonteSessao = estacaoFechamento != null
+                ? estacaoFechamento.Leituras
+                : todasLeituras.Where(r =>
+                    string.Equals(r.EstacaoOcupada, nomeEstacaoInicial, StringComparison.OrdinalIgnoreCase) ||
+                    todasEstacoes.Any(e => string.Equals(e.Nome, nomeEstacaoInicial, StringComparison.OrdinalIgnoreCase) && e.Leituras.Contains(r)));
+
+            var ordenadas = OrdenarLeiturasCronologicamente(fonteSessao);
+            int indiceFechamento = ordenadas.FindIndex(r => ReferenceEquals(r, leituraFechamento) || r.Id == leituraFechamento.Id);
+
+            bool excluirReInicial = !string.Equals(nomePontoReInicial, penultimaEstacao, StringComparison.OrdinalIgnoreCase);
+
+            if (indiceFechamento > 0)
             {
-                bool ehReocupacao = estacaoFechamento.NumeroSessao > 1 ||
-                    !ReferenceEquals(estacaoFechamento, todasEstacoes.FirstOrDefault(e => string.Equals(e.Nome, nomeEstacaoInicial, StringComparison.OrdinalIgnoreCase)));
-
-                if (ehReocupacao)
-                {
-                    var leituraReNaEstacao = estacaoFechamento.Leituras.FirstOrDefault(r =>
-                        r.Id != leituraFechamento.Id &&
-                        !ReferenceEquals(r, leituraFechamento) &&
-                        (EhLeituraRe(r) || (!string.IsNullOrEmpty(penultimaEstacao) && string.Equals(r.PontoVisado, penultimaEstacao, StringComparison.OrdinalIgnoreCase))));
-
-                    if (leituraReNaEstacao != null) return leituraReNaEstacao;
-                }
-
-                var leiturasAntes = estacaoFechamento.Leituras
-                    .TakeWhile(r => r.Id != leituraFechamento.Id && !ReferenceEquals(r, leituraFechamento))
+                var candidatas = ordenadas
+                    .Take(indiceFechamento)
+                    .Where(r => !excluirReInicial || !string.Equals(r.PontoVisado, nomePontoReInicial, StringComparison.OrdinalIgnoreCase))
                     .ToList();
 
-                var leituraReAntes = leiturasAntes.LastOrDefault(r =>
-                    !string.Equals(r.PontoVisado, nomePontoReInicial, StringComparison.OrdinalIgnoreCase) &&
-                    (EhLeituraRe(r) || (!string.IsNullOrEmpty(penultimaEstacao) && string.Equals(r.PontoVisado, penultimaEstacao, StringComparison.OrdinalIgnoreCase))));
+                if (!string.IsNullOrWhiteSpace(leituraFechamento.SetupId))
+                {
+                    var candidatasSetup = candidatas.Where(r => r.SetupId == leituraFechamento.SetupId).ToList();
+                    var reSetup = SelecionarUltimaReFechamento(candidatasSetup, penultimaEstacao);
+                    if (reSetup != null)
+                    {
+                        return reSetup;
+                    }
 
-                if (leituraReAntes != null) return leituraReAntes;
+                    var candidatasSemSetup = candidatas.Where(r => string.IsNullOrWhiteSpace(r.SetupId)).ToList();
+                    var reSemSetup = SelecionarUltimaReFechamento(candidatasSemSetup, penultimaEstacao);
+                    if (reSemSetup != null)
+                    {
+                        return reSemSetup;
+                    }
+                }
+                else
+                {
+                    var reNaSessao = SelecionarUltimaReFechamento(candidatas, penultimaEstacao);
+                    if (reNaSessao != null)
+                    {
+                        return reNaSessao;
+                    }
+                }
             }
 
-            var leiturasAntesGlobal = todasLeituras
-                .TakeWhile(r => r.Id != leituraFechamento.Id && !ReferenceEquals(r, leituraFechamento))
-                .ToList();
+            if (estacaoFechamento != null)
+            {
+                var reBlocoAnterior = BuscarReEmBlocosConsecutivosAnteriores(
+                    estacaoFechamento,
+                    leituraFechamento,
+                    penultimaEstacao,
+                    excluirReInicial ? nomePontoReInicial : null,
+                    todasEstacoes);
+                if (reBlocoAnterior != null)
+                {
+                    return reBlocoAnterior;
+                }
+            }
 
-            return leiturasAntesGlobal.LastOrDefault(r =>
-                (string.Equals(r.EstacaoOcupada, nomeEstacaoInicial, StringComparison.OrdinalIgnoreCase) ||
-                 todasEstacoes.Any(e => string.Equals(e.Nome, nomeEstacaoInicial, StringComparison.OrdinalIgnoreCase) && e.Leituras.Contains(r))) &&
-                !string.Equals(r.PontoVisado, nomePontoReInicial, StringComparison.OrdinalIgnoreCase) &&
-                (EhLeituraRe(r) || (!string.IsNullOrEmpty(penultimaEstacao) && string.Equals(r.PontoVisado, penultimaEstacao, StringComparison.OrdinalIgnoreCase))));
+            if (!string.IsNullOrWhiteSpace(leituraFechamento.SetupId))
+            {
+                var ordenadasGlobal = OrdenarLeiturasCronologicamente(todasLeituras);
+                int idxGlobal = ordenadasGlobal.FindIndex(r => ReferenceEquals(r, leituraFechamento) || r.Id == leituraFechamento.Id);
+                if (idxGlobal > 0)
+                {
+                    var candidatasGlobalSetup = ordenadasGlobal
+                        .Take(idxGlobal)
+                        .Where(r => r.SetupId == leituraFechamento.SetupId &&
+                                    (!excluirReInicial || !string.Equals(r.PontoVisado, nomePontoReInicial, StringComparison.OrdinalIgnoreCase)))
+                        .ToList();
+                    var reGlobalSetup = SelecionarUltimaReFechamento(candidatasGlobalSetup, penultimaEstacao);
+                    if (reGlobalSetup != null)
+                    {
+                        return reGlobalSetup;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static LeituraEstacaoTotal? BuscarReEmBlocosConsecutivosAnteriores(
+            Estacao estacaoReferencia,
+            LeituraEstacaoTotal leituraAlvo,
+            string penultimaEstacao,
+            string? excluirPonto,
+            IReadOnlyList<Estacao> todasEstacoes)
+        {
+            int idxEstacao = -1;
+            for (int k = 0; k < todasEstacoes.Count; k++)
+            {
+                if (ReferenceEquals(todasEstacoes[k], estacaoReferencia))
+                {
+                    idxEstacao = k;
+                    break;
+                }
+            }
+
+            for (int k = idxEstacao - 1; k >= 0; k--)
+            {
+                var anterior = todasEstacoes[k];
+                if (!string.Equals(anterior.Nome, estacaoReferencia.Nome, StringComparison.OrdinalIgnoreCase) ||
+                    Math.Abs(anterior.AlturaInstrumento - estacaoReferencia.AlturaInstrumento) > 1e-6)
+                {
+                    break;
+                }
+
+                var ordenadas = OrdenarLeiturasCronologicamente(anterior.Leituras)
+                    .Where(r => string.IsNullOrWhiteSpace(excluirPonto) || !string.Equals(r.PontoVisado, excluirPonto, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                if (!string.IsNullOrWhiteSpace(leituraAlvo.SetupId))
+                {
+                    var reSetup = SelecionarUltimaReFechamento(
+                        ordenadas.Where(r => r.SetupId == leituraAlvo.SetupId).ToList(),
+                        penultimaEstacao)
+                        ?? SelecionarUltimaReFechamento(
+                            ordenadas.Where(r => string.IsNullOrWhiteSpace(r.SetupId)).ToList(),
+                            penultimaEstacao);
+                    if (reSetup != null)
+                    {
+                        return reSetup;
+                    }
+                }
+                else
+                {
+                    var reBloco = SelecionarUltimaReFechamento(ordenadas, penultimaEstacao);
+                    if (reBloco != null)
+                    {
+                        return reBloco;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static LeituraEstacaoTotal? SelecionarUltimaReFechamento(
+            IReadOnlyList<LeituraEstacaoTotal> candidatas,
+            string penultimaEstacao)
+        {
+            var reExplicita = candidatas.LastOrDefault(EhLeituraRe);
+            if (reExplicita != null)
+            {
+                return reExplicita;
+            }
+
+            if (string.IsNullOrEmpty(penultimaEstacao))
+            {
+                return null;
+            }
+
+            return candidatas.LastOrDefault(r =>
+                string.Equals(r.PontoVisado, penultimaEstacao, StringComparison.OrdinalIgnoreCase) &&
+                r.Tipo != TipoLeitura.Poligonal &&
+                !string.Equals(r.Purpose, "vante", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(r.Purpose, "check", StringComparison.OrdinalIgnoreCase));
         }
     }
 }

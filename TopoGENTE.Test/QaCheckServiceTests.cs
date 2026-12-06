@@ -43,5 +43,88 @@ namespace TopoGente.Test
             resultado.Memorial.Ajustamento!.ToleranciaAngularSegundos.Should().BeApproximately(120.0, 1e-4);
             resultado.Memorial.Ajustamento.AngularAprovado.Should().BeTrue();
         }
+
+        [Fact]
+        public void GerarRelatorioQaChecks_AuditaAmarracaoRePartidaEHomologos()
+        {
+            var e1 = new Estacao { Nome = "E1", NumeroSessao = 1, AlturaInstrumento = 1.50 };
+            e1.AdicionarVisada(new LeituraEstacaoTotal
+            {
+                EstacaoOcupada = "E1",
+                PontoVisado = "E4",
+                Tipo = TipoLeitura.Re,
+                Purpose = "re",
+                AnguloHorizontal = 0.0,
+                AnguloVertical = 90.0,
+                DistanciaInclinada = 100.025, // Divergência de 25 mm em relação a 100.000 m
+                AlturaInstrumento = 1.50,
+                AlturaPrisma = 1.50
+            });
+            e1.AdicionarVisada(new LeituraEstacaoTotal
+            {
+                EstacaoOcupada = "E1",
+                PontoVisado = "H1",
+                Tipo = TipoLeitura.Irradiacao,
+                AnguloHorizontal = 90.0,
+                AnguloVertical = 90.0,
+                DistanciaInclinada = 50.0,
+                AlturaInstrumento = 1.50,
+                AlturaPrisma = 1.50
+            });
+            e1.AdicionarVisada(new LeituraEstacaoTotal
+            {
+                EstacaoOcupada = "E1",
+                PontoVisado = "H1",
+                Tipo = TipoLeitura.Irradiacao,
+                AnguloHorizontal = 90.0,
+                AnguloVertical = 90.0,
+                DistanciaInclinada = 50.50, // Divergência de 0.50 m no homólogo H1
+                AlturaInstrumento = 1.50,
+                AlturaPrisma = 1.50
+            });
+
+            var resultado = new ResultadoLevantamento
+            {
+                Poligonal = new List<PontoCoordenada>
+                {
+                    new() { Nome = "E1", X = 1000, Y = 1000, Z = 100, AzimuteChegada = 0.0 }
+                }
+            };
+
+            var conhecidos = new Dictionary<string, PontoCoordenada>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["E4"] = new() { Nome = "E4", X = 1000, Y = 1100, Z = 100 }
+            };
+
+            var rel = new QaCheckService().GerarRelatorioQaChecks(
+                new List<Estacao> { e1 },
+                resultado,
+                conhecidos,
+                ParametrosTolerancia.PoligonalPrincipalPP);
+
+            rel.Checks.Should().Contain(c => c.Mensagem.Contains("Amarração Ré") && c.ExcedeuDeltaXY);
+            rel.Checks.Should().Contain(c => c.Mensagem.Contains("Homólogo") && c.TargetPoint == "H1" && c.ExcedeuDeltaXY);
+        }
+
+        [Fact]
+        public void FormatadorMemorialPericial_PoligonalFechadaReprovada_PreservaCenarioFechadaEExibeFormulas()
+        {
+            var ajustamento = new TopoGente.Core.Entities.Pericia.MemoriaAjustamentoDto
+            {
+                Tipo = TopoGente.Core.Entities.Pericia.TipoEstrategiaAjustamento.SemAjustamento,
+                CenarioTopologico = TipoCenarioPoligonal.Fechada,
+                DescricaoNormativa = "NBR 13133:2021 (Vigente)",
+                FormulaAngularDescricao = "Ta = (3 * 5\" * √4) + 10\"",
+                FormulaLinearDescricao = "TP = L / 12000 (Item 5.6.6)",
+                AngularAprovado = false
+            };
+
+            string texto = new FormatadorMemorialPericialService().FormatarCapitulo3Ajustamento(ajustamento);
+
+            texto.Should().Contain("POLIGONAL FECHADA");
+            texto.Should().NotContain("POLIGONAL ABERTA");
+            texto.Should().Contain("Ta = (3 * 5\" * √4) + 10\"");
+            texto.Should().Contain("TP = L / 12000");
+        }
     }
 }

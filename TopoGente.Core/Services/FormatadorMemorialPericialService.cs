@@ -1,4 +1,5 @@
 using System;
+using TopoGente.Core.Entities;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -222,7 +223,13 @@ namespace TopoGente.Core.Services
                 TipoEstrategiaAjustamento.Bowditch => "COMPENSAÇÃO PROPORCIONAL DE BOWDITCH (NBR 13.133)",
                 TipoEstrategiaAjustamento.PoligonalEnquadrada => "COMPENSAÇÃO DE POLIGONAL ENQUADRADA (NBR 13.133)",
                 TipoEstrategiaAjustamento.VerificacaoLinhaBase => "VERIFICAÇÃO DE LINHA DE BASE (NBR 13.133 — CONFRONTO GEODÉSICO)",
-                _ => "SEM COMPENSAÇÃO (POLIGONAL ABERTA / OPERAÇÃO ABORTADA)"
+                _ => ajustamento.CenarioTopologico switch
+                {
+                    TipoCenarioPoligonal.Fechada => "SEM COMPENSAÇÃO (POLIGONAL FECHADA — REPROVADA NA NORMA)",
+                    TipoCenarioPoligonal.Enquadrada => "SEM COMPENSAÇÃO (POLIGONAL ENQUADRADA — REPROVADA NA NORMA)",
+                    TipoCenarioPoligonal.AbertaOrientada => "SEM COMPENSAÇÃO (POLIGONAL ABERTA ORIENTADA)",
+                    _ => "SEM COMPENSAÇÃO (OPERAÇÃO ABORTADA)"
+                }
             };
 
             bool geralAprovado = ajustamento.AngularAprovado && ajustamento.LinearAprovado && ajustamento.AltimetricoAprovado;
@@ -231,7 +238,16 @@ namespace TopoGente.Core.Services
                 : (geralAprovado ? "CONFORME (Aprovado nas tolerâncias normativas)" : "REPROVADO");
 
             sb.AppendLine($"Estratégia Aplicada: {nomeEstrategia}");
+            sb.AppendLine($"Norma de Referência: {ajustamento.DescricaoNormativa}");
             sb.AppendLine($"Status Normativo:    {statusNorma}");
+            if (!string.IsNullOrWhiteSpace(ajustamento.FormulaAngularDescricao))
+            {
+                sb.AppendLine($"Critério Angular:    {ajustamento.FormulaAngularDescricao}");
+            }
+            if (!string.IsNullOrWhiteSpace(ajustamento.FormulaLinearDescricao))
+            {
+                sb.AppendLine($"Critério Linear:     {ajustamento.FormulaLinearDescricao}");
+            }
             sb.AppendLine();
 
             if (ajustamento.Tipo == TipoEstrategiaAjustamento.VerificacaoLinhaBase && ajustamento.LaudoLinhaBase != null)

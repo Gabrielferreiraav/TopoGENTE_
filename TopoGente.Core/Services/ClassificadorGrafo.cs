@@ -51,8 +51,21 @@ namespace TopoGente.Core.Services
 
                     if (intencao == "vante")
                     {
-                        // AUDITORIA PUNITIVA: Se declarou Vante, deve obrigatoriamente bater com a próxima estação
-                        if (nomeProximaEstacao != null && !string.Equals(leitura.PontoVisado, nomeProximaEstacao, StringComparison.OrdinalIgnoreCase))
+                        bool ehFechamentoUnificadoNaRe = temSequencia &&
+                            string.Equals(sequencia[0], sequencia[^1], StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(estacaoAtual.Nome, sequencia[0], StringComparison.OrdinalIgnoreCase) &&
+                            metadados != null &&
+                            (string.Equals(leitura.PontoVisado, metadados.NomeRe, StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(leitura.PontoVisado, metadados.NomeReReferencia, StringComparison.OrdinalIgnoreCase)) &&
+                            nomeProximaEstacao != null &&
+                            estacaoAtual.Leituras.Any(l =>
+                                !ReferenceEquals(l, leitura) &&
+                                string.Equals((l.Purpose ?? string.Empty).Trim(), "vante", StringComparison.OrdinalIgnoreCase) &&
+                                string.Equals(l.PontoVisado, nomeProximaEstacao, StringComparison.OrdinalIgnoreCase));
+
+                        if (nomeProximaEstacao != null &&
+                            !ehFechamentoUnificadoNaRe &&
+                            !string.Equals(leitura.PontoVisado, nomeProximaEstacao, StringComparison.OrdinalIgnoreCase))
                         {
                             throw new DadosInsuficientesException(
                                 $"Ruptura Topológica: O operador declarou a visada '{leitura.PontoVisado}' como VANTE na estação '{estacaoAtual.Nome}', " +
@@ -73,8 +86,8 @@ namespace TopoGente.Core.Services
                             !string.IsNullOrEmpty(metadados.NomeRe) &&
                             !metadados.NomeRe.Equals("REF", StringComparison.OrdinalIgnoreCase);
 
-                        // Se não há Ré definida e estamos na primeira estação da sequência, a leitura de Ré passa a ser a Ré Oficial
-                        if (!temNomeRePredefinido && i == 0)
+                        bool ehPrimeiraEstacaoComLeituras = i == 0 || estacoes.Take(i).All(e => e.Leituras.Count == 0);
+                        if (!temNomeRePredefinido && ehPrimeiraEstacaoComLeituras)
                         {
                             string? nomeInicioSeq = metadados?.SequenciaEstacoesSelecionadas?.FirstOrDefault();
                             if (nomeInicioSeq == null || string.Equals(estacaoAtual.Nome, nomeInicioSeq, StringComparison.OrdinalIgnoreCase))

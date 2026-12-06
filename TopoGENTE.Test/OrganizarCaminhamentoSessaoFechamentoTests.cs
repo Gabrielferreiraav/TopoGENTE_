@@ -382,5 +382,38 @@ namespace TopoGente.Test
             resultado.SessaoFechamento.NumeroSessao.Should().Be(2);
             resultado.IrradiacoesFechamento.Should().ContainSingle(i => i.PontoVisado == "IRR_FECH");
         }
+
+        [Fact]
+        public void ConstruirTrilhaTopologica_ReocupacaoPartidaSomenteComIrradiacoes_NaoClassificaComoFechamentoAnel()
+        {
+            var organizador = new OrganizarCaminhamento();
+
+            var a1 = CriarEstacaoComVisadas("A", 1.58, 1,
+                Vante("B", 34.2821, ordem: 1));
+            var a2 = CriarEstacaoComVisadas("A", 1.64, 2,
+                Irradiacao("A2", 207.1630, ordem: 2));
+            var b1 = CriarEstacaoComVisadas("B", 1.63, 1,
+                Vante("C", 117.3823, ordem: 3));
+            var c1 = CriarEstacaoComVisadas("C", 1.54, 1,
+                Vante("A", 27.5417, ordem: 4));
+            var c2 = CriarEstacaoComVisadas("C", 1.60, 2,
+                Irradiacao("C2", 45.0, ordem: 5));
+
+            var estacoes = new List<Estacao> { a1, a2, b1, c1, c2 };
+            var metadados = new MetadadosCenario
+            {
+                NomeRe = "REF",
+                SequenciaEstacoesSelecionadas = new List<string> { "A", "B", "C", "A" }
+            };
+
+            var trilha = organizador.ConstruirTrilhaTopologica(estacoes, estacoes, metadados, null, null);
+
+            trilha.PossuiReocupacaoFechamento.Should().BeFalse();
+            trilha.SessaoFechamento.Should().BeNull();
+            trilha.RegistroFechamento.Should().BeNull();
+            trilha.Estacoes[1].Papel.Should().Be(PapelTopologicoEnum.VerticeIntermediario);
+            trilha.Estacoes[1].PontoReReferencia.Should().Be("REF");
+            trilha.Estacoes[4].PontoReReferencia.Should().Be("B");
+        }
     }
 }

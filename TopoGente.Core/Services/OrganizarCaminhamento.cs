@@ -141,35 +141,42 @@ namespace TopoGente.Core.Services
                 }
             }
 
-            // Identifica reocupação física da estação de partida (Sessão 2 em diante)
-            Estacao? sessaoFechamento = null;
-            if (sessoesPorNome.TryGetValue(nomeEstacaoPartida, out var filaRestantePartida) && filaRestantePartida.Count > 0)
+            // Seleciona apenas reocupação da partida que possua visada de controle angular real.
+            string? pontoReInicialSeq = estacoesCaminhamento.FirstOrDefault()?.Leituras
+                .FirstOrDefault(EhLeituraRe)
+                ?.PontoVisado;
+
+            var candidatasFechamento = new List<Estacao>();
+            if (sessoesPorNome.TryGetValue(nomeEstacaoPartida, out var filaRestantePartida))
             {
-                sessaoFechamento = filaRestantePartida.Dequeue();
+                candidatasFechamento.AddRange(filaRestantePartida);
             }
-            else
+            if (candidatasFechamento.Count == 0)
             {
-                sessaoFechamento = estacoesUnificadas
-                    .FirstOrDefault(e => e.NumeroSessao > 1 && e.Nome.Equals(nomeEstacaoPartida, StringComparison.OrdinalIgnoreCase));
+                candidatasFechamento.AddRange(estacoesUnificadas
+                    .Where(e => e.NumeroSessao > 1 && e.Nome.Equals(nomeEstacaoPartida, StringComparison.OrdinalIgnoreCase)));
             }
 
+            Estacao? sessaoFechamento = null;
             LeituraEstacaoTotal? visadaControle = null;
             var irradiacoesFechamento = new List<LeituraEstacaoTotal>();
 
+            foreach (var candidata in Enumerable.Reverse(candidatasFechamento))
+            {
+                var controle = LocalizarVisadaControle(candidata, pontoReInicialSeq);
+                if (controle != null)
+                {
+                    sessaoFechamento = candidata;
+                    visadaControle = controle;
+                    break;
+                }
+            }
+
             if (sessaoFechamento != null)
             {
-                // Localiza ponto de ré de partida para vincular a visada de controle angular
-                string? pontoReInicial = estacoesCaminhamento.FirstOrDefault()?.Leituras
-                    .FirstOrDefault(l => l.Tipo == TipoLeitura.Re || l.Tipo == TipoLeitura.ReLocal || string.Equals(l.Purpose, "re", StringComparison.OrdinalIgnoreCase))
-                    ?.PontoVisado;
-
-                visadaControle = sessaoFechamento.Leituras
-                    .FirstOrDefault(l => !string.IsNullOrEmpty(pontoReInicial) && string.Equals(l.PontoVisado, pontoReInicial, StringComparison.OrdinalIgnoreCase))
-                    ?? sessaoFechamento.Leituras.FirstOrDefault(l => l.Tipo == TipoLeitura.Poligonal || string.Equals(l.Purpose, "vante", StringComparison.OrdinalIgnoreCase));
-
                 irradiacoesFechamento = sessaoFechamento.Leituras
                     .Where(l => l.Tipo == TipoLeitura.Irradiacao &&
-                                !string.Equals(l.Purpose, "re", StringComparison.OrdinalIgnoreCase) &&
+                                !EhLeituraRe(l) &&
                                 !string.Equals(l.Purpose, "vante", StringComparison.OrdinalIgnoreCase) &&
                                 l != visadaControle)
                     .ToList();
@@ -230,32 +237,60 @@ namespace TopoGente.Core.Services
             var registrosEstacoes = new List<RegistroCicloVidaEstacaoDto>();
             string nomePartida = metadados?.NomePartida ?? estacoesUnificadas.FirstOrDefault()?.Nome ?? string.Empty;
 
+            string pontoReInicial = estacoesUnificadas
+                .FirstOrDefault(e => e.Nome.Equals(nomePartida, StringComparison.OrdinalIgnoreCase) && e.NumeroSessao == 1)
+                ?.Leituras.FirstOrDefault(EhLeituraRe)
+                ?.PontoVisado
+                ?? metadados?.NomeRe
+                ?? string.Empty;
+
+            Estacao? sessaoFechamento = null;
+            LeituraEstacaoTotal? visadaControle = null;
+            foreach (var candidata in estacoesUnificadas
+                .Where(e => e.NumeroSessao > 1 && e.Nome.Equals(nomePartida, StringComparison.OrdinalIgnoreCase))
+                .Reverse())
+            {
+                var controle = LocalizarVisadaControle(candidata, pontoReInicial);
+                if (controle != null)
+                {
+                    sessaoFechamento = candidata;
+                    visadaControle = controle;
+                    break;
+                }
+            }
+
             var mapaSessao1PorNome = new Dictionary<string, Estacao>(StringComparer.OrdinalIgnoreCase);
+            var sequencia = metadados?.SequenciaEstacoesSelecionadas;
 
             for (int i = 0; i < estacoesUnificadas.Count; i++)
             {
                 var est = estacoesUnificadas[i];
-                string pontoRe = est.Leituras.FirstOrDefault(l =>
-                    l.Tipo == TipoLeitura.Re ||
-                    l.Tipo == TipoLeitura.ReLocal ||
-                    string.Equals(l.Purpose, "re", StringComparison.OrdinalIgnoreCase))?.PontoVisado ?? string.Empty;
+                bool ehFechamentoAnel = sessaoFechamento != null && ReferenceEquals(est, sessaoFechamento);
 
-                if (string.IsNullOrWhiteSpace(pontoRe) && i == 0 && !string.IsNullOrWhiteSpace(metadados?.NomeRe))
+                string pontoRe = est.Leituras.FirstOrDefault(EhLeituraRe)?.PontoVisado ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(pontoRe))
                 {
-                    pontoRe = metadados.NomeRe;
-                }
-                else if (string.IsNullOrWhiteSpace(pontoRe) && metadados?.SequenciaEstacoesSelecionadas != null)
-                {
-                    int idxSeq = metadados.SequenciaEstacoesSelecionadas.FindIndex(s => s.Equals(est.Nome, StringComparison.OrdinalIgnoreCase));
-                    if (idxSeq > 0)
+                    if (ehFechamentoAnel && sequencia != null && sequencia.Count >= 2)
                     {
-                        pontoRe = metadados.SequenciaEstacoesSelecionadas[idxSeq - 1];
+                        pontoRe = sequencia[^2];
+                    }
+                    else if (est.Nome.Equals(nomePartida, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(metadados?.NomeRe))
+                    {
+                        pontoRe = metadados.NomeRe;
+                    }
+                    else if (sequencia != null)
+                    {
+                        int idxSeq = sequencia.FindIndex(s => s.Equals(est.Nome, StringComparison.OrdinalIgnoreCase));
+                        if (idxSeq > 0)
+                        {
+                            pontoRe = sequencia[idxSeq - 1];
+                        }
                     }
                 }
 
                 int totalIrr = est.Leituras.Count(l =>
                     l.Tipo == TipoLeitura.Irradiacao &&
-                    !string.Equals(l.Purpose, "re", StringComparison.OrdinalIgnoreCase) &&
+                    !EhLeituraRe(l) &&
                     !string.Equals(l.Purpose, "vante", StringComparison.OrdinalIgnoreCase));
 
                 var linhasOrigem = est.Leituras
@@ -275,7 +310,7 @@ namespace TopoGente.Core.Services
                     justificativa = $"Marco inicial de coordenadas conhecidas {textoRe} (HI = {est.AlturaInstrumento:F4} m).";
                     mapaSessao1PorNome[est.Nome] = est;
                 }
-                else if (est.NumeroSessao > 1 && est.Nome.Equals(nomePartida, StringComparison.OrdinalIgnoreCase))
+                else if (ehFechamentoAnel)
                 {
                     papel = PapelTopologicoEnum.FechamentoAnel;
                     double deltaHi = mapaSessao1PorNome.TryGetValue(est.Nome, out var s1) ? est.AlturaInstrumento - s1.AlturaInstrumento : 0.0;
@@ -285,7 +320,7 @@ namespace TopoGente.Core.Services
                 {
                     papel = PapelTopologicoEnum.VerticeIntermediario;
                     double deltaHi = mapaSessao1PorNome.TryGetValue(est.Nome, out var s1) ? est.AlturaInstrumento - s1.AlturaInstrumento : 0.0;
-                    justificativa = $"Reocupação de '{est.Nome}' por alteração da altura do instrumento (ΔHI = {deltaHi:+0.0000;-0.0000;0.0000} m).";
+                    justificativa = $"Reocupação de '{est.Nome}' por alteração da altura do instrumento (ΔHI = {deltaHi:+0.0000;-0.0000;0.0000} m) para irradiações.";
                 }
                 else
                 {
@@ -337,24 +372,13 @@ namespace TopoGente.Core.Services
             string resumo = $"Grafo topológico composto por {registrosEstacoes.Count} sessão(ões) física(s) de estação, {homologos.Count} ponto(s) homólogo(s) auditado(s) e {listaSentinelas.Count} sentinela(s) descartada(s).";
 
             var registroFechamento = registrosEstacoes.FirstOrDefault(r => r.Papel == PapelTopologicoEnum.FechamentoAnel);
-            var sessaoFechamento = estacoesUnificadas.FirstOrDefault(e => e.NumeroSessao > 1 && e.Nome.Equals(nomePartida, StringComparison.OrdinalIgnoreCase));
-
-            LeituraEstacaoTotal? visadaControle = null;
             var irradiacoesFechamento = new List<LeituraEstacaoTotal>();
 
             if (sessaoFechamento != null)
             {
-                string pontoReInicial = estacoesUnificadas.FirstOrDefault(e => e.Nome.Equals(nomePartida, StringComparison.OrdinalIgnoreCase) && e.NumeroSessao == 1)
-                    ?.Leituras.FirstOrDefault(l => l.Tipo == TipoLeitura.Re || l.Tipo == TipoLeitura.ReLocal || string.Equals(l.Purpose, "re", StringComparison.OrdinalIgnoreCase))
-                    ?.PontoVisado ?? string.Empty;
-
-                visadaControle = sessaoFechamento.Leituras
-                    .FirstOrDefault(l => !string.IsNullOrEmpty(pontoReInicial) && string.Equals(l.PontoVisado, pontoReInicial, StringComparison.OrdinalIgnoreCase))
-                    ?? sessaoFechamento.Leituras.FirstOrDefault(l => l.Tipo == TipoLeitura.Poligonal || string.Equals(l.Purpose, "vante", StringComparison.OrdinalIgnoreCase));
-
                 irradiacoesFechamento = sessaoFechamento.Leituras
                     .Where(l => l.Tipo == TipoLeitura.Irradiacao &&
-                                !string.Equals(l.Purpose, "re", StringComparison.OrdinalIgnoreCase) &&
+                                !EhLeituraRe(l) &&
                                 !string.Equals(l.Purpose, "vante", StringComparison.OrdinalIgnoreCase) &&
                                 l != visadaControle)
                     .ToList();
@@ -372,6 +396,40 @@ namespace TopoGente.Core.Services
                 IrradiacoesFechamento = irradiacoesFechamento,
                 VisadaControleFechamento = visadaControle
             };
+        }
+
+        private static bool EhLeituraRe(LeituraEstacaoTotal l)
+            => l.Tipo == TipoLeitura.Re ||
+               l.Tipo == TipoLeitura.ReLocal ||
+               string.Equals(l.Purpose, "re", StringComparison.OrdinalIgnoreCase);
+
+        private static LeituraEstacaoTotal? LocalizarVisadaControle(Estacao estacao, string? pontoReInicial)
+        {
+            var candidatas = estacao.Leituras
+                .Where(l =>
+                    !EhLeituraRe(l) &&
+                    l.Tipo != TipoLeitura.Auxiliar &&
+                    !string.Equals(l.Purpose, "check", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (!string.IsNullOrWhiteSpace(pontoReInicial))
+            {
+                var naRe = candidatas.LastOrDefault(l =>
+                    string.Equals(l.PontoVisado, pontoReInicial, StringComparison.OrdinalIgnoreCase) &&
+                    (l.Tipo == TipoLeitura.Poligonal ||
+                     string.Equals(l.Purpose, "vante", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(l.Purpose, "fechamento", StringComparison.OrdinalIgnoreCase)));
+                if (naRe != null) return naRe;
+
+                var diretaNaRe = candidatas.LastOrDefault(l =>
+                    string.Equals(l.PontoVisado, pontoReInicial, StringComparison.OrdinalIgnoreCase));
+                if (diretaNaRe != null) return diretaNaRe;
+            }
+
+            return candidatas.LastOrDefault(l =>
+                l.Tipo == TipoLeitura.Poligonal ||
+                string.Equals(l.Purpose, "vante", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(l.Purpose, "fechamento", StringComparison.OrdinalIgnoreCase));
         }
 
     }

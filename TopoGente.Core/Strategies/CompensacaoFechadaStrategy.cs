@@ -35,26 +35,34 @@ namespace TopoGente.Core.Strategies
             }
 
             int nEstacoes = entrada.Leituras.Count;
+            int nEstacoesAngulares = entrada.NumeroEstacoesAngulares > 0
+                ? entrada.NumeroEstacoesAngulares
+                : (entrada.PossuiVisadaFechamentoExterna == true ? nEstacoes + 1 : nEstacoes);
             double erroAngular = CalcularErroAngularFechada(entrada);
             var tolerancias = entrada.Tolerancias ?? ParametrosTolerancia.Padrao;
-            double toleranciaGraus = tolerancias.CalcularToleranciaAngularGraus(nEstacoes);
+            double toleranciaGraus = tolerancias.CalcularToleranciaAngularGraus(nEstacoesAngulares);
+
+            double[] azimutesCompensados = CalcularAzimutesCompensados(entrada.PoligonalBruta, erroAngular, nEstacoesAngulares);
+            var elementos = CalcularElementos(entrada, azimutesCompensados);
+
+            double erroX = Somar(elementos.DeltaX);
+            double erroY = Somar(elementos.DeltaY);
+            double erroAltimetrico = elementos.SomaDesnivel;
+            double erroLinearTotal = Math.Sqrt((erroX * erroX) + (erroY * erroY));
+            double precisaoRelativa = elementos.PerimetroTotal > 0.0001 ? erroLinearTotal / elementos.PerimetroTotal : 0;
 
             if (Ultrapassa(Math.Abs(erroAngular), toleranciaGraus, AngularEpsilonGraus))
             {
-                double erroXAngular = entrada.PoligonalBruta[^1].X - entrada.PontoChegada.X;
-                double erroYAngular = entrada.PoligonalBruta[^1].Y - entrada.PontoChegada.Y;
-                double erroLinearAngular = Math.Sqrt((erroXAngular * erroXAngular) + (erroYAngular * erroYAngular));
-
-                var memorialLances = CriarMemorialLances(entrada);
+                var memorialLances = CriarMemorialLances(entrada, elementos);
                 var rateiosNulos = CriarRateioNulo(entrada);
                 var memoriaAjuste = CriarMemoriaAjustamento(
                     TipoEstrategiaAjustamento.Bowditch,
                     erroAngular,
-                    erroLinearAngular,
-                    0,
-                    0,
-                    nEstacoes,
-                    memorialLances.PerimetroTotal,
+                    erroLinearTotal,
+                    erroAltimetrico,
+                    precisaoRelativa,
+                    nEstacoesAngulares,
+                    elementos.PerimetroTotal,
                     tolerancias,
                     rateiosNulos,
                     aprovadoGeral: false);
@@ -62,11 +70,12 @@ namespace TopoGente.Core.Strategies
                 return new ResultadoCompensacaoDTO
                 {
                     ErroAngular = erroAngular,
-                    ErroX = erroXAngular,
-                    ErroY = erroYAngular,
-                    ErroLinearTotal = erroLinearAngular,
-                    PrecisaoRelativa = 0,
-                    ErroAltimetrico = 0,
+                    NumeroEstacoesAngulares = nEstacoesAngulares,
+                    ErroX = erroX,
+                    ErroY = erroY,
+                    ErroLinearTotal = erroLinearTotal,
+                    PrecisaoRelativa = precisaoRelativa,
+                    ErroAltimetrico = erroAltimetrico,
                     AprovadoNorma = false,
                     AlertaReprovacao = $"Erro Angular ({erroAngular:F4}°) superou a tolerância da NBR 13.133 ({toleranciaGraus:F4}°).",
                     PoligonalCompensada = entrada.PoligonalBruta,
@@ -78,15 +87,6 @@ namespace TopoGente.Core.Strategies
                 };
             }
 
-            double[] azimutesCompensados = CalcularAzimutesCompensados(entrada.PoligonalBruta, erroAngular, nEstacoes);
-            var elementos = CalcularElementos(entrada.Leituras, azimutesCompensados);
-
-            double erroX = Somar(elementos.DeltaX);
-            double erroY = Somar(elementos.DeltaY);
-            double erroAltimetrico = elementos.SomaDesnivel;
-            double erroLinearTotal = Math.Sqrt((erroX * erroX) + (erroY * erroY));
-            double precisaoRelativa = elementos.PerimetroTotal > 0.0001 ? erroLinearTotal / elementos.PerimetroTotal : 0;
-
             if (!tolerancias.AvaliarConformidadeLinear(erroLinearTotal, elementos.PerimetroTotal).AprovadoGeral)
             {
                 var memorialLances = CriarMemorialLances(entrada, elementos);
@@ -97,7 +97,7 @@ namespace TopoGente.Core.Strategies
                     erroLinearTotal,
                     erroAltimetrico,
                     precisaoRelativa,
-                    nEstacoes,
+                    nEstacoesAngulares,
                     elementos.PerimetroTotal,
                     tolerancias,
                     rateiosNulos,
@@ -162,6 +162,7 @@ namespace TopoGente.Core.Strategies
                 AprovadoNorma = true,
                 AlertaReprovacao = string.Empty,
                 PoligonalCompensada = poligonalCompensada,
+                NumeroEstacoesAngulares = nEstacoesAngulares,
                 Memorial = new MemorialRastreabilidadePericial
                 {
                     Lances = memorialLancesCompensado,
@@ -172,18 +173,42 @@ namespace TopoGente.Core.Strategies
 
         private static double CalcularErroAngularFechada(CompensacaoPoligonalInputDTO entrada)
         {
+            if (entrada.PossuiVisadaFechamentoExterna == false && entrada.PoligonalBruta.Count >= 4)
+            {
+                int nLados = entrada.PoligonalBruta.Count - 1;
+                double somaAlfas = 0.0;
+
+                for (int i = 0; i < nLados; i++)
+                {
+                    double azRe = i == 0
+                        ? entrada.AzimuteInicial
+                        : GeometriaTopograficaHelper.Normalizar360(entrada.PoligonalBruta[i].AzimuteChegada + 180.0);
+                    double azVante = entrada.PoligonalBruta[i + 1].AzimuteChegada;
+                    somaAlfas += GeometriaTopograficaHelper.Normalizar360(azVante - azRe);
+                }
+
+                double somaInterna = (nLados - 2) * 180.0;
+                double somaExterna = (nLados + 2) * 180.0;
+                double somaTeorica = Math.Abs(somaAlfas - somaInterna) <= Math.Abs(somaAlfas - somaExterna)
+                    ? somaInterna
+                    : somaExterna;
+
+                return somaAlfas - somaTeorica;
+            }
+
             double azimuteCalculadoFinal = entrada.PoligonalBruta[^1].AzimuteChegada;
             double azimuteReRetorno = GeometriaTopograficaHelper.Normalizar360(azimuteCalculadoFinal + 180);
             double azimuteCalculadoRetorno = GeometriaTopograficaHelper.Normalizar360(azimuteReRetorno + entrada.AnguloFechamento);
             return GeometriaTopograficaHelper.NormalizarErroAngular(azimuteCalculadoRetorno - entrada.AzimuteInicial);
         }
 
-        private static double[] CalcularAzimutesCompensados(List<PontoCoordenada> poligonalBruta, double erroAngular, int nEstacoes)
+        private static double[] CalcularAzimutesCompensados(List<PontoCoordenada> poligonalBruta, double erroAngular, int nEstacoesAngulares)
         {
-            double correcaoAngularUnitaria = -erroAngular / nEstacoes;
-            var azimutesCompensados = new double[nEstacoes];
+            int nLados = poligonalBruta.Count - 1;
+            double correcaoAngularUnitaria = -erroAngular / nEstacoesAngulares;
+            var azimutesCompensados = new double[nLados];
 
-            for (int i = 0; i < nEstacoes; i++)
+            for (int i = 0; i < nLados; i++)
             {
                 double azimuteCalculado = poligonalBruta[i + 1].AzimuteChegada;
                 azimutesCompensados[i] = GeometriaTopograficaHelper.Normalizar360(azimuteCalculado + ((i + 1) * correcaoAngularUnitaria));
@@ -192,8 +217,9 @@ namespace TopoGente.Core.Strategies
             return azimutesCompensados;
         }
 
-        private static ElementosPoligonal CalcularElementos(List<LeituraEstacaoTotal> leituras, double[] azimutesCompensados)
+        private static ElementosPoligonal CalcularElementos(CompensacaoPoligonalInputDTO entrada, double[] azimutesCompensados)
         {
+            var leituras = entrada.Leituras;
             int nEstacoes = leituras.Count;
             var deltaX = new double[nEstacoes];
             var deltaY = new double[nEstacoes];
@@ -205,8 +231,10 @@ namespace TopoGente.Core.Strategies
             for (int i = 0; i < nEstacoes; i++)
             {
                 var leitura = leituras[i];
-                double dh = GeometriaTopograficaHelper.CalcularDistanciaHorizontal(leitura.DistanciaInclinada, leitura.AnguloVertical);
-                double dn = GeometriaTopograficaHelper.CalcularDesnivel(leitura.DistanciaInclinada, leitura.AnguloVertical, leitura.AlturaInstrumento, leitura.AlturaPrisma);
+                var (dh, dn) = entrada.ReducoesReciprocas != null && i < entrada.ReducoesReciprocas.Count
+                    ? entrada.ReducoesReciprocas[i]
+                    : (GeometriaTopograficaHelper.CalcularDistanciaHorizontal(leitura.DistanciaInclinada, leitura.AnguloVertical),
+                       GeometriaTopograficaHelper.CalcularDesnivel(leitura.DistanciaInclinada, leitura.AnguloVertical, leitura.AlturaInstrumento, leitura.AlturaPrisma));
 
                 distanciasHorizontais[i] = dh;
                 desniveis[i] = dn;
@@ -256,9 +284,11 @@ namespace TopoGente.Core.Strategies
                     erroY,
                     elementos.PerimetroTotal);
 
-                double dzCompensado = CompensarAltimetriaSimples(
+                double dzCompensado = CompensarAltimetriaProporcional(
                     elementos.Desniveis[j],
+                    elementos.DistanciasHorizontais[j],
                     erroAltimetrico,
+                    elementos.PerimetroTotal,
                     entrada.Leituras.Count);
 
                 xAtual += dxCompensado;
@@ -296,8 +326,16 @@ namespace TopoGente.Core.Strategies
             return (deltaX - (erroX * fator), deltaY - (erroY * fator));
         }
 
-        private static double CompensarAltimetriaSimples(double desnivel, double erroAltimetrico, int nEstacoes)
-            => desnivel - (erroAltimetrico / nEstacoes);
+        private static double CompensarAltimetriaProporcional(
+            double desnivel,
+            double distanciaHorizontal,
+            double erroAltimetrico,
+            double perimetroTotal,
+            int nEstacoes)
+        {
+            double fator = perimetroTotal > 0 ? (distanciaHorizontal / perimetroTotal) : (1.0 / nEstacoes);
+            return desnivel - (erroAltimetrico * fator);
+        }
 
         private static ResultadoCompensacaoDTO ReprovarPorPrecisaoLinear(
             double erroAngular,
@@ -502,9 +540,24 @@ namespace TopoGente.Core.Strategies
             bool linearOk = tolerancias.AvaliarConformidadeLinear(erroLinearTotal, perimetroTotal).AprovadoGeral;
             bool altimetricoOk = Math.Abs(erroAltimetrico) <= tolAltimetricaM + PrecisaoRelativaEpsilon;
 
+            bool eh2021 = tolerancias.EdicaoNorma == EdicaoNorma13133Enum.Nbr13133_2021;
+            string descNorma = eh2021 ? "NBR 13133:2021 (Vigente)" : "NBR 13133:1994 (Legado)";
+            string formulaAng = eh2021
+                ? $"Ta = (3 * {tolerancias.PrecisaoInstrumentoP:0.##}\" * √{nEstacoes}) + {tolerancias.TermoCentragemCa:0.##}\""
+                : $"Ta = {tolerancias.CoeficienteAngularB:0.##}\" * √{nEstacoes} + {tolerancias.TermoCentragemCa:0.##}\"";
+            string formulaLin = eh2021
+                ? $"TP = L / {tolerancias.DenominadorPrecisaoLinear} (Item 5.6.6)"
+                : $"TP = {tolerancias.ErroLinearConstanteC:0.###} + {tolerancias.CoeficienteLinearD:0.###}·√L_km";
+
             return new MemoriaAjustamentoDto
             {
                 Tipo = (linearOk && angularOk) ? tipo : TipoEstrategiaAjustamento.SemAjustamento,
+                CenarioTopologico = TipoCenarioPoligonal.Fechada,
+                NumeroEstacoesAngulares = nEstacoes,
+                EdicaoNorma = tolerancias.EdicaoNorma,
+                DescricaoNormativa = descNorma,
+                FormulaAngularDescricao = formulaAng,
+                FormulaLinearDescricao = formulaLin,
                 ErroFechamentoAngularSegundos = Math.Abs(erroAngular) * 3600.0,
                 ToleranciaAngularSegundos = tolAngularSegundos,
                 AngularAprovado = angularOk,
