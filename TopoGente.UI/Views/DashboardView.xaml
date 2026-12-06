@@ -1050,159 +1050,113 @@
                             <Border Background="{DynamicResource MahApps.Brushes.ThemeBackground}" BorderBrush="#22FFFFFF" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,12">
 
                                 <Grid>
-
                                     <Grid.RowDefinitions>
-
                                         <RowDefinition Height="Auto"/>
-
                                         <RowDefinition Height="Auto"/>
-
                                         <RowDefinition Height="Auto"/>
-
+                                        <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
-
                                     <Grid.ColumnDefinitions>
-
-                                        <ColumnDefinition Width="90"/>
-
+                                        <ColumnDefinition Width="Auto" MinWidth="90"/>
                                         <ColumnDefinition Width="*"/>
-
                                         <ColumnDefinition Width="Auto"/>
-
                                     </Grid.ColumnDefinitions>
 
-
-
                                     <!-- Angular -->
-
-                                    <TextBlock Text="Angular:" Grid.Row="0" Grid.Column="0" Margin="0,2,0,2" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
-
+                                    <TextBlock Text="Angular:" Grid.Row="0" Grid.Column="0" Margin="0,2,8,2" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
                                     <TextBlock Grid.Row="0" Grid.Column="1" Margin="0,2" ToolTip="{Binding TooltipErroAngular}">
-
                                         <Run Text="{Binding ErroAngularFormatado, Mode=OneWay}"/>
-
                                         <Run Text=" / Tol: " Foreground="#94A3B8"/>
-
                                         <Run Text="{Binding ToleranciaAngularFormatada, Mode=OneWay}" Foreground="#60A5FA"/>
-
                                     </TextBlock>
-
                                     <TextBlock Grid.Row="0" Grid.Column="2" FontWeight="Bold" Margin="4,2,0,2">
-
                                         <TextBlock.Style>
-
                                             <Style TargetType="TextBlock">
-
                                                 <Setter Property="Text" Value="[OK]"/>
-
                                                 <Setter Property="Foreground" Value="#10B981"/>
-
                                                 <Style.Triggers>
-
                                                     <DataTrigger Binding="{Binding RelatorioQaAtual.AngularConforme}" Value="False">
-
                                                         <Setter Property="Text" Value="[REPROVADO]"/>
-
                                                         <Setter Property="Foreground" Value="#EF4444"/>
-
                                                     </DataTrigger>
-
+                                                    <DataTrigger Binding="{Binding RelatorioQaAtual}" Value="{x:Null}">
+                                                        <Setter Property="Text" Value="[PENDENTE]"/>
+                                                        <Setter Property="Foreground" Value="#94A3B8"/>
+                                                    </DataTrigger>
                                                 </Style.Triggers>
-
                                             </Style>
-
                                         </TextBlock.Style>
-
                                     </TextBlock>
 
-
-
-                                    <!-- Linear (Planimétrico) -->
-
-                                    <TextBlock Text="Linear (Plani):" Grid.Row="1" Grid.Column="0" Margin="0,2,0,2" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
-
+                                    <!-- Linear: rótulo, valores e decisão vêm de ApresentacaoLinear (decisão do motor, sem recálculo na tela).
+                                         NBR 2021/Personalizado: "Fechamento linear relativo" (5.6.5 b / 5.6.6 b); 1994: modo legado configurado. -->
+                                    <TextBlock Text="{Binding ApresentacaoLinear.Rotulo, Mode=OneWay}" Grid.Row="1" Grid.Column="0" Margin="0,2,8,2" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
                                     <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,2" ToolTip="{Binding TooltipErroLinear}">
-
-                                        <Run Text="{Binding ErroLinearAbsolutoFormatado, Mode=OneWay}"/>
-
-                                        <Run Text=" / Tol: " Foreground="#94A3B8"/>
-
-                                        <Run Text="{Binding ToleranciaLinearFormatada, Mode=OneWay}" Foreground="#60A5FA"/>
-
+                                        <Run Text="{Binding ApresentacaoLinear.ErroTexto, Mode=OneWay}"/>
+                                        <Run Text=" / Limite: " Foreground="#94A3B8"/>
+                                        <Run Text="{Binding ApresentacaoLinear.LimiteTexto, Mode=OneWay}" Foreground="#60A5FA"/>
                                     </TextBlock>
-
-                                    <TextBlock Grid.Row="1" Grid.Column="2" FontWeight="Bold" Margin="4,2,0,2">
-
+                                    <TextBlock Grid.Row="1" Grid.Column="2" FontWeight="Bold" Margin="4,2,0,2" Text="{Binding ApresentacaoLinear.StatusTela, Mode=OneWay}">
                                         <TextBlock.Style>
-
                                             <Style TargetType="TextBlock">
-
-                                                <Setter Property="Text" Value="[OK]"/>
-
                                                 <Setter Property="Foreground" Value="#10B981"/>
-
                                                 <Style.Triggers>
-
-                                                    <DataTrigger Binding="{Binding RelatorioQaAtual.LinearConforme}" Value="False">
-
-                                                        <Setter Property="Text" Value="[REPROVADO]"/>
-
+                                                    <DataTrigger Binding="{Binding ApresentacaoLinear.Situacao}" Value="Reprovado">
                                                         <Setter Property="Foreground" Value="#EF4444"/>
-
                                                     </DataTrigger>
-
+                                                    <DataTrigger Binding="{Binding ApresentacaoLinear.Situacao}" Value="DiagnosticoForaDoLimite">
+                                                        <Setter Property="Foreground" Value="#EF4444"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding ApresentacaoLinear.Situacao}" Value="DiagnosticoDentroDoLimite">
+                                                        <Setter Property="Foreground" Value="#F59E0B"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding ApresentacaoLinear.Situacao}" Value="Pendente">
+                                                        <Setter Property="Foreground" Value="#94A3B8"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding ApresentacaoLinear.Situacao}" Value="Indisponivel">
+                                                        <Setter Property="Foreground" Value="#94A3B8"/>
+                                                    </DataTrigger>
                                                 </Style.Triggers>
-
                                             </Style>
-
                                         </TextBlock.Style>
-
                                     </TextBlock>
-
-
+                                    <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,0,0,4">
+                                        <TextBlock FontSize="10" TextWrapping="Wrap" Foreground="#94A3B8"
+                                                   Visibility="{Binding ApresentacaoLinear.PossuiExplicacao, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <Run Text="{Binding ApresentacaoLinear.Explicacao, Mode=OneWay}"/>
+                                            <Run Text=" Razão obtida: "/>
+                                            <Run Text="{Binding ApresentacaoLinear.RazaoObtidaTexto, Mode=OneWay}" FontWeight="SemiBold"/>
+                                        </TextBlock>
+                                        <TextBlock FontSize="10" TextWrapping="Wrap" Foreground="#F59E0B" Margin="0,2,0,0"
+                                                   Text="{Binding ApresentacaoLinear.NotaSituacao, Mode=OneWay}"
+                                                   Visibility="{Binding ApresentacaoLinear.PossuiNota, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                    </StackPanel>
 
                                     <!-- Altimétrico -->
-
-                                    <TextBlock Text="Altimétrico:" Grid.Row="2" Grid.Column="0" Margin="0,2,0,2" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
-
-                                    <TextBlock Grid.Row="2" Grid.Column="1" Margin="0,2">
-
+                                    <TextBlock Text="Altimétrico:" Grid.Row="3" Grid.Column="0" Margin="0,2,8,2" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,2">
                                         <Run Text="{Binding RelatorioQaAtual.ErroAltimetrico, Mode=OneWay, StringFormat='{}{0:F4} m'}"/>
-
                                         <Run Text=" / Tol: " Foreground="#94A3B8"/>
-
                                         <Run Text="{Binding RelatorioQaAtual.ToleranciaAltimetricaAdmissivel, Mode=OneWay, StringFormat='{}{0:F4} m'}" Foreground="#60A5FA"/>
-
                                     </TextBlock>
-
-                                    <TextBlock Grid.Row="2" Grid.Column="2" FontWeight="Bold" Margin="4,2,0,2">
-
+                                    <TextBlock Grid.Row="3" Grid.Column="2" FontWeight="Bold" Margin="4,2,0,2">
                                         <TextBlock.Style>
-
                                             <Style TargetType="TextBlock">
-
                                                 <Setter Property="Text" Value="[OK]"/>
-
                                                 <Setter Property="Foreground" Value="#10B981"/>
-
                                                 <Style.Triggers>
-
                                                     <DataTrigger Binding="{Binding RelatorioQaAtual.AltimetricoConforme}" Value="False">
-
                                                         <Setter Property="Text" Value="[REPROVADO]"/>
-
                                                         <Setter Property="Foreground" Value="#EF4444"/>
-
                                                     </DataTrigger>
-
+                                                    <DataTrigger Binding="{Binding RelatorioQaAtual}" Value="{x:Null}">
+                                                        <Setter Property="Text" Value="[PENDENTE]"/>
+                                                        <Setter Property="Foreground" Value="#94A3B8"/>
+                                                    </DataTrigger>
                                                 </Style.Triggers>
-
                                             </Style>
-
                                         </TextBlock.Style>
-
                                     </TextBlock>
-
                                 </Grid>
 
                             </Border>

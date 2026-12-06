@@ -1358,7 +1358,18 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
             OnPropertyChanged(nameof(TooltipToleranciaAngular));
 
+            OnPropertyChanged(nameof(ApresentacaoLinear));
+
         }
+
+
+
+        /// <summary>
+        /// Apresentação do fechamento linear (critério, limite, razão aplicada e estado) compartilhada pela aba
+        /// "Fechamento e Tolerâncias" e pelo laudo TXT. A decisão vem do RelatorioQA gerado pelo motor.
+        /// </summary>
+        public ApresentacaoFechamentoLinear ApresentacaoLinear =>
+            ApresentacaoFechamentoLinear.Criar(RelatorioQaAtual, UnidadeLinearSelecionada);
 
 
 
@@ -4919,13 +4930,22 @@ private async Task ProcessarAsync()
 
                 var tol = RelatorioQaAtual.ToleranciasAplicadas;
                 string nomeClasseExibicao = ToleranciaInfoHelper.ObterInfo(tol.Preset)?.NomeExibicao ?? tol.Preset.ToString();
+                // NBR 2021 e Personalizado usam critério linear relativo único (decisão: RelatorioQA.AprovadoRelativo).
                 bool eh2021 = tol.EdicaoNorma != EdicaoNorma13133Enum.Nbr13133_1994;
-                sb.AppendLine(eh2021 ? "FECHAMENTOS E TOLERÂNCIAS NBR 13.133:2021:" : "FECHAMENTOS E TOLERÂNCIAS NBR 13.133:1994:");
+                var apresentacaoLinear = ApresentacaoFechamentoLinear.Criar(RelatorioQaAtual, UnidadeLinearSelecionada);
+                string cabecalhoNorma = tol.EdicaoNorma switch
+                {
+                    EdicaoNorma13133Enum.Nbr13133_1994 => "FECHAMENTOS E TOLERÂNCIAS NBR 13.133:1994:",
+                    EdicaoNorma13133Enum.Personalizado => "FECHAMENTOS E TOLERÂNCIAS (PERSONALIZADO, BASE NBR 13.133:2021):",
+                    _ => "FECHAMENTOS E TOLERÂNCIAS NBR 13.133:2021:"
+                };
+                sb.AppendLine(cabecalhoNorma);
                 sb.AppendLine($"  - Classe Normativa:          {nomeClasseExibicao}");
                 if (eh2021)
                 {
-                    sb.AppendLine($"  - Tolerância Angular Ta:     p = {tol.PrecisaoInstrumentoP:F1}\", Ca = {tol.TermoCentragemCa:F1}\" [Ta = (3 · p · √n) + Ca]");
-                    sb.AppendLine($"  - Denom. Linear Mín. (1/P):  1:{tol.DenominadorPrecisaoLinear} [TP = L / {tol.DenominadorPrecisaoLinear} (Item 5.6.6)]");
+                    sb.AppendLine($"  - Tolerância Angular Ta:     p = {tol.PrecisaoInstrumentoP:F1}\", Ca = {tol.TermoCentragemCa:F1}\" [Ta = (3 · p · √n) + Ca] (Item 5.6.6 a)");
+                    sb.AppendLine($"  - Critério Linear:           {ApresentacaoFechamentoLinear.RotuloCriterioRelativo} (Itens 5.6.5 b e 5.6.6 b)");
+                    sb.AppendLine($"  - Razão de Referência:       {apresentacaoLinear.RazaoReferencia} (aplicada) [limite = L / {ApresentacaoFechamentoLinear.FormatarMilhar(apresentacaoLinear.DenominadorAplicado)}]");
                 }
                 else
                 {
@@ -4936,14 +4956,27 @@ private async Task ProcessarAsync()
                 }
                 sb.AppendLine($"  - Tolerância Altimétrica C:  {tol.C:F1} mm/√km [Tz = (C / 1000) · √L_km]");
                 sb.AppendLine($"  - Tolerâncias de Controle:   dXY = {tol.ToleranciaCheckDeltaXY:F3} m, dZ = {tol.ToleranciaCheckDeltaZ:F3} m");
-                sb.AppendLine($"  - Modo Julgamento Linear:    {RelatorioQaAtual.ModoAvaliacaoLinearUtilizado}");
+                if (!eh2021)
+                {
+                    sb.AppendLine($"  - Modo Julgamento Linear:    {RelatorioQaAtual.ModoAvaliacaoLinearUtilizado}");
+                }
                 sb.AppendLine();
                 sb.AppendLine("RESULTADOS DA AUDITORIA:");
                 sb.AppendLine($"  - Erro Angular:              {FormatadorUnidades.FormatarAngular(RelatorioQaAtual.ErroAngular, UnidadeAngularSelecionada, 2)} (Admissível: {FormatadorUnidades.FormatarAngular(RelatorioQaAtual.ToleranciaAngularAdmissivel, UnidadeAngularSelecionada, 2)}) | Status: {(RelatorioQaAtual.AngularConforme ? "CONFORME" : "REPROVADO")}");
-                double tpAdmissivel = eh2021 ? RelatorioQaAtual.ToleranciaLinearAdmissivel : RelatorioQaAtual.ToleranciaLinearAbsolutaMetros;
-                sb.AppendLine($"  - Erro Linear Absoluto:      {FormatadorUnidades.FormatarLinear(RelatorioQaAtual.ErroLinear, UnidadeLinearSelecionada)} (Admissível TP: {FormatadorUnidades.FormatarLinear(tpAdmissivel, UnidadeLinearSelecionada)}) | Status: {(RelatorioQaAtual.AprovadoAbsoluto ? "CONFORME" : "REPROVADO")}");
-                sb.AppendLine($"  - Precisão Linear Relativa:  1:{Math.Round(RelatorioQaAtual.PrecisaoLinearObtidaDenominador)} (Mínima: 1:{tol.DenominadorPrecisaoLinear}) | Status: {(RelatorioQaAtual.AprovadoRelativo ? "CONFORME" : "REPROVADO")}");
-                sb.AppendLine($"  - Conformidade Linear Geral: {(RelatorioQaAtual.AprovadoLinearGeral ? "APROVADO" : "REPROVADO")}");
+                if (eh2021)
+                {
+                    // Critério único: erro, limite L/P, razão obtida e a decisão do motor (sem status absoluto legado).
+                    foreach (var linha in apresentacaoLinear.GerarLinhasLaudo())
+                    {
+                        sb.AppendLine(linha);
+                    }
+                }
+                else
+                {
+                    sb.AppendLine($"  - Erro Linear Absoluto:      {FormatadorUnidades.FormatarLinear(RelatorioQaAtual.ErroLinear, UnidadeLinearSelecionada)} (Admissível TP: {FormatadorUnidades.FormatarLinear(RelatorioQaAtual.ToleranciaLinearAbsolutaMetros, UnidadeLinearSelecionada)}) | Status: {(RelatorioQaAtual.AprovadoAbsoluto ? "CONFORME" : "REPROVADO")}");
+                    sb.AppendLine($"  - Precisão Linear Relativa:  1:{Math.Round(RelatorioQaAtual.PrecisaoLinearObtidaDenominador)} (Mínima: 1:{tol.DenominadorPrecisaoLinear}) | Status: {(RelatorioQaAtual.AprovadoRelativo ? "CONFORME" : "REPROVADO")}");
+                    sb.AppendLine($"  - Conformidade Linear Geral: {(RelatorioQaAtual.AprovadoLinearGeral ? "APROVADO" : "REPROVADO")}");
+                }
                 sb.AppendLine($"  - Erro Altimétrico:          {FormatadorUnidades.FormatarLinear(RelatorioQaAtual.ErroAltimetrico, UnidadeLinearSelecionada)} (Admissível: {FormatadorUnidades.FormatarLinear(RelatorioQaAtual.ToleranciaAltimetricaAdmissivel, UnidadeLinearSelecionada)}) | Status: {(RelatorioQaAtual.AltimetricoConforme ? "CONFORME" : "REPROVADO")}");
                 sb.AppendLine();
                 sb.AppendLine("ESTATÍSTICAS DA SUPERFÍCIE:");
@@ -4971,6 +5004,7 @@ private async Task ProcessarAsync()
                 sb.AppendLine();
 
                 sb.AppendLine("INSPEÇÃO DE PONTOS DE CONTROLE E DUPLA VISADA:");
+                sb.AppendLine("  (Verificações independentes do fechamento do circuito: não alteram a decisão angular/linear acima.)");
 
                 if (RelatorioQaAtual.Checks != null && RelatorioQaAtual.Checks.Count > 0)
 
@@ -5016,8 +5050,17 @@ private async Task ProcessarAsync()
                 sb.AppendLine($"Os valores numéricos de fechamento linear e angular apresentados neste laudo foram");
                 sb.AppendLine($"formatados nas unidades [{UnidadeLinearSelecionada} / {UnidadeAngularSelecionada}] conforme preferência do projeto.");
                 sb.AppendLine($"A avaliação de conformidade seguiu os parâmetros da NBR 13.133 para a Classe: {nomeClasseExibicao}");
-                sb.AppendLine($"(b = {tol.CoeficienteAngularB:F1}\", Ca = {tol.TermoCentragemCa:F1}\", 1/P = 1/{tol.DenominadorPrecisaoLinear}, c = {tol.ErroLinearConstanteC:F4} m, d = {tol.CoeficienteLinearD:F2} m/√km).");
-                sb.AppendLine($"Critério de Avaliação Linear: {modoLinearExibicao}.");
+                if (eh2021)
+                {
+                    sb.AppendLine($"(p = {tol.PrecisaoInstrumentoP:F1}\", Ca = {tol.TermoCentragemCa:F1}\", razão de referência linear {apresentacaoLinear.RazaoReferencia}).");
+                    sb.AppendLine($"Critério de Avaliação Linear: {ApresentacaoFechamentoLinear.RotuloCriterioRelativo} — erro de fechamento linear após a");
+                    sb.AppendLine($"compensação angular comparado ao limite L / {ApresentacaoFechamentoLinear.FormatarMilhar(apresentacaoLinear.DenominadorAplicado)} (NBR 13133:2021, itens 5.6.5 b e 5.6.6 b).");
+                }
+                else
+                {
+                    sb.AppendLine($"(b = {tol.CoeficienteAngularB:F1}\", Ca = {tol.TermoCentragemCa:F1}\", 1/P = 1/{tol.DenominadorPrecisaoLinear}, c = {tol.ErroLinearConstanteC:F4} m, d = {tol.CoeficienteLinearD:F2} m/√km).");
+                    sb.AppendLine($"Critério de Avaliação Linear: {modoLinearExibicao}.");
+                }
                 sb.AppendLine("================================================================================");
 
 

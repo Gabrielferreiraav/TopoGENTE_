@@ -304,6 +304,16 @@ namespace TopoGente.Core.Services
                     sb.AppendLine("2. 'CORREÇÃO VETORIAL ACUMULADA' representa a variação vetorial líquida completa sofrida por cada marco em relação às coordenadas brutas instrumentais.");
                 }
             }
+            else if (ajustamento.ToleranciaAngularSegundos > 0 && (!ajustamento.AngularAprovado || !ajustamento.LinearAprovado))
+            {
+                // Fechamento avaliado, mas reprovado antes do ajustamento (NBR 13133:2021, 5.6.4/5.6.5): sem compensação.
+                sb.AppendLine("3.1 Fechamento Linear e Angular (poligonal rejeitada antes do ajustamento):");
+                string angGms = FormatarGms(ajustamento.ErroFechamentoAngularSegundos / 3600.0);
+                sb.AppendLine($"  * Fechamento Angular:     fa = {angGms} (Admissível Ta = {ajustamento.ToleranciaAngularSegundos:F2}\") -> {(ajustamento.AngularAprovado ? "CONFORME" : "REPROVADO")}");
+                string rotuloLinear = ajustamento.AngularAprovado ? "Fechamento Linear:     " : "Fechamento Linear (diagnóstico):";
+                sb.AppendLine($"  * {rotuloLinear} fL = {ajustamento.ErroFechamentoLinearMetros:F4} m (Admissível TL = {ajustamento.ToleranciaLinearMetros:F4} m) -> {(ajustamento.LinearAprovado ? "DENTRO DO LIMITE" : "REPROVADO")}");
+                sb.AppendLine("  (Ajustamento não executado: coordenadas mantidas brutas, sem compensação.)");
+            }
             else
             {
                 sb.AppendLine("3.1 Fechamento Linear e Angular:");

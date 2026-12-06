@@ -216,6 +216,10 @@ internal sealed class DashboardViewModelTestBuilder
 
         public string? SelecionarArquivoSalvamento(string filtro, string titulo, string nomePadrao, string extensaoPadrao) =>
             _arquivoParaSalvar;
+
+        // O padrão da interface devolve null (= usuário cancelou), o que abortava a importação nos testes.
+        public ConfiguracaoImportacao? ConfigurarImportacao(string caminhoArquivo, string[] linhas, FormatoArquivoEntrada formato) =>
+            formato == FormatoArquivoEntrada.Fbk ? ConfiguracaoImportacao.PadraoFbk : new ConfiguracaoImportacao();
     }
 
     internal sealed class SpyMessageService : IMessageService

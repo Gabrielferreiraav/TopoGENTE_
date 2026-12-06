@@ -124,7 +124,7 @@ namespace TopoGente.Core.Strategies
                 erroLinearTotal,
                 erroAltimetrico,
                 precisaoRelativa,
-                nEstacoes,
+                nEstacoesAngulares,
                 elementos.PerimetroTotal,
                 tolerancias,
                 rateiosAprovados,
