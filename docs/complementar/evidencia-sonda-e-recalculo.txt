@@ -1,0 +1,50 @@
+# Sonda auxiliar (fora do repositório) - commit 4b9081b6d315eb6de5e5b7a9effd91ffa6adc42f, dotnet run -c Release, SDK 10.0.401
+# Reproduz o Arrange de CompensacaoPoligonalEnquadradaLinearTests.cs:119-143 e imprime os valores calculados
+Xref=1199.91 ErroLinearTotal=0.08999999999991815 TL=0.1 e-TL=-1.000E-002 e<=TL(sem margem)=True LinearAprovado=True Alerta=''
+Xref=1199.9 ErroLinearTotal=0.09999999999990905 TL=0.1 e-TL=-9.096E-014 e<=TL(sem margem)=True LinearAprovado=True Alerta=''
+Xref=1199.89 ErroLinearTotal=0.10999999999989996 TL=0.1 e-TL=1.000E-002 e<=TL(sem margem)=False LinearAprovado=False Alerta='Precisão Linear (1:10909) inferior ao exigido (1:12000).'
+PP Ta(4)=40  PS Ta(4)=70
+Avaliar(0.1000005,1200)=True  Avaliar(0.1000011,1200)=False
+
+# Program.cs da sonda:
+using TopoGente.Core.Entities;
+using TopoGente.Core.Strategies;
+using System.Globalization;
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
+// Reproduz exatamente o Arrange do teste parametrizado (CompensacaoPoligonalEnquadradaLinearTests.cs:119-143)
+foreach (var xr in new[] { 1199.91, 1199.90, 1199.89 })
+{
+    var pp = new PontoCoordenada { X = 0, Y = 0, Z = 0, Nome = "M1", AzimuteChegada = 90.0 };
+    var e = new CompensacaoPoligonalInputDTO {
+        PontoPartida = pp, PontoChegada = new PontoCoordenada { X = xr, Y = 0, Z = 0, Nome = "M2" },
+        AzimuteInicial = 90.0, AzimuteChegada = 90.0, AnguloFechamento = 180.0,
+        Leituras = new() { new LeituraEstacaoTotal { PontoVisado = "M2", DistanciaInclinada = 1200.0, AnguloHorizontal = 180.0, AnguloVertical = 90.0 } },
+        PoligonalBruta = new() { pp, new PontoCoordenada { X = 1200.0, Y = 0, Z = 0, Nome = "M2", AzimuteChegada = 90.0 } },
+        Tolerancias = ParametrosTolerancia.PoligonalPrincipalPP };
+    var r = new CompensacaoStrategyFactory().Criar(TipoCenarioPoligonal.Enquadrada).Compensar(e);
+    var tl = r.Memorial!.Ajustamento.ToleranciaLinearMetros;
+    Console.WriteLine($"Xref={xr:R} ErroLinearTotal={r.ErroLinearTotal:R} TL={tl:R} e-TL={(r.ErroLinearTotal-tl):E3} e<=TL(sem margem)={r.ErroLinearTotal<=tl} LinearAprovado={r.Memorial.Ajustamento.LinearAprovado} Alerta='{r.AlertaReprovacao}'");
+}
+var pp2 = ParametrosTolerancia.PoligonalPrincipalPP; var ps2 = ParametrosTolerancia.PoligonalSecundariaPS;
+Console.WriteLine($"PP Ta(4)={pp2.CalcularToleranciaAngularSegundos(4):R}  PS Ta(4)={ps2.CalcularToleranciaAngularSegundos(4):R}");
+// Faixa (TL, TL+1e-6]: avaliação direta da regra de produção
+Console.WriteLine($"Avaliar(0.1000005,1200)={pp2.AvaliarConformidadeLinear(0.1000005,1200).AprovadoGeral}  Avaliar(0.1000011,1200)={pp2.AvaliarConformidadeLinear(0.1000011,1200).AprovadoGeral}");
+
+# Recalculo independente (Python, aritmetica racional):
+CT-01 Ta = 40.0  CT-02 Ta = 70.0
+TL nominal 1200/12000 = 1/10 0.1
+Xref=1199.91: e_exato=9/100 e_double=0.08999999999991815 tl=0.1 e-tl=-1.000e-02 sem_margem=True com_1e-6=True
+Xref=1199.9: e_exato=1/10 e_double=0.09999999999990905 tl=0.1 e-tl=-9.096e-14 sem_margem=True com_1e-6=True
+Xref=1199.89: e_exato=11/100 e_double=0.10999999999989996 tl=0.1 e-tl=+1.000e-02 sem_margem=False com_1e-6=False
+CT-06 L= 600.05  eX= 0.02  eY= 0.03  eL= 0.03605551275463989  TL= 0.05000416666666667
+ cx1(mm)= -3.3337221898175153  cy1(mm)= -5.000583284726273
+ V1: SL=100.02 Cx=-3.333722189818mm Cy=-5.000583284726mm X=100.016666277810 Y=-0.005000583285
+     +offset(1000,5000): X=1100.016666277810 Y=4999.994999416715
+ V2: SL=300.05 Cx=-10.000833263895mm Cy=-15.001249895842mm X=100.009999166736 Y=200.014998750104
+     +offset(1000,5000): X=1100.009999166736 Y=5200.014998750104
+ V3: SL=400.05 Cx=-13.333888842596mm Cy=-20.000833263895mm X=0.006666111157 Y=200.009999166736
+     +offset(1000,5000): X=1000.006666111157 Y=5200.009999166736
+ V4: SL=600.05 Cx=-20.000000000000mm Cy=-30.000000000000mm X=0.000000000000 Y=0.000000000000
+     +offset(1000,5000): X=1000.000000000000 Y=5000.000000000000
+ corr lance2/lance1 = 1.9999000199960009
