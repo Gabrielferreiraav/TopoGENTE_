@@ -22,7 +22,8 @@ namespace TopoGente.Core.Services
                 resultado,
                 pontosConhecidos,
                 tolerancias.ToleranciaCheckDeltaXY,
-                tolerancias.ToleranciaCheckDeltaZ);
+                tolerancias.ToleranciaCheckDeltaZ,
+                tolerancias.LimiteNomeRepetidoEfetivoMetros);
 
             if (resultado != null)
             {
@@ -75,12 +76,16 @@ namespace TopoGente.Core.Services
             ResultadoLevantamento resultado,
             Dictionary<string, PontoCoordenada> pontosConhecidos,
             double toleranciaDeltaXY = 0.01,
-            double toleranciaDeltaZ = 0.02)
+            double toleranciaDeltaZ = 0.02,
+            double limiteNomeRepetidoMetros = ParametrosTolerancia.LimiteNomeRepetidoPadraoMetros)
         {
             var rel = new RelatorioQA
             {
                 ToleranciaCheckDeltaXY = toleranciaDeltaXY,
                 ToleranciaCheckDeltaZ = toleranciaDeltaZ,
+                LimiteNomeRepetidoMetros = ParametrosTolerancia.LimiteNomeRepetidoValido(limiteNomeRepetidoMetros)
+                    ? limiteNomeRepetidoMetros
+                    : ParametrosTolerancia.LimiteNomeRepetidoPadraoMetros,
                 MemorialRastreabilidade = resultado?.Memorial
             };
 
@@ -140,7 +145,7 @@ namespace TopoGente.Core.Services
             }
 
             AuditarAmarracaoRePartida(estacoesOrganizadas, resultado, pontosConhecidos, rel);
-            AuditarHomologos(estacoesOrganizadas, pontosDoMotor, rel);
+            AuditarNomesRepetidos(resultado.Irradiacoes, rel);
 
             return rel;
         }
@@ -186,60 +191,75 @@ namespace TopoGente.Core.Services
             });
         }
 
-        private static void AuditarHomologos(
-            List<Estacao> estacoesOrganizadas,
-            PontosDoMotor pontosDoMotor,
-            RelatorioQA rel)
+        /// <summary>
+        /// Nomes repetidos e pontos no mesmo lugar, pela regra única do <see cref="ClassificadorNomesRepetidos"/>,
+        /// sobre os pontos que o motor calculou (os mesmos do desenho e do MDT).
+        /// </summary>
+        private static void AuditarNomesRepetidos(IReadOnlyList<PontoCoordenada>? irradiacoes, RelatorioQA rel)
         {
-            // A conferência compara os pontos que o motor calculou (e que vão ao desenho e ao MDT);
-            // nunca recalcula a geometria por uma orientação própria.
-            var observacoes = new List<(Estacao Estacao, LeituraEstacaoTotal Leitura, PontoCoordenada Ponto)>();
+            var classificacao = ClassificadorNomesRepetidos.Classificar(irradiacoes, rel.LimiteNomeRepetidoMetros);
 
-            foreach (var estacao in estacoesOrganizadas)
+            foreach (var o in classificacao.Ocorrencias)
             {
-                foreach (var l in estacao.Leituras)
-                {
-                    if (l.Tipo != TipoLeitura.Irradiacao ||
-                        string.Equals(l.Purpose, "re", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(l.Purpose, "vante", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(l.Purpose, "check", StringComparison.OrdinalIgnoreCase) ||
-                        string.IsNullOrWhiteSpace(l.PontoVisado))
-                    {
-                        continue;
-                    }
+                string estacao = o.Ponto.LeituraOrigem?.EstacaoOcupada ?? string.Empty;
+                string estacaoRef = o.Referencia.LeituraOrigem?.EstacaoOcupada ?? string.Empty;
+                double dz = Math.Abs(o.DiferencaCotaMetros);
 
-                    var pObs = BuscarPontoDoMotor(pontosDoMotor, l);
-                    if (pObs != null) observacoes.Add((estacao, l, pObs));
+                if (o.Tipo == TipoNomeRepetido.MesmoPontoMedidoDeNovo)
+                {
+                    rel.Checks.Add(new EventoQACheck
+                    {
+                        SetupId = o.Ponto.LeituraOrigem?.SetupId ?? estacao,
+                        TargetPoint = o.Nome,
+                        TimeStamp = o.Ponto.LeituraOrigem?.TimeStamp,
+                        EstacaoOcupada = estacao,
+                        PontoRelacionado = estacaoRef,
+                        LinhaCaderneta = o.Ponto.LeituraOrigem?.OrdemArquivo ?? 0,
+                        LinhaCadernetaRelacionada = o.Referencia.LeituraOrigem?.OrdemArquivo ?? 0,
+                        DeltaXY = o.DistanciaHorizontalMetros,
+                        DeltaZ = dz,
+                        ExcedeuDeltaXY = o.DistanciaHorizontalMetros > rel.ToleranciaCheckDeltaXY,
+                        ExcedeuDeltaZ = dz > rel.ToleranciaCheckDeltaZ,
+                        Tipo = TipoConferenciaQa.DuplaVisada,
+                        Mensagem = $"Ponto '{o.Nome}' medido de novo de '{estacao}' (1ª vez de '{estacaoRef}'): as duas medidas diferem {o.DistanciaHorizontalMetros * 1000.0:F1} mm na posição e {dz * 1000.0:F1} mm na cota; só a 1ª entra no MDT."
+                    });
+                }
+                else
+                {
+                    rel.Checks.Add(new EventoQACheck
+                    {
+                        SetupId = o.Ponto.LeituraOrigem?.SetupId ?? estacao,
+                        TargetPoint = o.Nome,
+                        TimeStamp = o.Ponto.LeituraOrigem?.TimeStamp,
+                        EstacaoOcupada = estacao,
+                        PontoRelacionado = estacaoRef,
+                        NomeExibicao = classificacao.NomeExibicao(o.Ponto),
+                        LinhaCaderneta = o.Ponto.LeituraOrigem?.OrdemArquivo ?? 0,
+                        LinhaCadernetaRelacionada = o.Referencia.LeituraOrigem?.OrdemArquivo ?? 0,
+                        DeltaXY = o.DistanciaHorizontalMetros,
+                        DeltaZ = dz,
+                        Tipo = TipoConferenciaQa.NomeRepetidoPontosDiferentes,
+                        Mensagem = $"Nome '{o.Nome}' usado em dois pontos diferentes, a {o.DistanciaHorizontalMetros:F3} m um do outro (visados de '{estacaoRef}' e de '{estacao}'); os dois entram no MDT."
+                    });
                 }
             }
 
-            foreach (var grupo in observacoes.GroupBy(o => o.Leitura.PontoVisado.Trim(), StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+            foreach (var par in classificacao.NoMesmoLugar)
             {
-                var lista = grupo.ToList();
-                var refObs = lista[0].Ponto;
-
-                for (int i = 1; i < lista.Count; i++)
+                rel.Checks.Add(new EventoQACheck
                 {
-                    var atual = lista[i];
-                    double dx = atual.Ponto.X - refObs.X;
-                    double dy = atual.Ponto.Y - refObs.Y;
-                    double deltaXY = Math.Sqrt((dx * dx) + (dy * dy));
-                    double deltaZ = Math.Abs(atual.Ponto.Z - refObs.Z);
-
-                    rel.Checks.Add(new EventoQACheck
-                    {
-                        SetupId = atual.Leitura.SetupId ?? atual.Estacao.Id,
-                        TargetPoint = atual.Leitura.PontoVisado,
-                        TimeStamp = atual.Leitura.TimeStamp,
-                        EstacaoOcupada = atual.Estacao.Nome,
-                        DeltaXY = deltaXY,
-                        DeltaZ = deltaZ,
-                        ExcedeuDeltaXY = deltaXY > rel.ToleranciaCheckDeltaXY,
-                        ExcedeuDeltaZ = deltaZ > rel.ToleranciaCheckDeltaZ,
-                        Tipo = TipoConferenciaQa.DuplaVisada,
-                        Mensagem = $"Nome '{atual.Leitura.PontoVisado}' visado de '{lista[0].Estacao.Nome}' e de '{atual.Estacao.Nome}': os dois pontos estão a {deltaXY * 1000.0:F1} mm um do outro; cotas diferem em {deltaZ * 1000.0:F1} mm."
-                    });
-                }
+                    SetupId = par.Segundo.LeituraOrigem?.SetupId ?? string.Empty,
+                    TargetPoint = classificacao.NomeExibicao(par.Segundo),
+                    TimeStamp = par.Segundo.LeituraOrigem?.TimeStamp,
+                    EstacaoOcupada = par.Segundo.LeituraOrigem?.EstacaoOcupada ?? string.Empty,
+                    PontoRelacionado = classificacao.NomeExibicao(par.Primeiro),
+                    LinhaCaderneta = par.Segundo.LeituraOrigem?.OrdemArquivo ?? 0,
+                    LinhaCadernetaRelacionada = par.Primeiro.LeituraOrigem?.OrdemArquivo ?? 0,
+                    DeltaXY = par.DistanciaHorizontalMetros,
+                    DeltaZ = Math.Abs(par.Segundo.Z - par.Primeiro.Z),
+                    Tipo = TipoConferenciaQa.PontosNoMesmoLugar,
+                    Mensagem = $"Pontos '{classificacao.NomeExibicao(par.Primeiro)}' e '{classificacao.NomeExibicao(par.Segundo)}' a {par.DistanciaHorizontalMetros * 1000.0:F1} mm um do outro: podem ser o mesmo ponto medido com dois nomes."
+                });
             }
         }
 

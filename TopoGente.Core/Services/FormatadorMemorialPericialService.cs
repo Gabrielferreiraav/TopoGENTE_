@@ -81,32 +81,11 @@ namespace TopoGente.Core.Services
             }
             sb.AppendLine();
 
-            sb.AppendLine("1.2 Nomes de ponto repetidos (visados de duas estações; a distância entre eles está em 4. Conferências):");
-            if (trilha.Homologos == null || trilha.Homologos.Count == 0)
-            {
-                sb.AppendLine("  (Nenhum.)");
-            }
-            else
-            {
-                const string borda = "+---------+---------------------------+---------------------------+--------------------------------------------------------------+";
-                sb.AppendLine(borda);
-                sb.AppendLine("| Ponto   | 1ª visada (estação/linha) | 2ª visada (estação/linha) | Uso                                                          |");
-                sb.AppendLine(borda);
-
-                foreach (var h in trilha.Homologos)
-                {
-                    string vis1 = $"{h.EstacaoPrimeiraVisada} / {h.OrdemPrimeiraVisada}";
-                    string vis2 = $"{h.EstacaoSegundaVisada} / {h.OrdemSegundaVisada}";
-                    var uso = QuebrarTexto(h.Justificativa, 60);
-                    sb.AppendLine($"| {Truncar(h.NomePonto, 7),-7} | {vis1,-25} | {vis2,-25} | {uso[0],-60} |");
-                    for (int k = 1; k < uso.Count; k++)
-                    {
-                        sb.AppendLine($"| {"",-7} | {"",-25} | {"",-25} | {uso[k],-60} |");
-                    }
-                }
-
-                sb.AppendLine(borda);
-            }
+            int nomesRepetidos = trilha.Homologos?.Count ?? 0;
+            sb.AppendLine(nomesRepetidos == 0
+                ? "1.2 Nomes usados em mais de uma visada: nenhum."
+                : $"1.2 Nomes usados em mais de uma visada: {nomesRepetidos}. Se cada um é o mesmo ponto medido duas vezes ou são pontos diferentes,\n" +
+                  "    com as distâncias e as linhas da caderneta, está em 4.2 e 4.3.");
             sb.AppendLine();
 
             sb.AppendLine("1.3 Linhas da caderneta ignoradas:");
@@ -263,8 +242,7 @@ namespace TopoGente.Core.Services
                 string motivo = !ajustamento.AngularAprovado
                     ? "o erro de fechamento angular ficou fora da tolerância"
                     : "o erro de fechamento linear ficou fora da tolerância";
-                string norma = string.IsNullOrWhiteSpace(ajustamento.DescricaoNormativa) ? "NBR 13133" : ajustamento.DescricaoNormativa;
-                sb.AppendLine($"Não compensada: {motivo} ({norma}).");
+                sb.AppendLine($"Não compensada: {motivo}.");
                 sb.AppendLine("As coordenadas são as calculadas em 2.2, sem nenhuma correção. Corrija ou repita as observações antes de usá-las.");
                 return sb.ToString().TrimEnd();
             }

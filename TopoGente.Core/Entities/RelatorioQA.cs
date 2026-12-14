@@ -11,6 +11,9 @@ namespace TopoGente.Core.Entities
         public double ToleranciaCheckDeltaXY { get; set; } = 0.01;
         public double ToleranciaCheckDeltaZ { get; set; } = 0.02;
 
+        /// <summary>Critério do projeto usado para separar "mesmo ponto medido de novo" de "pontos diferentes com o mesmo nome" (m).</summary>
+        public double LimiteNomeRepetidoMetros { get; set; } = ParametrosTolerancia.LimiteNomeRepetidoPadraoMetros;
+
         public List<EventoQACheck> Checks { get; set; } = new();
 
         /// <summary>
@@ -78,8 +81,20 @@ namespace TopoGente.Core.Entities
         /// </summary>
         ConferenciaRe,
 
-        /// <summary>Mesmo ponto irradiado de duas estações: compara as duas posições e cotas obtidas.</summary>
-        DuplaVisada
+        /// <summary>
+        /// Mesmo ponto medido de novo (nome repetido a até o limite do projeto): compara as duas posições e cotas
+        /// com as tolerâncias de conferência. Só a 1ª visada entra no MDT.
+        /// </summary>
+        DuplaVisada,
+
+        /// <summary>
+        /// Pontos diferentes com o mesmo nome (acima do limite do projeto): os dois entram no MDT; não é falha de
+        /// conferência, é um nome a corrigir na caderneta.
+        /// </summary>
+        NomeRepetidoPontosDiferentes,
+
+        /// <summary>Pontos de nomes diferentes a menos de 1 cm: possivelmente o mesmo ponto medido com dois nomes.</summary>
+        PontosNoMesmoLugar
     }
 
     public class EventoQACheck
@@ -91,6 +106,18 @@ namespace TopoGente.Core.Entities
 
         /// <summary>Conferência da ré: distância horizontal entre as coordenadas conhecidas da estação e da ré (m).</summary>
         public double? DistanciaCalculadaMetros { get; set; }
+
+        /// <summary>Nome repetido: estação da 1ª visada. Pontos no mesmo lugar: nome do outro ponto.</summary>
+        public string? PontoRelacionado { get; set; }
+
+        /// <summary>Nome mostrado no desenho para o 2º ponto de nome repetido (ex.: "74 (2)").</summary>
+        public string? NomeExibicao { get; set; }
+
+        /// <summary>Linha da caderneta da visada conferida (2ª visada, nos nomes repetidos); 0 se desconhecida.</summary>
+        public int LinhaCaderneta { get; set; }
+
+        /// <summary>Linha da caderneta da 1ª visada (nomes repetidos) ou do outro ponto (pontos no mesmo lugar); 0 se desconhecida.</summary>
+        public int LinhaCadernetaRelacionada { get; set; }
 
         /// <summary>Ponto de controle sem coordenada conhecida: a conferência não pôde ser feita.</summary>
         public bool SemCoordenadaConhecida { get; set; }

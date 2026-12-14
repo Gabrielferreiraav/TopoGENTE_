@@ -369,12 +369,14 @@ namespace TopoGente.Core.Services
                     OrdemSegundaVisada = visada2.OrdemArquivo,
                     EstacaoSegundaVisada = visada2.EstacaoOcupada,
                     AdotadoParaMdt = true,
-                    Justificativa = $"Só a visada de '{visada1.EstacaoOcupada}' (linha {visada1.OrdemArquivo}) entra no MDT; a de '{visada2.EstacaoOcupada}' (linha {visada2.OrdemArquivo}) é usada para conferir."
+                    Justificativa = $"Se é o mesmo ponto (só o 1º entra no MDT) ou são pontos diferentes (os dois entram) está em 4. Conferências."
                 });
             }
 
             var listaSentinelas = sentinelas ?? Array.Empty<RegistroSentinelaDescartadaDto>();
-            string resumo = $"{registrosEstacoes.Count} ocupação(ões) de estação, {homologos.Count} nome(s) de ponto repetido(s) e {listaSentinelas.Count} linha(s) da caderneta ignorada(s).";
+            // A classificação dos nomes repetidos (mesmo ponto ou pontos diferentes) depende do limite do projeto
+            // e é feita na conferência: aqui só se conta quantos nomes aparecem mais de uma vez.
+            string resumo = $"{registrosEstacoes.Count} ocupação(ões) de estação, {homologos.Count} nome(s) usado(s) em mais de uma visada e {listaSentinelas.Count} linha(s) da caderneta ignorada(s).";
 
             var registroFechamento = registrosEstacoes.FirstOrDefault(r => r.Papel == PapelTopologicoEnum.FechamentoAnel);
             var irradiacoesFechamento = new List<LeituraEstacaoTotal>();

@@ -188,6 +188,7 @@ namespace TopoGente.Core.Services
             }
 
             var irradiacoes = OrquestrarCalculoIrradiacoes(poligonaisCompensadas, todasEstacoes, pontosConhecidos, azimuteInicialPrincipal);
+            ClassificadorNomesRepetidos.ClassificarEAplicar(irradiacoes, (principal.Metadados.Tolerancias ?? ParametrosTolerancia.Padrao).LimiteNomeRepetidoEfetivoMetros);
 
             return new ResultadoLevantamento
             {
@@ -795,6 +796,7 @@ namespace TopoGente.Core.Services
                 }
 
                 var irradiacoesBrutas = OrquestrarCalculoIrradiacoes(poligonaisBrutasTotais, todasEstacoes, dicionarioBruto, azimuteInicialPrincipal);
+                ClassificadorNomesRepetidos.ClassificarEAplicar(irradiacoesBrutas, (principal.Metadados.Tolerancias ?? ParametrosTolerancia.Padrao).LimiteNomeRepetidoEfetivoMetros);
 
                 // Preenche os atributos brutos de cada ponto irradiado para auditoria visual
                 foreach (var irr in irradiacoesBrutas)

@@ -17,7 +17,7 @@ namespace TopoGente.Infrastructure.Adapters.Exportadores
 
             foreach (var ponto in resultado.TodosOsPontos)
             {
-                var linha = $"{ponto.Nome};{ponto.X.ToString("F3", ic)};{ponto.Y.ToString("F3", ic)};{ponto.Z.ToString("F3", ic)};{ponto.TipoDescricao}";
+                var linha = $"{ponto.NomeExibicao};{ponto.X.ToString("F3", ic)};{ponto.Y.ToString("F3", ic)};{ponto.Z.ToString("F3", ic)};{ponto.TipoDescricao}";
                 writer.WriteLine(linha);
             }
         }

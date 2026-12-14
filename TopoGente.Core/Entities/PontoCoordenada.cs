@@ -28,6 +28,18 @@ namespace TopoGente.Core.Entities
         /// </summary>
         public LeituraEstacaoTotal? LeituraOrigem { get; set; }
 
+        /// <summary>
+        /// Ordem deste ponto entre pontos DIFERENTES que receberam o mesmo nome na caderneta (2, 3, …);
+        /// 0 quando o nome é único ou quando o ponto é o 1º com esse nome. Definida pelo classificador de nomes repetidos.
+        /// </summary>
+        public int OcorrenciaNomeRepetido { get; set; }
+
+        /// <summary>
+        /// Nome mostrado no desenho e nas exportações: o nome da caderneta, com "(2)", "(3)"… quando é outro ponto
+        /// com o mesmo nome. O nome original (<see cref="Nome"/>) nunca é alterado.
+        /// </summary>
+        public string NomeExibicao => OcorrenciaNomeRepetido >= 2 ? $"{Nome} ({OcorrenciaNomeRepetido})" : Nome;
+
         public string TipoDescricao
         {
             get

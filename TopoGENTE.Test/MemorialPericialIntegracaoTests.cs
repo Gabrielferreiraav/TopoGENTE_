@@ -212,9 +212,9 @@ namespace TopoGente.Test
 
             // Renderização no Capítulo 1
             string cap1 = _formatador.FormatarCapitulo1TrilhaTopologica(trilha);
-            Assert.Contains("1.2 Nomes de ponto repetidos", cap1);
-            Assert.Contains("70", cap1);
-            Assert.Contains("entra no MDT", cap1);
+            Assert.Contains("1.2 Nomes usados em mais de uma visada", cap1);
+            // A classificação (mesmo ponto ou pontos diferentes) depende do limite do projeto: fica em 4.2 e 4.3.
+            Assert.Contains("está em 4.2 e 4.3", cap1);
         }
 
         [Fact]

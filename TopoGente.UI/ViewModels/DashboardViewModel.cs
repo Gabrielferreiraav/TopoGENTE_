@@ -1102,7 +1102,7 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
             {
                 if (SetProperty(ref _toleranciaCheckDeltaXY, value) && !EstaAtualizandoInternamente)
                 {
-                    AjustarParaPresetPersonalizado();
+                    // Critério do projeto, não parâmetro da NBR: não troca a norma para "Personalizado".
                     RecalcularLaudoQa();
                 }
             }
@@ -1116,10 +1116,76 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
             {
                 if (SetProperty(ref _toleranciaCheckDeltaZ, value) && !EstaAtualizandoInternamente)
                 {
-                    AjustarParaPresetPersonalizado();
+                    // Critério do projeto, não parâmetro da NBR: não troca a norma para "Personalizado".
                     RecalcularLaudoQa();
                 }
             }
+        }
+
+        private double _limiteNomeRepetidoMetros = ParametrosTolerancia.LimiteNomeRepetidoPadraoMetros;
+
+        /// <summary>
+        /// Critério do projeto (não da NBR): nome repetido a até esta distância é o mesmo ponto medido de novo
+        /// (só o 1º entra no MDT); acima, são pontos diferentes. Fora de 0,01–1,00 m o valor é recusado e o
+        /// último válido é mantido.
+        /// </summary>
+        public double LimiteNomeRepetidoMetros
+        {
+            get => _limiteNomeRepetidoMetros;
+            set
+            {
+                if (!ParametrosTolerancia.LimiteNomeRepetidoValido(value))
+                {
+                    ErroLimiteNomeRepetido = $"Use um valor entre {ParametrosTolerancia.LimiteNomeRepetidoMinimoMetros:0.00} e {ParametrosTolerancia.LimiteNomeRepetidoMaximoMetros:0.00} m. Mantido {_limiteNomeRepetidoMetros:0.00} m.";
+                    return;
+                }
+
+                ErroLimiteNomeRepetido = null;
+                if (SetProperty(ref _limiteNomeRepetidoMetros, value) && !EstaAtualizandoInternamente)
+                {
+                    RecalcularLaudoQa();
+                    if (_resultadoAtual != null && TotalVerticesMdt > 0 && !IsTopologyRebuilding)
+                    {
+                        _ = RenderizarTinDeResultadoAsync(_resultadoAtual);
+                    }
+                }
+            }
+        }
+
+        private string? _erroLimiteNomeRepetido;
+        public string? ErroLimiteNomeRepetido
+        {
+            get => _erroLimiteNomeRepetido;
+            private set => SetProperty(ref _erroLimiteNomeRepetido, value);
+        }
+
+        private string _resumoNomesRepetidos = string.Empty;
+
+        /// <summary>Efeito do limite no levantamento aberto, mostrado abaixo do campo.</summary>
+        public string ResumoNomesRepetidos
+        {
+            get => _resumoNomesRepetidos;
+            private set => SetProperty(ref _resumoNomesRepetidos, value);
+        }
+
+        /// <summary>
+        /// Aplica a regra única de nomes repetidos ao resultado com o limite atual: numera os pontos diferentes
+        /// ("74 (2)") e atualiza o resumo do painel. Devolve a classificação para a seleção de vértices do MDT.
+        /// </summary>
+        private ClassificacaoNomesRepetidos AtualizarClassificacaoNomesRepetidos(ResultadoLevantamento? resultado)
+        {
+            var classificacao = ClassificadorNomesRepetidos.ClassificarEAplicar(resultado?.Irradiacoes, _limiteNomeRepetidoMetros);
+            DefinirResumoNomesRepetidos(resultado, classificacao);
+            return classificacao;
+        }
+
+        private void DefinirResumoNomesRepetidos(ResultadoLevantamento? resultado, ClassificacaoNomesRepetidos classificacao)
+        {
+            ResumoNomesRepetidos = resultado == null
+                ? string.Empty
+                : (classificacao.QuantidadeMedidosDeNovo == 0 && classificacao.QuantidadePontosDiferentes == 0)
+                    ? "Neste levantamento: nenhum nome repetido."
+                    : $"Neste levantamento: {classificacao.QuantidadeMedidosDeNovo} medido(s) de novo, {classificacao.QuantidadePontosDiferentes} ponto(s) diferente(s) com o mesmo nome.";
         }
 
         private double _toleranciaCLinear = 0.0;
@@ -1181,6 +1247,7 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
             ModoAvaliacaoLinear = _modoAvaliacaoLinearSelecionado,
             ToleranciaCheckDeltaXY = _toleranciaCheckDeltaXY,
             ToleranciaCheckDeltaZ = _toleranciaCheckDeltaZ,
+            LimiteNomeRepetidoMetros = _limiteNomeRepetidoMetros,
             Preset = _presetToleranciaSelecionado
         };
 
@@ -1268,8 +1335,7 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
                 ToleranciaCLinear = basePreset.ErroLinearConstanteC;
                 ToleranciaDLinear = basePreset.CoeficienteLinearD;
                 ToleranciaC = basePreset.C;
-                ToleranciaCheckDeltaXY = basePreset.ToleranciaCheckDeltaXY;
-                ToleranciaCheckDeltaZ = basePreset.ToleranciaCheckDeltaZ;
+                // Conferências e nome repetido são critérios do projeto: não mudam com a norma ou a classe.
                 ModoAvaliacaoLinearSelecionado = basePreset.ModoAvaliacaoLinear;
             }
             finally
@@ -1304,6 +1370,8 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
         {
 
             if (_resultadoAtual == null) return;
+
+            AtualizarClassificacaoNomesRepetidos(_resultadoAtual);
 
 
 
@@ -1905,7 +1973,7 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
         {
             var p = ObterPontoPorIndice(vertexId);
             if (p == null) return null;
-            return !string.IsNullOrWhiteSpace(p.Nome) ? p.Nome : vertexId.ToString();
+            return !string.IsNullOrWhiteSpace(p.Nome) ? p.NomeExibicao : vertexId.ToString();
         }
 
 
@@ -2011,7 +2079,7 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
                 var ponto = ObterPontoPorIndice(verticeId.Value);
                 if (ponto != null)
                 {
-                    string nomePonto = !string.IsNullOrWhiteSpace(ponto.Nome) ? ponto.Nome : verticeId.Value.ToString();
+                    string nomePonto = !string.IsNullOrWhiteSpace(ponto.Nome) ? ponto.NomeExibicao : verticeId.Value.ToString();
                     double coordX = x ?? ponto.X;
                     double coordY = y ?? ponto.Y;
                     double coordZ = z ?? ponto.Z;
@@ -2868,13 +2936,14 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
             MudarModuloCommand = new RelayCommand<WorkspaceModulo>(MudarModulo);
 
+            // Mesma regra do processamento: só há MDT de poligonal compensada.
             RecalcularMalhaCommand = new AsyncRelayCommand(async () =>
             {
-                if (_resultadoAtual != null && _resultadoAtual.TodosOsPontos.Count > 0)
+                if (_resultadoAtual != null && _resultadoAtual.TodosOsPontos.Count > 0 && EstadoAtualMotor == EstadoMotor.Compensado)
                 {
                     await RenderizarTinDeResultadoAsync(_resultadoAtual);
                 }
-            }, () => (_resultadoAtual?.TodosOsPontos.Count ?? 0) > 0 && !IsTopologyRebuilding);
+            }, () => (_resultadoAtual?.TodosOsPontos.Count ?? 0) > 0 && !IsTopologyRebuilding && EstadoAtualMotor == EstadoMotor.Compensado);
 
 
 
@@ -3832,6 +3901,9 @@ private async Task ProcessarAsync()
 
 
 
+        // Nomes repetidos pelo limite atual do projeto: numeração "(2)" no desenho e resumo do painel.
+        AtualizarClassificacaoNomesRepetidos(resultado);
+
         var relatorio = _qaCheckService.GerarRelatorioQaChecks(_estacoesEmMemoria, resultado, ptosConhecidos, ToleranciasAtuais);
 
 
@@ -4585,6 +4657,7 @@ private async Task ProcessarAsync()
                         ModoAvaliacaoLinearSelecionado = tol.ModoAvaliacaoLinear;
                         ToleranciaCheckDeltaXY = tol.ToleranciaCheckDeltaXY;
                         ToleranciaCheckDeltaZ = tol.ToleranciaCheckDeltaZ;
+                        LimiteNomeRepetidoMetros = tol.LimiteNomeRepetidoEfetivoMetros;
                     }
                     finally
                     {
@@ -4952,6 +5025,11 @@ private async Task ProcessarAsync()
                 MensagensCalculo = _resultadoAtual?.AvisosNaoBloqueantes ?? Array.Empty<string>(),
                 TotalPontos = TotalPontos,
                 TotalTriangulosMdt = TotalTriangulosMdt,
+                TotalVerticesMdt = TotalTriangulosMdt > 0 ? TotalVerticesMdt : 0,
+                MedidosDuasVezesForaDoMdt = _medidosDuasVezesForaDoMdt,
+                CoincidentesForaDoMdt = _coincidentesForaDoMdt,
+                FalhaMdt = _falhaMdt,
+                MdtEmGeracao = IsTopologyRebuilding,
                 CotaMinima = cotaMin,
                 CotaMaxima = cotaMax,
                 UnidadeLinear = UnidadeLinearSelecionada,
@@ -5053,13 +5131,16 @@ private async Task ProcessarAsync()
 
         {
 
-            if (resultado.TodosOsPontos.Count == 0) return;
+            // Regra do Core: só poligonal compensada; medidos duas vezes e reocupações entram uma vez.
+            var entrada = EntradaMdt.Montar(resultado, _limiteNomeRepetidoMetros, ToleranciaCoincidenciaMdt);
+            DefinirResumoNomesRepetidos(resultado, entrada.NomesRepetidos);
+            if (!entrada.Permitida) return;
 
             var todosPontosTin = resultado.TodosOsPontos;
             _pontosAtivosCanvas = todosPontosTin;
-
-            // Descarta a reocupação da estação de fechamento (E1 → … → E1); Id = índice em todosPontosTin.
-            var (verts, _) = SelecaoVerticesMdt.Selecionar(todosPontosTin, ToleranciaCoincidenciaMdt);
+            var verts = entrada.Vertices;
+            _medidosDuasVezesForaDoMdt = entrada.MedidosDuasVezesForaDoMdt;
+            _coincidentesForaDoMdt = entrada.CoincidentesForaDoMdt;
 
 
 
@@ -5078,6 +5159,7 @@ private async Task ProcessarAsync()
             if (IsTopologyRebuilding) return;
 
             IsTopologyRebuilding = true;
+            _falhaMdt = null;
 
 
 
@@ -5427,8 +5509,12 @@ private async Task ProcessarAsync()
 
 
 
+        private FalhaGeracaoMdt? _falhaMdt;
+        private int _medidosDuasVezesForaDoMdt;
+        private int _coincidentesForaDoMdt;
+
         /// <summary>Tolerância planimétrica de coincidência do MDT (m), repassada ao triangulador.</summary>
-        private const double ToleranciaCoincidenciaMdt = 0.001;
+        private const double ToleranciaCoincidenciaMdt = EntradaMdt.ToleranciaCoincidenciaMetros;
 
         /// <summary>
         /// Torna visível ao operador uma falha na geração do MDT. Regra de domínio violada (pontos
@@ -5438,6 +5524,8 @@ private async Task ProcessarAsync()
         /// </summary>
         private void NotificarFalhaMdt(Exception ex, bool limparMalha)
         {
+            // Guardada para o relatório: o aviso da tela some, o motivo precisa chegar ao laudo exportado.
+            _falhaMdt = new FalhaGeracaoMdt(ex is not TopoGenteDomainException, ex.Message);
             RunOnUiThread(() =>
             {
                 if (limparMalha)
@@ -5467,6 +5555,9 @@ private async Task ProcessarAsync()
 {
 
     _resultadoAtual = null;
+    _falhaMdt = null;
+    _medidosDuasVezesForaDoMdt = 0;
+    _coincidentesForaDoMdt = 0;
     _pontosAtivosCanvas = null;
 
     RelatorioQaAtual = null;

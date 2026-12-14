@@ -81,8 +81,8 @@ namespace TopoGente.Test
             texto.Should().MatchRegex(@"\|\s*E1\s*\|\s*2ª\s*\|\s*1\.480\s*\|\s*Reocupação \(fechamento\)\s*\|\s*E4\s*\|\s*0\s*\|\s*140-141");
             texto.Should().Contain("AI = altura do instrumento", "a abreviatura deve ter legenda");
 
-            texto.Should().MatchRegex(@"1\.2\s+Nomes de ponto repetidos");
-            texto.Should().MatchRegex(@"\|\s*70\s*\|\s*E1 / 82\s*\|\s*E2 / 120\s*\|\s*1ª Visada adotada para o MDT");
+            // A classificação depende do limite do projeto e fica nos blocos 4.2 e 4.3; aqui só a contagem.
+            texto.Should().MatchRegex(@"1\.2\s+Nomes usados em mais de uma visada: 1\.");
 
             texto.Should().MatchRegex(@"1\.3\s+Linhas da caderneta ignoradas");
             texto.Should().MatchRegex(@"\|\s*153\s*\|\s*TR 0\s*\|\s*Sentinela residual de encerramento de arquivo");

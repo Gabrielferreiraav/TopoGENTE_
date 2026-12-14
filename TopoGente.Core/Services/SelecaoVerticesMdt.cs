@@ -18,13 +18,16 @@ namespace TopoGente.Core.Services
     /// distintas, não são resolvidos aqui: são inconsistências do levantamento e devem chegar ao
     /// triangulador para serem rejeitadas com mensagem explícita.
     ///
+    /// Pontos medidos de novo (nome repetido a até o limite do projeto, ver <see cref="ClassificadorNomesRepetidos"/>)
+    /// são passados em <c>excluir</c>: o mesmo ponto físico não entra duas vezes no MDT.
+    ///
     /// O Id de cada vértice é o índice do ponto na lista de entrada, preservando o vínculo com a
     /// inspeção de pontos na tela.
     /// </summary>
     public static class SelecaoVerticesMdt
     {
         public static (TerrainVertex[] Vertices, IReadOnlyList<int> IndicesDescartados) Selecionar(
-            IReadOnlyList<PontoCoordenada> pontos, double tolerancia)
+            IReadOnlyList<PontoCoordenada> pontos, double tolerancia, IReadOnlySet<PontoCoordenada>? excluir = null)
         {
             ArgumentNullException.ThrowIfNull(pontos);
             if (!(tolerancia >= 0) || double.IsInfinity(tolerancia))
@@ -37,6 +40,12 @@ namespace TopoGente.Core.Services
             for (int i = 0; i < pontos.Count; i++)
             {
                 var p = pontos[i];
+                if (excluir != null && excluir.Contains(p))
+                {
+                    descartados.Add(i);
+                    continue;
+                }
+
                 if (!string.IsNullOrEmpty(p.Nome) && primeiroPorNome.TryGetValue(p.Nome, out int j))
                 {
                     var q = pontos[j];

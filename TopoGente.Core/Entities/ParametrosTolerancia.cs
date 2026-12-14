@@ -94,6 +94,24 @@ public sealed record ParametrosTolerancia
     /// <summary>Tolerância de checagem altimétrica DeltaZ em metros para visadas de check.</summary>
     public double ToleranciaCheckDeltaZ { get; init; } = 0.015;
 
+    /// <summary>
+    /// Critério do projeto (não da NBR): dois pontos irradiados com o mesmo nome a até esta distância horizontal
+    /// são o mesmo ponto medido de novo (só o 1º entra no MDT; o 2º serve de conferência). Acima dela são pontos
+    /// diferentes com o mesmo nome. Padrão 0,10 m; faixa aceita 0,01 a 1,00 m.
+    /// </summary>
+    public double LimiteNomeRepetidoMetros { get; init; } = LimiteNomeRepetidoPadraoMetros;
+
+    public const double LimiteNomeRepetidoPadraoMetros = 0.10;
+    public const double LimiteNomeRepetidoMinimoMetros = 0.01;
+    public const double LimiteNomeRepetidoMaximoMetros = 1.00;
+
+    /// <summary>Limite efetivo: valores fora da faixa (ou não finitos) caem no padrão.</summary>
+    public double LimiteNomeRepetidoEfetivoMetros =>
+        LimiteNomeRepetidoValido(LimiteNomeRepetidoMetros) ? LimiteNomeRepetidoMetros : LimiteNomeRepetidoPadraoMetros;
+
+    public static bool LimiteNomeRepetidoValido(double metros) =>
+        double.IsFinite(metros) && metros >= LimiteNomeRepetidoMinimoMetros - 1e-12 && metros <= LimiteNomeRepetidoMaximoMetros + 1e-12;
+
     /// <summary>Preset normativo selecionado.</summary>
     public PresetToleranciaEnum Preset { get; init; } = PresetToleranciaEnum.PoligonalPrincipalPP;
 

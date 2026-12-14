@@ -830,34 +830,6 @@
                                                 </TextBox>
                                             </StackPanel>
 
-                                            <!-- Check XY e Check Z -->
-                                            <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,4,0">
-                                                <TextBlock Text="Check dXY (m):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
-                                                <TextBox Text="{Binding ToleranciaCheckDeltaXY, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                                    <TextBox.ToolTip>
-                                                        <ToolTip MaxWidth="320">
-                                                            <StackPanel>
-                                                                <TextBlock Text="Tolerância Planar de Verificação (Check dXY)" FontWeight="Bold" Margin="0,0,0,4"/>
-                                                                <TextBlock Text="Discrepância horizontal máxima para checagem em pontos de apoio conhecidos." TextWrapping="Wrap"/>
-                                                            </StackPanel>
-                                                        </ToolTip>
-                                                    </TextBox.ToolTip>
-                                                </TextBox>
-                                            </StackPanel>
-
-                                            <StackPanel Grid.Row="2" Grid.Column="1" Margin="4,0,0,0">
-                                                <TextBlock Text="Check dZ (m):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
-                                                <TextBox Text="{Binding ToleranciaCheckDeltaZ, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                                    <TextBox.ToolTip>
-                                                        <ToolTip MaxWidth="320">
-                                                            <StackPanel>
-                                                                <TextBlock Text="Tolerância Altimétrica de Verificação (Check dZ)" FontWeight="Bold" Margin="0,0,0,4"/>
-                                                                <TextBlock Text="Discrepância vertical máxima permitida." TextWrapping="Wrap"/>
-                                                            </StackPanel>
-                                                        </ToolTip>
-                                                    </TextBox.ToolTip>
-                                                </TextBox>
-                                            </StackPanel>
                                         </Grid>
                                     </StackPanel>
 
@@ -964,35 +936,6 @@
                                                 </TextBox>
                                             </StackPanel>
 
-                                            <!-- Check XY e Z -->
-                                            <StackPanel Grid.Row="3" Grid.Column="0" Margin="0,0,4,4">
-                                                <TextBlock Text="Check dXY (m):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
-                                                <TextBox Text="{Binding ToleranciaCheckDeltaXY, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                                    <TextBox.ToolTip>
-                                                        <ToolTip MaxWidth="320">
-                                                            <StackPanel>
-                                                                <TextBlock Text="Tolerância Planar de Verificação (Check dXY)" FontWeight="Bold" Margin="0,0,0,4"/>
-                                                                <TextBlock Text="Discrepância horizontal máxima permitida entre coordenadas conhecidas e calculadas." TextWrapping="Wrap"/>
-                                                            </StackPanel>
-                                                        </ToolTip>
-                                                    </TextBox.ToolTip>
-                                                </TextBox>
-                                            </StackPanel>
-
-                                            <StackPanel Grid.Row="3" Grid.Column="1" Margin="4,0,0,4">
-                                                <TextBlock Text="Check dZ (m):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
-                                                <TextBox Text="{Binding ToleranciaCheckDeltaZ, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                                    <TextBox.ToolTip>
-                                                        <ToolTip MaxWidth="320">
-                                                            <StackPanel>
-                                                                <TextBlock Text="Tolerância Altimétrica de Verificação (Check dZ)" FontWeight="Bold" Margin="0,0,0,4"/>
-                                                                <TextBlock Text="Discrepância vertical máxima permitida." TextWrapping="Wrap"/>
-                                                            </StackPanel>
-                                                        </ToolTip>
-                                                    </TextBox.ToolTip>
-                                                </TextBox>
-                                            </StackPanel>
-
                                             <!-- Altimetria C e Constante c Linear -->
                                             <StackPanel Grid.Row="4" Grid.Column="0" Margin="0,0,4,0">
                                                 <TextBlock Text="Altimetria C (mm/√km):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
@@ -1023,6 +966,81 @@
                                             </StackPanel>
                                         </Grid>
                                     </StackPanel>
+
+                                    <!-- CRITÉRIOS DO PROJETO: valem para qualquer norma; não são parâmetros da NBR -->
+                                    <Border BorderBrush="#555" BorderThickness="0,1,0,0" Margin="0,6,0,0" Padding="0,6,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="Critérios do projeto (não são da NBR)" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+
+                                                <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,4,4">
+                                                    <TextBlock Text="Conferência: posição (m):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                    <TextBox Text="{Binding ToleranciaCheckDeltaXY, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                        <TextBox.ToolTip>
+                                                            <ToolTip MaxWidth="320">
+                                                                <StackPanel>
+                                                                    <TextBlock Text="Conferência de posição" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                    <TextBlock Text="Diferença horizontal máxima aceita na conferência da ré, nos pontos de controle e entre duas medidas do mesmo ponto. Não é um valor da NBR e não muda a norma escolhida." TextWrapping="Wrap"/>
+                                                                </StackPanel>
+                                                            </ToolTip>
+                                                        </TextBox.ToolTip>
+                                                    </TextBox>
+                                                </StackPanel>
+
+                                                <StackPanel Grid.Row="0" Grid.Column="1" Margin="4,0,0,4">
+                                                    <TextBlock Text="Conferência: cota (m):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                    <TextBox Text="{Binding ToleranciaCheckDeltaZ, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                        <TextBox.ToolTip>
+                                                            <ToolTip MaxWidth="320">
+                                                                <StackPanel>
+                                                                    <TextBlock Text="Conferência de cota" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                    <TextBlock Text="Diferença de cota máxima aceita nas mesmas conferências. Não é um valor da NBR e não muda a norma escolhida." TextWrapping="Wrap"/>
+                                                                </StackPanel>
+                                                            </ToolTip>
+                                                        </TextBox.ToolTip>
+                                                    </TextBox>
+                                                </StackPanel>
+
+                                                <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,0,0,0">
+                                                    <TextBlock Text="Nome repetido: mesmo ponto até (m):" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                    <TextBox Text="{Binding LimiteNomeRepetidoMetros, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="80" HorizontalAlignment="Left"
+                                                             AutomationProperties.Name="Nome repetido: mesmo ponto até (m)">
+                                                        <TextBox.ToolTip>
+                                                            <ToolTip MaxWidth="320">
+                                                                <StackPanel>
+                                                                    <TextBlock Text="Nome repetido" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                    <TextBlock Text="Dois pontos com o mesmo nome a até esta distância são tratados como o mesmo ponto medido de novo: só o primeiro entra no MDT, o segundo serve para conferir. Acima dela são pontos diferentes: os dois entram no MDT e o relatório pede para renomear. Valores de 0,01 a 1,00 m. Não é um valor da NBR." TextWrapping="Wrap"/>
+                                                                </StackPanel>
+                                                            </ToolTip>
+                                                        </TextBox.ToolTip>
+                                                    </TextBox>
+                                                    <TextBlock Text="{Binding ErroLimiteNomeRepetido}" FontSize="10" Foreground="#E57373" TextWrapping="Wrap" Margin="0,2,0,0">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Style.Triggers>
+                                                                    <Trigger Property="Text" Value="">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    </Trigger>
+                                                                    <Trigger Property="Text" Value="{x:Null}">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    </Trigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding ResumoNomesRepetidos}" FontSize="10" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
 
                                     <TextBlock Text="A alteração dos valores recalcula o laudo instantaneamente." 
                                                FontSize="9" FontStyle="Italic" Foreground="#94A3B8" Margin="0,4,0,0"/>

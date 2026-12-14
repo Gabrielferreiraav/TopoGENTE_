@@ -93,10 +93,12 @@ namespace TopoGente.Test
 
             texto.Should().Contain("RESULTADO: REPROVADO — erro de fechamento angular fora da tolerância; poligonal não compensada");
             texto.Should().Contain("só diagnóstico");
-            texto.Should().Contain("não houve correção angular");
+            texto.Should().Contain("calculado como se os ângulos tivessem sido corrigidos");
+            texto.Should().NotContain("não houve correção angular", "o motor corrige os azimutes para medir o erro linear");
+            texto.Should().Contain("sem nenhuma correção, o fechamento das coordenadas em 2.2 é 3.4", "ΔE 3,0 mm e ΔN 1,7 mm em 2.2");
             texto.Should().NotContain("MENSAGENS DO CÁLCULO\r\n  - Erro de fechamento angular")
                 .And.NotContain("MENSAGENS DO CÁLCULO\n  - Erro de fechamento angular", "a reprovação já é o RESULTADO; repetir confunde");
-            texto.Should().Contain("dois pontos com o nome", "nome repetido não pode ser afirmado como o mesmo ponto");
+            texto.Should().Contain("4.3 Mesmo nome em pontos diferentes", "nome repetido acima do limite do projeto são pontos diferentes");
             texto.Should().NotContain("41206.8 mm", "distâncias acima de 1 m vão em metros");
         }
 
@@ -231,7 +233,7 @@ namespace TopoGente.Test
         }
 
         internal static (ResultadoLevantamento, RelatorioQA) Processar(string arquivo, string partida, string re,
-            bool usarCoordenadaRe, double azimutePartida = 0.0)
+            bool usarCoordenadaRe, double azimutePartida = 0.0, ParametrosTolerancia? tolerancias = null)
         {
             var caderneta = new LeituraArquivoFactory().ProcessarArquivoComResultado(FormatoArquivoEntrada.Fbk, File.ReadAllLines(ResolverCaderneta(arquivo)));
             var organizador = new OrganizarCaminhamento();
@@ -239,7 +241,7 @@ namespace TopoGente.Test
             var conhecidos = new Dictionary<string, PontoCoordenada>(caderneta.PontosConhecidosGlobais, StringComparer.OrdinalIgnoreCase);
             var p = conhecidos[partida];
             var r = conhecidos[re];
-            var tol = ParametrosTolerancia.PoligonalPrincipalPP;
+            var tol = tolerancias ?? ParametrosTolerancia.PoligonalPrincipalPP;
             var metadados = new MetadadosCenario
             {
                 TipoCenario = TipoCenarioPoligonal.Fechada,

@@ -89,7 +89,7 @@ public class ExportadorDxfService : IExportadorDxfService
             if (!string.IsNullOrWhiteSpace(p.Nome))
             {
                 var posNome = new Vector3(p.X + OffsetRoseta, p.Y + OffsetRoseta, p.Z);
-                var textNome = new Text(p.Nome, posNome, AlturaTextoNome)
+                var textNome = new Text(p.NomeExibicao, posNome, AlturaTextoNome)
                 {
                     Layer = layerNomes,
                     Alignment = TextAlignment.BottomLeft

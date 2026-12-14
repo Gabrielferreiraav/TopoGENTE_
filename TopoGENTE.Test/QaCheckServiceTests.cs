@@ -114,7 +114,8 @@ namespace TopoGente.Test
             rel.Checks.Should().Contain(c => c.Tipo == TipoConferenciaQa.ConferenciaRe && c.ExcedeuDeltaXY
                 && c.DistanciaMedidaMetros.HasValue && c.DistanciaCalculadaMetros.HasValue
                 && Math.Abs(Math.Abs(c.DistanciaMedidaMetros!.Value - c.DistanciaCalculadaMetros!.Value) - c.DeltaXY!.Value) < 1e-9);
-            rel.Checks.Should().Contain(c => c.Tipo == TipoConferenciaQa.DuplaVisada && c.TargetPoint == "H1" && c.ExcedeuDeltaXY);
+            // 0,50 m passa do limite de nome repetido (0,10 m): são pontos diferentes, não falha de conferência.
+            rel.Checks.Should().Contain(c => c.Tipo == TipoConferenciaQa.NomeRepetidoPontosDiferentes && c.TargetPoint == "H1" && !c.ExcedeuDeltaXY);
             rel.Checks.Should().NotContain(c => c.Mensagem.Contains("Homólogo") || c.Mensagem.Contains("Amarração") || c.Mensagem.Contains("dXY"),
                 "as mensagens devem usar a linguagem de campo");
         }
@@ -136,7 +137,7 @@ namespace TopoGente.Test
 
             // Fechada reprovada nunca pode ser descrita como aberta, mesmo sem a tolerância registrada.
             texto.Should().NotContain("aberta");
-            texto.Should().Contain("Não compensada: o erro de fechamento angular ficou fora da tolerância (NBR 13133:2021 (Vigente))");
+            texto.Should().Contain("Não compensada: o erro de fechamento angular ficou fora da tolerância.");
         }
     }
 }

@@ -70,7 +70,7 @@ namespace TopoGente.Test
 
             Assert.Equal(SituacaoFechamentoLinear.Aprovado, apresentacao.Situacao);
             Assert.Equal("[OK]", apresentacao.StatusTela);
-            Assert.Contains("6.2 mm", laudo);
+            Assert.Contains("6.20 mm", laudo); // mesmas casas do limite (8.12 mm)
             Assert.Contains("8.12 mm", laudo);
             Assert.Contains("1:15 716", laudo);
             Assert.Contains("CONFORME", laudo);
@@ -148,7 +148,7 @@ namespace TopoGente.Test
             Assert.Equal(20000, apresentacao.DenominadorAplicado);
             Assert.Equal("1:20 000", apresentacao.RazaoReferencia);
             Assert.Equal(SituacaoFechamentoLinear.Reprovado, apresentacao.Situacao);
-            Assert.Contains("12.5 mm", Texto(apresentacao));
+            Assert.Contains("12.50 mm", Texto(apresentacao));
         }
 
         [Fact]

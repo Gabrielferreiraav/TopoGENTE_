@@ -12,6 +12,7 @@ using TopoGente.Infrastructure.Adapters.Leitores;
 using TopoGente.Infrastructure.Adapters.Storage;
 using TopoGente.UI.Services;
 using TopoGente.UI.ViewModels;
+using TopoGENTE.Domain.Ports;
 using Xunit;
 
 namespace TopoGente.UI.E2ETests.Builders;
@@ -23,6 +24,8 @@ namespace TopoGente.UI.E2ETests.Builders;
 /// </summary>
 internal sealed class DashboardViewModelTestBuilder
 {
+    private Func<ITerrainTriangulator>? _fabricaTriangulador;
+
     public static readonly string[] CadernetaQuadradoSinteticoFbk =
     {
         "UNIT METER DECDEG",
@@ -122,6 +125,13 @@ internal sealed class DashboardViewModelTestBuilder
         return this;
     }
 
+    /// <summary>Troca o triangulador real (porta <see cref="ITerrainTriangulator"/>) por outro, ex.: um que falha de propósito.</summary>
+    public DashboardViewModelTestBuilder ComTriangulador(Func<ITerrainTriangulator> fabrica)
+    {
+        _fabricaTriangulador = fabrica;
+        return this;
+    }
+
     public DashboardViewModelTestBuilder ComArquivoSalvamento(string caminhoSalvamento)
     {
         _caminhoSalvamento = caminhoSalvamento;
@@ -147,7 +157,7 @@ internal sealed class DashboardViewModelTestBuilder
         var processador = new LevantamentoProcessor(classificador, new CompensacaoStrategyFactory());
 
         var vm = new DashboardViewModel(
-            () => new RichFeatureTinfourAdapter(),
+            _fabricaTriangulador ?? (() => new RichFeatureTinfourAdapter()),
             () => new RichFeatureTinfourAdapter(),
             new LeituraArquivoFactory(),
             new OrganizarCaminhamento(),

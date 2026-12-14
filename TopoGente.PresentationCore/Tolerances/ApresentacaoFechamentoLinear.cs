@@ -125,7 +125,9 @@ public sealed record ApresentacaoFechamentoLinear
 
         // L derivado apenas para exibição (o motor já forneceu o limite L/P); não participa da decisão.
         double comprimento = relativoUnico ? limite * denom : 0.0;
-        string limiteTexto = FormatadorUnidades.FormatarLinear(limite, unidade);
+        // Erro e limite com o mesmo número de casas (6.20 mm e 8.12 mm, nunca 6.2 mm ao lado de 8.12 mm).
+        int casas = CasasDecimais(unidade);
+        string limiteTexto = FormatadorUnidades.FormatarLinear(limite, unidade, casas);
         string comprimentoTexto = comprimento > 0 ? $"{comprimento.ToString("F2", CultureInfo.InvariantCulture)} m" : "—";
         double pObtido = relatorio.PrecisaoLinearObtidaDenominador;
         string razaoObtida = pObtido > 0 ? FormatarRazao((long)Math.Round(pObtido, MidpointRounding.AwayFromZero)) : "erro nulo";
@@ -141,7 +143,7 @@ public sealed record ApresentacaoFechamentoLinear
             Rotulo = rotulo,
             DenominadorAplicado = denom,
             RazaoReferencia = razaoRef,
-            ErroTexto = FormatadorUnidades.FormatarLinear(relatorio.ErroLinear, unidade),
+            ErroTexto = FormatadorUnidades.FormatarLinear(relatorio.ErroLinear, unidade, casas),
             LimiteTexto = limiteTexto,
             ComprimentoTexto = comprimentoTexto,
             RazaoObtidaTexto = razaoObtida,
@@ -198,4 +200,12 @@ public sealed record ApresentacaoFechamentoLinear
         var nfi = new NumberFormatInfo { NumberGroupSeparator = " ", NumberGroupSizes = new[] { 3 } };
         return valor.ToString("#,0", nfi);
     }
+
+    /// <summary>Casas decimais dos textos lineares: mm com 2, cm com 3, m com 4 (todas ≈ 0,01 mm).</summary>
+    public static int CasasDecimais(UnidadeLinearEnum unidade) => unidade switch
+    {
+        UnidadeLinearEnum.Milimetros => 2,
+        UnidadeLinearEnum.Centimetros => 3,
+        _ => 4
+    };
 }

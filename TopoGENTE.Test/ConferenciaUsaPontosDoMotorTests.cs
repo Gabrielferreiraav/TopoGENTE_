@@ -19,7 +19,7 @@ namespace TopoGente.Test
         {
             var (resultado, rel) = FormatadorRelatorioPoligonalTests.Processar(arquivo, "E1", "E4", usarRe, az);
 
-            var checks = rel.Checks.Where(c => c.Tipo == TipoConferenciaQa.DuplaVisada).ToList();
+            var checks = rel.Checks.Where(c => c.Tipo is TipoConferenciaQa.DuplaVisada or TipoConferenciaQa.NomeRepetidoPontosDiferentes).ToList();
             if (arquivo == "121377.FBK") checks.Should().HaveCount(9);
 
             foreach (var c in checks)
