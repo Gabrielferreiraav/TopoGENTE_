@@ -57,9 +57,15 @@ internal sealed class DashboardViewModelTestBuilder
     };
 
     /// <summary>
-    /// Poligonal fechada sintética 4x100 m (n = 4 estações, perímetro = 400,000 m) com erro angular
-    /// real de fechamento igual a +18" (0,0050°) e erro linear real (~34,64 mm), situando o erro
-    /// angular entre Classe I-P (12") e Classe II-P/IV-P (30" / 120").
+    /// Poligonal fechada sintética 4x100 m (perímetro = 400,000 m) com erro angular real de fechamento
+    /// igual a +18" (0,0050°), lido na reocupação de E1 (ângulo P3→E4) contra o azimute de partida E1→E4.
+    ///
+    /// n = 5 estações na tolerância angular (NBR 13133:2021, 5.6.6: "n é o número de estações"):
+    /// E1, P1, P2, P3 e a reocupação de E1. O fechamento soma os 5 ângulos medidos, logo σ = p·√5.
+    /// Situa o erro angular entre Classe I P (6"·√5 = 13,42") e Classe II P / IV P (33,54" / 134,16").
+    ///
+    /// Erro linear: 30,00 mm sem compensação; 33,67 mm após distribuir −18"/5 por estação
+    /// (5.6.5 b: o erro linear é avaliado após a compensação angular).
     /// </summary>
     public static readonly string[] CadernetaQuadradoComErrosFechamentoFbk =
     {
