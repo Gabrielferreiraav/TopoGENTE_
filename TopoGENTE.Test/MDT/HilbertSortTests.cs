@@ -114,6 +114,25 @@ public class HilbertSortTests
         }
     }
 
+    [Fact]
+    public void AddSorted_OrdemDeEntradaDiferente_ProduzExatamenteAMesmaMalha()
+    {
+        // Em posição geral a triangulação de Delaunay é única: a ordem de inserção (e a
+        // reordenação de Hilbert feita pelo adaptador) não pode alterar nenhum triângulo.
+        var pts = GerarPontosAleatorios(1_000, seed: 11);
+        var rngOrdem = new Random(12);
+        var embaralhados = pts.OrderBy(_ => rngOrdem.Next()).ToArray();
+        var invertidos = pts.Reverse().ToArray();
+
+        var referencia = MalhaInvariantes.TriangulosCanonicos(
+            new RichFeatureTinfourAdapter().GenerateBaseDelaunayMesh(pts, [], 0.001).Triangles);
+
+        Assert.Equal(referencia, MalhaInvariantes.TriangulosCanonicos(
+            new RichFeatureTinfourAdapter().GenerateBaseDelaunayMesh(embaralhados, [], 0.001).Triangles));
+        Assert.Equal(referencia, MalhaInvariantes.TriangulosCanonicos(
+            new RichFeatureTinfourAdapter().GenerateBaseDelaunayMesh(invertidos, [], 0.001).Triangles));
+    }
+
     // -------------------------------------------------------------------------
     // Benchmark registrado (não falha — serve como baseline de desempenho)
     // -------------------------------------------------------------------------

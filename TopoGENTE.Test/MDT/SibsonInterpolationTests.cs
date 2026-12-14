@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using TopoGENTE.Domain.Exceptions;
 using TopoGENTE.Domain.ValueObjects;
@@ -9,94 +8,77 @@ using Xunit;
 namespace TopoGente.Test.MDT;
 
 /// <summary>
-/// CT-MDT-003: Verifica que a interpolação por Vizinhos Naturais (Sibson) atinge
-/// precisão altimétrica compatível com os critérios da NBR 13.133 para Classe A.
+/// CT-MDT-003: Propriedades matemáticas da interpolação por Vizinhos Naturais (Sibson).
 ///
-/// Critério NBR 13.133 Classe A:
-///   PEC altimétrico = 1/3 da equidistância das curvas de nível para a escala.
-///   Para verificação de MDT por interpolação, o RMSE deve ser ≤ PEC/2.
+/// Fundamentação (não normativa — a NBR 13133:2021 não define PEC nem limite de interpolação de
+/// MDT; o Padrão de Exatidão Cartográfica vem do Decreto 89.817/1984 e da ET-CQDG e avalia o
+/// produto cartográfico contra pontos de controle, não o interpolador):
 ///
-/// Cenário de referência: terreno plano-inclinado com lei de cota exata conhecida.
-/// O interpolador de Sibson deve reproduzir a cota com RMSE bem abaixo do PEC.
+///   1. Precisão linear: as coordenadas de Sibson λᵢ satisfazem Σλᵢ = 1 e Σλᵢ·xᵢ = p, logo
+///      funções lineares são reproduzidas exatamente em aritmética exata. O Tinfour.NET armazena
+///      o Z em float; o adaptador subtrai uma cota de referência para que o float represente só
+///      o relevo. Resta um ruído da ordem de 10⁻⁷ m, coberto por <see cref="RuidoNumerico"/> = 1 µm.
+///   2. Limite de erro para a quádrica f(p) = a·|p − c|²: das mesmas identidades,
+///        e(p) = Σλᵢ f(xᵢ) − f(p) = a·Σλᵢ·|xᵢ − p|²,
+///      portanto 0 ≤ e(p) ≤ a·máx|xᵢ − p|². Todo vizinho natural xᵢ está no circuncírculo de um
+///      triângulo de Delaunay que contém p, então |xᵢ − p| ≤ 2R e 0 ≤ e(p) ≤ 4·a·R²,
+///      com R o maior raio circunscrito da malha.
 /// </summary>
 public class SibsonInterpolationTests
 {
-    // -------------------------------------------------------------------------
-    // Dados e Auxiliares
-    // -------------------------------------------------------------------------
+    private const double A = 0.002;           // curvatura da bacia (m⁻¹): 600 m no centro, ~610 m nos cantos
+    private const double Cx = 50.0, Cy = 50.0;
+    private const double RuidoNumerico = 1e-6; // m — ver fundamentação no cabeçalho
 
-    // Lei de cota do terreno de referência: plano inclinado com inclinação suave
-    private static double CotaReferencia(double x, double y) =>
-        100.0 + 0.05 * x + 0.03 * y;
+    private static double Bacia(double x, double y) => 600.0 + A * ((x - Cx) * (x - Cx) + (y - Cy) * (y - Cy));
 
-    private static TerrainVertex[] GerarGridComCota(
-        Func<double, double, double> lei,
-        int n, double espc = 1.0)
+    /// <summary>Grade 5 m perturbada (posição geral) sobre [0, 100]².</summary>
+    private static TerrainVertex[] GradePerturbada(Func<double, double, double> lei, int seed)
     {
-        var lista = new List<TerrainVertex>();
+        var rng = new Random(seed);
         int id = 0;
-        for (int r = 0; r < n; r++)
-            for (int c = 0; c < n; c++)
-            {
-                double x = c * espc;
-                double y = r * espc;
-                lista.Add(new TerrainVertex(x, y, lei(x, y), id++));
-            }
-        return lista.ToArray();
+        return Enumerable.Range(0, 21).SelectMany(r => Enumerable.Range(0, 21).Select(c =>
+        {
+            double x = c * 5.0 + (c is > 0 and < 20 ? (rng.NextDouble() - 0.5) : 0.0);
+            double y = r * 5.0 + (r is > 0 and < 20 ? (rng.NextDouble() - 0.5) : 0.0);
+            return new TerrainVertex(x, y, lei(x, y), id++);
+        })).ToArray();
     }
 
-    private static (double x, double y, double zRef)[] GerarPontosVerificacao(
-        Func<double, double, double> lei,
-        double offset, int n, double espc = 1.0)
+    [Fact]
+    public void Sibson_SuperficieQuadratica_ErroDentroDoLimiteTeorico()
     {
-        var lista = new List<(double, double, double)>();
-        for (int r = 1; r < n - 1; r++)
-            for (int c = 1; c < n - 1; c++)
-            {
-                double x = c * espc + offset;
-                double y = r * espc + offset;
-                lista.Add((x, y, lei(x, y)));
-            }
-        return lista.ToArray();
-    }
-
-    private static double CalcularRMSE(double[] erros) =>
-        Math.Sqrt(erros.Select(e => e * e).Average());
-
-    // -------------------------------------------------------------------------
-    // CT-MDT-003: Precisão NBR 13.133 Classe A
-    // -------------------------------------------------------------------------
-
-    [Theory]
-    [InlineData(1.0,  0.27)]   // Escala 1:1000 — equidistância 1m — PEC-A = 0.27m → σ ≤ 0.135m
-    [InlineData(5.0,  1.35)]   // Escala 1:5000 — equidistância 5m — PEC-A = 1.35m → σ ≤ 0.675m
-    [InlineData(10.0, 2.70)]   // Escala 1:10000
-    public void SibsonInterpolation_OnKnownTerrain_RmseBelowNBR13133ClassALimit(
-        double escala, double pecA)
-    {
-        // Adaptor fresco por cenário (Transient)
         var adapter = new RichFeatureTinfourAdapter();
+        var (vertices, triangulos) = adapter.GenerateBaseDelaunayMesh(GradePerturbada(Bacia, 1), [], 0.001);
+        double limite = 4.0 * A * Math.Pow(MalhaInvariantes.RaioCircunscritoMaximo(vertices, triangulos), 2);
 
-        // Grade de referência com 20×20 pontos, espaçamento = escala em metros
-        var pontosReferencia = GerarGridComCota(CotaReferencia, n: 20, espc: escala);
-        adapter.GenerateBaseDelaunayMesh(
-            pontosReferencia, Array.Empty<Breakline>(), toleranceThreshold: 0.001);
+        var rng = new Random(2);
+        var erros = Enumerable.Range(0, 2000).Select(_ =>
+        {
+            double x = 1.0 + rng.NextDouble() * 98.0, y = 1.0 + rng.NextDouble() * 98.0;
+            return adapter.InterpolateExactElevationUsingSibson(x, y) - Bacia(x, y);
+        }).ToArray();
 
-        // Pontos de verificação deslocados 0.5*escala para cair no interior das faces
-        var verificacao = GerarPontosVerificacao(
-            CotaReferencia, offset: escala * 0.5, n: 19, espc: escala);
+        Assert.All(erros, e => Assert.InRange(e, -RuidoNumerico, limite + RuidoNumerico));
 
-        var erros = verificacao
-            .Select(pt =>
-                Math.Abs(adapter.InterpolateExactElevationUsingSibson(pt.x, pt.y) - pt.zRef))
-            .ToArray();
+        // Controle: a superfície não é linear, então o erro não pode ser trivialmente nulo.
+        Assert.True(erros.Count(e => e > 1e-6) > erros.Length / 2,
+            "Na bacia quadrática o interpolador deveria superestimar a cota na maioria dos pontos.");
+    }
 
-        double rmse = CalcularRMSE(erros);
-        double limiteNBR = pecA / 2.0;
+    [Fact]
+    public void Sibson_SuperficieLinear_ReproduzidaDentroDoRuidoNumerico()
+    {
+        static double Plano(double x, double y) => 650.0 + 0.05 * x - 0.03 * y;
+        var adapter = new RichFeatureTinfourAdapter();
+        adapter.GenerateBaseDelaunayMesh(GradePerturbada(Plano, 3), [], 0.001);
 
-        Assert.True(rmse <= limiteNBR,
-            $"RMSE altimétrico {rmse:F5}m excede limite NBR 13.133 Classe A " +
-            $"({limiteNBR:F3}m) para escala {escala:F0}m.");
+        var rng = new Random(4);
+        for (int k = 0; k < 500; k++)
+        {
+            double x = 1.0 + rng.NextDouble() * 98.0, y = 1.0 + rng.NextDouble() * 98.0;
+            Assert.InRange(adapter.InterpolateExactElevationUsingSibson(x, y) - Plano(x, y), -RuidoNumerico, RuidoNumerico);
+        }
     }
 
     [Fact]
@@ -113,9 +95,7 @@ public class SibsonInterpolationTests
         };
         adapter.GenerateBaseDelaunayMesh(pts, Array.Empty<Breakline>(), 0.001);
 
-        // Em um vértice exato, o interpolador deve retornar a cota original com precisão numérica
-        double z = adapter.InterpolateExactElevationUsingSibson(2.5, 2.5);
-        Assert.InRange(z, 103.74, 103.76);
+        Assert.Equal(103.75, adapter.InterpolateExactElevationUsingSibson(2.5, 2.5), precision: 9);
     }
 
     [Fact]

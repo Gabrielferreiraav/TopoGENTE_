@@ -5186,12 +5186,8 @@ private async Task ProcessarAsync()
             var todosPontosTin = resultado.TodosOsPontos;
             _pontosAtivosCanvas = todosPontosTin;
 
-            var verts = new TerrainVertex[todosPontosTin.Count];
-            for (int i = 0; i < todosPontosTin.Count; i++)
-            {
-                var p = todosPontosTin[i];
-                verts[i] = new TerrainVertex(p.X, p.Y, p.Z, i);
-            }
+            // Descarta a reocupação da estação de fechamento (E1 → … → E1); Id = índice em todosPontosTin.
+            var (verts, _) = SelecaoVerticesMdt.Selecionar(todosPontosTin, ToleranciaCoincidenciaMdt);
 
 
 
@@ -5221,7 +5217,7 @@ private async Task ProcessarAsync()
 
                 {
 
-                    var (mv, tr) = _triangulator.GenerateBaseDelaunayMesh(verts, [], 0.001);
+                    var (mv, tr) = _triangulator.GenerateBaseDelaunayMesh(verts, [], ToleranciaCoincidenciaMdt);
 
                     var iso = Analytics.ComputeContourMap(_stepInterval, _anchorElevation).ToArray();
 
@@ -5315,7 +5311,7 @@ private async Task ProcessarAsync()
 
             {
 
-                System.Diagnostics.Debug.WriteLine($"Erro ao renderizar TIN de resultado: {ex.Message}");
+                NotificarFalhaMdt(ex, limparMalha: true);
 
             }
 
@@ -5469,7 +5465,7 @@ private async Task ProcessarAsync()
 
             {
 
-                System.Diagnostics.Debug.WriteLine($"Erro ao processar geometrias atuais: {ex.Message}");
+                NotificarFalhaMdt(ex, limparMalha: false);
 
             }
 
@@ -5558,6 +5554,37 @@ private async Task ProcessarAsync()
 
 
 
+
+        /// <summary>Tolerância planimétrica de coincidência do MDT (m), repassada ao triangulador.</summary>
+        private const double ToleranciaCoincidenciaMdt = 0.001;
+
+        /// <summary>
+        /// Torna visível ao operador uma falha na geração do MDT. Regra de domínio violada (pontos
+        /// coincidentes, breaklines em conflito): aviso com a mensagem do domínio. Falha inesperada: erro.
+        /// Com <paramref name="limparMalha"/>, descarta a superfície anterior para que a tela não
+        /// mostre o MDT de outro levantamento.
+        /// </summary>
+        private void NotificarFalhaMdt(Exception ex, bool limparMalha)
+        {
+            RunOnUiThread(() =>
+            {
+                if (limparMalha)
+                {
+                    StaticTinGeometry = Geometry.Empty;
+                    StaticMinorContoursGeometry = Geometry.Empty;
+                    StaticMajorContoursGeometry = Geometry.Empty;
+                    StaticBreaklinesGeometry = Geometry.Empty;
+                    EdgeSpatialIndex = null;
+                    TotalTriangulosMdt = 0;
+                    TotalVerticesMdt = 0;
+                }
+
+                if (ex is TopoGenteDomainException)
+                    _messageService?.MostrarAviso(ex.Message, "MDT não gerado");
+                else
+                    _messageService?.MostrarErro($"Falha inesperada ao gerar o MDT:\n\n{ex.Message}", "MDT não gerado");
+            });
+        }
 
         // === Helpers ===
 

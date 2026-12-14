@@ -133,6 +133,64 @@ public class ContourMapTests
     }
 
     [Fact]
+    public void ComputeContourMap_Morro_CurvasAbaixoDoTopoSaoFechadas()
+    {
+        // Paraboloide com topo em (50, 50), z = 700 − 0,002·r². Curvas com r ≤ ~45 m ficam
+        // inteiramente no domínio [0, 100]² e devem ser polígonos fechados ao redor do topo.
+        var rng = new Random(7);
+        var pts = Enumerable.Range(0, 600).Select(i =>
+        {
+            double x = rng.NextDouble() * 100.0, y = rng.NextDouble() * 100.0;
+            return new TerrainVertex(x, y, 700.0 - 0.002 * ((x - 50) * (x - 50) + (y - 50) * (y - 50)), i);
+        }).Append(new TerrainVertex(50.0, 50.0, 700.0, 600)).ToArray();
+        var adapter = BuildAdapter(pts);
+
+        var internas = adapter.ComputeContourMap(1.0, 700.0).Where(c => c.Elevation >= 697.0).ToList();
+
+        Assert.NotEmpty(internas);
+        foreach (var curva in internas)
+        {
+            var v = curva.Vertices.Span;
+            double fecho = Math.Sqrt(Math.Pow(v[0].X - v[^1].X, 2) + Math.Pow(v[0].Y - v[^1].Y, 2));
+            Assert.True(v.Length >= 4 && fecho < 1e-9,
+                $"Curva Z={curva.Elevation} deveria ser fechada (fecho = {fecho:E2} m, {v.Length} vértices).");
+        }
+    }
+
+    [Fact]
+    public void ComputeContourMap_ValeComTalvegueComoBreakline_CurvasNaoAtravessamOTalvegue()
+    {
+        // Vale em V: z = |x − 50|, talvegue em x = 50 levantado como breakline. Com a restrição,
+        // cada triângulo fica de um só lado do talvegue, a superfície é linear por partes e a
+        // curva de cota L é exatamente o par de retas x = 50 ± L. Sem a breakline, triângulos
+        // que cruzam o talvegue deslocariam as curvas para dentro do vale.
+        var rng = new Random(9);
+        var pts = new List<TerrainVertex>();
+        int id = 0;
+        while (pts.Count < 300)
+        {
+            double x = rng.NextDouble() * 100.0, y = rng.NextDouble() * 100.0;
+            if (Math.Abs(x - 50.0) >= 3.0) pts.Add(new TerrainVertex(x, y, Math.Abs(x - 50.0), id++));
+        }
+        int primeiro = id;
+        for (int k = 0; k <= 10; k++) pts.Add(new TerrainVertex(50.0, k * 10.0, 0.0, id++));
+        var breaklines = Enumerable.Range(primeiro, 10).Select(i => new Breakline(i, i + 1)).ToArray();
+
+        var adapter = new RichFeatureTinfourAdapter();
+        adapter.GenerateBaseDelaunayMesh(pts.ToArray(), breaklines, 0.001);
+
+        var curvas = adapter.ComputeContourMap(1.0, 0.0).Where(c => c.Elevation <= 2.0).ToList();
+
+        Assert.NotEmpty(curvas);
+        foreach (var curva in curvas)
+        {
+            var v = curva.Vertices.Span;
+            for (int i = 0; i < v.Length; i++)
+                Assert.Equal(curva.Elevation, Math.Abs(v[i].X - 50.0), precision: 6);
+        }
+    }
+
+    [Fact]
     public void ComputeContourMap_FlatTerrain_ReturnsEmptyOrSingleIsoline()
     {
         // Terreno completamente plano — nenhum corte horizontal produz isolinha significativa

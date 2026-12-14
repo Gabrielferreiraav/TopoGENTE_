@@ -315,6 +315,46 @@ namespace TopoGente.UI.E2ETests
             });
         }
 
+        [Fact]
+        public void Mdt_PoligonalFechada_IncluiCadaPontoFisicoUmaVezSemAvisos()
+        {
+            StaTestRunner.Executar(async () =>
+            {
+                var builder = new DashboardViewModelTestBuilder();
+                var vm = await builder.BuildCompensadoAsync();
+
+                // E1, P1, P2, P3 e a irradiação "1": a reocupação de E1 no fechamento não entra no MDT.
+                Assert.Equal(5, vm.TotalVerticesMdt);
+                Assert.Equal(4, vm.TotalTriangulosMdt); // Euler: 2·5 − 2 − 4 (casco = quadrado)
+                Assert.DoesNotContain(builder.MessageSpy.Avisos, a => a.Titulo == "MDT não gerado");
+            });
+        }
+
+        [Fact]
+        public void Mdt_IrradiacaoCoincidenteComEstacao_AvisaOperadorEmVezDeFalharEmSilencio()
+        {
+            StaTestRunner.Executar(async () =>
+            {
+                // Irradiação "2" visada de E1 com o mesmo ângulo e a mesma distância de P1: coincide com a estação.
+                var linhas = DashboardViewModelTestBuilder.CadernetaQuadradoSinteticoFbk.ToList();
+                linhas.Insert(linhas.IndexOf("AD VA 1 135.0000 20.0000 60.0000 \"POSTE\"") + 1,
+                              "AD VA 2 180.0000 100.0000 90.0000 \"MARCO\"");
+                var builder = new DashboardViewModelTestBuilder()
+                    .ComCadernetaEmMemoria("poligonal_coincidente.fbk", [.. linhas]);
+
+                var vm = builder.Build();
+                await ((AsyncRelayCommand)vm.ImportarCadernetaCommand).ExecuteAsync(null);
+                vm.PresetToleranciaSelecionado = TopoGente.Core.Entities.PresetToleranciaEnum.ClasseIVP;
+                await ((AsyncRelayCommand)vm.ProcessarCommand).ExecuteAsync(null);
+
+                builder.MessageSpy.AssertSemErros();
+                var aviso = Assert.Single(builder.MessageSpy.Avisos, a => a.Titulo == "MDT não gerado");
+                Assert.Contains("abaixo da tolerância de coincidência", aviso.Mensagem);
+                Assert.Equal(0, vm.TotalTriangulosMdt);
+                Assert.True(vm.StaticTinGeometry.IsEmpty());
+            });
+        }
+
         private static int ContarFiguras(Geometry geometry) =>
             geometry.IsEmpty() ? 0 : PathGeometry.CreateFromGeometry(geometry).Figures.Count;
     }

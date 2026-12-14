@@ -9,17 +9,17 @@ using Xunit;
 namespace TopoGente.Test.MDT;
 
 /// <summary>
-/// CT-MDT-006: Testa a thread-safety da rasterização paralela e da interpolação concorrente.
+/// CT-MDT-006: Thread-safety do adaptador sob leitura e escrita concorrentes.
 ///
-/// Fundamento (THREAD_SAFETY.md do Tinfour.NET):
-///   - IncrementalTin selado (Lock()) é seguro para leitura concorrente.
-///   - Interpoladores NÃO são thread-safe: cada thread deve ter sua própria instância.
-///   - RasterizarGridParalelo usa localInit para garantir isolamento de interpolador por thread.
+/// O que estes testes provam: o adaptador serializa todas as operações em _syncLock, de modo
+/// que chamadas concorrentes produzem os mesmos resultados de uma execução sequencial e nenhuma
+/// leitura observa uma malha parcialmente reconstruída. Dentro de RasterizarGridParalelo há
+/// paralelismo real (Parallel.For) sobre o motor, com um par de interpoladores por thread —
+/// o padrão que o THREAD_SAFETY.md do Tinfour.NET declara seguro ("sharing TIN is safe;
+/// sharing interpolators is not").
 ///
-/// Critério de aprovação:
-///   - Execuções paralelas repetidas produzem resultados idênticos ao da execução single-thread.
-///   - Nenhuma exceção de concorrência (race condition, AggregateException) é lançada.
-///   - O resultado não contém NaN em células dentro do casco convexo da malha.
+/// O que NÃO provam: que o motor Tinfour seja seguro para leituras concorrentes sem o lock
+/// externo nas demais operações — as chamadas externas nunca chegam a ele ao mesmo tempo.
 /// </summary>
 public class ThreadSafetyTests
 {
@@ -122,6 +122,60 @@ public class ThreadSafetyTests
             adapter.RasterizarGridParalelo(0, 0, 4, 4, colunas: 1, linhas: 1));
 
         Assert.Contains("mínimo", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void LeitoresConcorrentesComEscritor_NuncaObservamEstadoIntermediario()
+    {
+        // Escritor alterna uma breakline no talvegue (x = 50) de um vale em V; leitores interpolam
+        // um ponto fora do talvegue. Cada leitura deve ser exatamente um dos dois valores possíveis
+        // (com ou sem a breakline) — nunca exceção nem valor de malha meio reconstruída.
+        var rng = new Random(13);
+        var pts = new List<TerrainVertex>();
+        int id = 0;
+        while (pts.Count < 200)
+        {
+            double x = rng.NextDouble() * 100.0, y = rng.NextDouble() * 100.0;
+            if (Math.Abs(x - 50.0) >= 3.0) pts.Add(new TerrainVertex(x, y, Math.Abs(x - 50.0), id++));
+        }
+        int a = id;
+        pts.Add(new TerrainVertex(50.0, 0.0, 0.0, id++));
+        pts.Add(new TerrainVertex(50.0, 100.0, 0.0, id++));
+        var talvegue = new Breakline(a, a + 1);
+
+        var adapter = new RichFeatureTinfourAdapter();
+        adapter.GenerateBaseDelaunayMesh(pts.ToArray(), [], 0.001);
+        double semBreakline = adapter.InterpolateExactElevationUsingSibson(51.0, 50.0);
+        adapter.AddConstraint(talvegue);
+        double comBreakline = adapter.InterpolateExactElevationUsingSibson(51.0, 50.0);
+        adapter.RemoveConstraint(talvegue);
+        Assert.NotEqual(semBreakline, comBreakline, precision: 6); // controle: os estados são distinguíveis
+
+        using var fim = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(2));
+        var escritor = Task.Run(() =>
+        {
+            while (!fim.IsCancellationRequested)
+            {
+                adapter.AddConstraint(talvegue);
+                adapter.RemoveConstraint(talvegue);
+            }
+        });
+
+        var leituras = Enumerable.Range(0, 4).Select(_ => Task.Run(() =>
+        {
+            var vistas = new List<double>();
+            while (!fim.IsCancellationRequested)
+                vistas.Add(adapter.InterpolateExactElevationUsingSibson(51.0, 50.0));
+            return vistas;
+        })).ToArray();
+
+        Task.WaitAll([escritor, .. leituras]);
+
+        var todas = leituras.SelectMany(t => t.Result).ToList();
+        Assert.NotEmpty(todas);
+        Assert.All(todas, z => Assert.True(
+            Math.Abs(z - semBreakline) < 1e-12 || Math.Abs(z - comBreakline) < 1e-12,
+            $"Leitura {z} não corresponde a nenhum estado consistente da malha."));
     }
 
     // -------------------------------------------------------------------------
