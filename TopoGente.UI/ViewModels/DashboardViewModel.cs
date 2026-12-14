@@ -1,6 +1,7 @@
 using TopoGente.Core.Entities.Pericia;
 using System;
 using TopoGente.Core.Services;
+using TopoGente.PresentationCore.Relatorio;
 using TopoGente.PresentationCore.Units;
 using TopoGente.PresentationCore.Tolerances;
 
@@ -4910,193 +4911,53 @@ private async Task ProcessarAsync()
 
 
         private void OnExportarRelatorioQa()
-
         {
-
             if (RelatorioQaAtual == null) return;
-
-            var caminho = _dialogService.SelecionarArquivoSalvamento("Relatório de Auditoria (*.txt)|*.txt|Todos (*.*)|*.*", "Exportar Laudo Técnico QA", "Relatorio_Auditoria_QA.txt", ".txt");
-
+            var caminho = _dialogService.SelecionarArquivoSalvamento("Relatório da poligonal (*.txt)|*.txt|Todos (*.*)|*.*", "Exportar relatório da poligonal", "Relatorio_Poligonal.txt", ".txt");
             if (string.IsNullOrEmpty(caminho)) return;
-
             try
-
             {
-
-                var sb = new System.Text.StringBuilder();
-
-                sb.AppendLine("================================================================================");
-
-                sb.AppendLine("          LAUDO TÉCNICO DE AUDITORIA E CONTROLE DE QUALIDADE (NBR 13.133)       ");
-
-                sb.AppendLine("================================================================================");
-
-                sb.AppendLine($"Data de Emissão: {RelatorioQaAtual.GeradoEm:dd/MM/yyyy HH:mm:ss}");
-
-                sb.AppendLine($"Arquivo Base:    {NomeArquivoAtual}");
-
-                sb.AppendLine($"Situação do Ajustamento: {TextoStatusBar}");
-
-                sb.AppendLine();
-
-                var tol = RelatorioQaAtual.ToleranciasAplicadas;
-                string nomeClasseExibicao = ToleranciaInfoHelper.ObterInfo(tol.Preset)?.NomeExibicao ?? tol.Preset.ToString();
-                // NBR 2021 e Personalizado usam critério linear relativo único (decisão: RelatorioQA.AprovadoRelativo).
-                bool eh2021 = tol.EdicaoNorma != EdicaoNorma13133Enum.Nbr13133_1994;
-                var apresentacaoLinear = ApresentacaoFechamentoLinear.Criar(RelatorioQaAtual, UnidadeLinearSelecionada);
-                string cabecalhoNorma = tol.EdicaoNorma switch
-                {
-                    EdicaoNorma13133Enum.Nbr13133_1994 => "FECHAMENTOS E TOLERÂNCIAS NBR 13.133:1994:",
-                    EdicaoNorma13133Enum.Personalizado => "FECHAMENTOS E TOLERÂNCIAS (PERSONALIZADO, BASE NBR 13.133:2021):",
-                    _ => "FECHAMENTOS E TOLERÂNCIAS NBR 13.133:2021:"
-                };
-                sb.AppendLine(cabecalhoNorma);
-                sb.AppendLine($"  - Classe Normativa:          {nomeClasseExibicao}");
-                if (eh2021)
-                {
-                    sb.AppendLine($"  - Tolerância Angular Ta:     p = {tol.PrecisaoInstrumentoP:F1}\", Ca = {tol.TermoCentragemCa:F1}\" [Ta = (3 · p · √n) + Ca] (Item 5.6.6 a)");
-                    sb.AppendLine($"  - Critério Linear:           {ApresentacaoFechamentoLinear.RotuloCriterioRelativo} (Itens 5.6.5 b e 5.6.6 b)");
-                    sb.AppendLine($"  - Razão de Referência:       {apresentacaoLinear.RazaoReferencia} (aplicada) [limite = L / {ApresentacaoFechamentoLinear.FormatarMilhar(apresentacaoLinear.DenominadorAplicado)}]");
-                }
-                else
-                {
-                    sb.AppendLine($"  - Tolerância Angular Ta:     b = {tol.CoeficienteAngularB:F1}\", Ca = {tol.TermoCentragemCa:F1}\" [Ta = b · √n + Ca]");
-                    sb.AppendLine($"  - Parâmetros Estatísticos:   k = {tol.FactorK:F1}, σa = {tol.SigmaA:F1}\"");
-                    sb.AppendLine($"  - Denom. Linear Mín. (1/P):  1:{tol.DenominadorPrecisaoLinear}");
-                    sb.AppendLine($"  - Limite Linear Absoluto TP: c = {tol.ErroLinearConstanteC:F4} m, d = {tol.CoeficienteLinearD:F2} m/√km [TP = c + d · √L_km]");
-                }
-                sb.AppendLine($"  - Tolerância Altimétrica C:  {tol.C:F1} mm/√km [Tz = (C / 1000) · √L_km]");
-                sb.AppendLine($"  - Tolerâncias de Controle:   dXY = {tol.ToleranciaCheckDeltaXY:F3} m, dZ = {tol.ToleranciaCheckDeltaZ:F3} m");
-                if (!eh2021)
-                {
-                    sb.AppendLine($"  - Modo Julgamento Linear:    {RelatorioQaAtual.ModoAvaliacaoLinearUtilizado}");
-                }
-                sb.AppendLine();
-                sb.AppendLine("RESULTADOS DA AUDITORIA:");
-                sb.AppendLine($"  - Erro Angular:              {FormatadorUnidades.FormatarAngular(RelatorioQaAtual.ErroAngular, UnidadeAngularSelecionada, 2)} (Admissível: {FormatadorUnidades.FormatarAngular(RelatorioQaAtual.ToleranciaAngularAdmissivel, UnidadeAngularSelecionada, 2)}) | Status: {(RelatorioQaAtual.AngularConforme ? "CONFORME" : "REPROVADO")}");
-                if (eh2021)
-                {
-                    // Critério único: erro, limite L/P, razão obtida e a decisão do motor (sem status absoluto legado).
-                    foreach (var linha in apresentacaoLinear.GerarLinhasLaudo())
-                    {
-                        sb.AppendLine(linha);
-                    }
-                }
-                else
-                {
-                    sb.AppendLine($"  - Erro Linear Absoluto:      {FormatadorUnidades.FormatarLinear(RelatorioQaAtual.ErroLinear, UnidadeLinearSelecionada)} (Admissível TP: {FormatadorUnidades.FormatarLinear(RelatorioQaAtual.ToleranciaLinearAbsolutaMetros, UnidadeLinearSelecionada)}) | Status: {(RelatorioQaAtual.AprovadoAbsoluto ? "CONFORME" : "REPROVADO")}");
-                    sb.AppendLine($"  - Precisão Linear Relativa:  1:{Math.Round(RelatorioQaAtual.PrecisaoLinearObtidaDenominador)} (Mínima: 1:{tol.DenominadorPrecisaoLinear}) | Status: {(RelatorioQaAtual.AprovadoRelativo ? "CONFORME" : "REPROVADO")}");
-                    sb.AppendLine($"  - Conformidade Linear Geral: {(RelatorioQaAtual.AprovadoLinearGeral ? "APROVADO" : "REPROVADO")}");
-                }
-                sb.AppendLine($"  - Erro Altimétrico:          {FormatadorUnidades.FormatarLinear(RelatorioQaAtual.ErroAltimetrico, UnidadeLinearSelecionada)} (Admissível: {FormatadorUnidades.FormatarLinear(RelatorioQaAtual.ToleranciaAltimetricaAdmissivel, UnidadeLinearSelecionada)}) | Status: {(RelatorioQaAtual.AltimetricoConforme ? "CONFORME" : "REPROVADO")}");
-                sb.AppendLine();
-                sb.AppendLine("ESTATÍSTICAS DA SUPERFÍCIE:");
-
-                sb.AppendLine($"  - Total de Pontos:      {TotalPontos}");
-
-                sb.AppendLine($"  - Triângulos TIN (MDT): {TotalTriangulosMdt}");
-
-                double cotaMin = CotaMinimaTerreno;
-                double cotaMax = CotaMaximaTerreno;
-                double desnivel = DesnivelTerreno;
-                if (TotalTriangulosMdt == 0 && _resultadoAtual?.TodosOsPontos != null && _resultadoAtual.TodosOsPontos.Count > 0)
-                {
-                    cotaMin = _resultadoAtual.TodosOsPontos.Min(p => p.Z);
-                    cotaMax = _resultadoAtual.TodosOsPontos.Max(p => p.Z);
-                    desnivel = cotaMax - cotaMin;
-                }
-
-                sb.AppendLine($"  - Cota Mínima:          {cotaMin:F3} m");
-
-                sb.AppendLine($"  - Cota Máxima:          {cotaMax:F3} m");
-
-                sb.AppendLine($"  - Desnível Total:       {desnivel:F3} m");
-
-                sb.AppendLine();
-
-                sb.AppendLine("INSPEÇÃO DE PONTOS DE CONTROLE E DUPLA VISADA:");
-                sb.AppendLine("  (Verificações independentes do fechamento do circuito: não alteram a decisão angular/linear acima.)");
-
-                if (RelatorioQaAtual.Checks != null && RelatorioQaAtual.Checks.Count > 0)
-
-                {
-
-                    foreach (var chk in RelatorioQaAtual.Checks)
-
-                    {
-
-                        sb.AppendLine($"  * Ponto: {chk.TargetPoint,-10} | Estação: {chk.EstacaoOcupada,-10} | dXY: {chk.DeltaXY?.ToString("F4") ?? "N/A",8} m | dZ: {chk.DeltaZ?.ToString("F4") ?? "N/A",8} m | Status: {(chk.ExcedeuDeltaXY || chk.ExcedeuDeltaZ ? "REPROVADO" : "CONFORME")}");
-
-                        if (!string.IsNullOrWhiteSpace(chk.Mensagem))
-
-                        {
-
-                            sb.AppendLine($"    Detalhes: {chk.Mensagem}");
-
-                        }
-
-                    }
-
-                }
-
-                else
-
-                {
-
-                    sb.AppendLine("  (Nenhum evento de ultrapassagem de tolerância registrado)");
-
-                }
-
-                sb.AppendLine();
-
-                if (RelatorioQaAtual.MemorialRastreabilidade != null)
-                {
-                    sb.AppendLine(_formatadorMemorialPericial.FormatarMemorialCompleto(RelatorioQaAtual.MemorialRastreabilidade));
-                    sb.AppendLine();
-                }
-
-                string modoLinearExibicao = ToleranciaInfoHelper.ObterInfoModo(RelatorioQaAtual.ModoAvaliacaoLinearUtilizado)?.NomeExibicao ?? RelatorioQaAtual.ModoAvaliacaoLinearUtilizado.ToString();
-
-                sb.AppendLine("NOTA PERICIAL NORMATIVA:");
-                sb.AppendLine($"Os valores numéricos de fechamento linear e angular apresentados neste laudo foram");
-                sb.AppendLine($"formatados nas unidades [{UnidadeLinearSelecionada} / {UnidadeAngularSelecionada}] conforme preferência do projeto.");
-                sb.AppendLine($"A avaliação de conformidade seguiu os parâmetros da NBR 13.133 para a Classe: {nomeClasseExibicao}");
-                if (eh2021)
-                {
-                    sb.AppendLine($"(p = {tol.PrecisaoInstrumentoP:F1}\", Ca = {tol.TermoCentragemCa:F1}\", razão de referência linear {apresentacaoLinear.RazaoReferencia}).");
-                    sb.AppendLine($"Critério de Avaliação Linear: {ApresentacaoFechamentoLinear.RotuloCriterioRelativo} — erro de fechamento linear após a");
-                    sb.AppendLine($"compensação angular comparado ao limite L / {ApresentacaoFechamentoLinear.FormatarMilhar(apresentacaoLinear.DenominadorAplicado)} (NBR 13133:2021, itens 5.6.5 b e 5.6.6 b).");
-                }
-                else
-                {
-                    sb.AppendLine($"(b = {tol.CoeficienteAngularB:F1}\", Ca = {tol.TermoCentragemCa:F1}\", 1/P = 1/{tol.DenominadorPrecisaoLinear}, c = {tol.ErroLinearConstanteC:F4} m, d = {tol.CoeficienteLinearD:F2} m/√km).");
-                    sb.AppendLine($"Critério de Avaliação Linear: {modoLinearExibicao}.");
-                }
-                sb.AppendLine("================================================================================");
-
-
-
-                System.IO.File.WriteAllText(caminho, sb.ToString(), System.Text.Encoding.UTF8);
-
-                _messageService.MostrarSucesso($"Relatório de Auditoria QA exportado com sucesso:\n{caminho}", "Laudo Técnico Exportado");
-
+                System.IO.File.WriteAllText(caminho, MontarTextoRelatorioPoligonal(), System.Text.Encoding.UTF8);
+                _messageService.MostrarSucesso($"Relatório da poligonal exportado:\n{caminho}", "Relatório exportado");
             }
-
             catch (Exception ex)
-
             {
-
-                _messageService.MostrarErro($"Erro ao exportar relatório QA: {ex.Message}", "Falha na Exportação");
-
+                _messageService.MostrarErro($"Erro ao exportar o relatório da poligonal: {ex.Message}", "Falha na exportação");
             }
-
         }
 
+        /// <summary>
+        /// Reúne os dados do relatório; todo o texto é montado por <see cref="FormatadorRelatorioPoligonal"/>
+        /// (fora da UI e testável sem WPF).
+        /// </summary>
+        private string MontarTextoRelatorioPoligonal()
+        {
+            double? cotaMin = null, cotaMax = null;
+            if (TotalTriangulosMdt > 0)
+            {
+                cotaMin = CotaMinimaTerreno;
+                cotaMax = CotaMaximaTerreno;
+            }
+            else if (_resultadoAtual?.TodosOsPontos is { Count: > 0 } pontos)
+            {
+                cotaMin = pontos.Min(p => p.Z);
+                cotaMax = pontos.Max(p => p.Z);
+            }
 
-
-
-
-
+            return new FormatadorRelatorioPoligonal(_formatadorMemorialPericial).Formatar(new DadosRelatorioPoligonal
+            {
+                Relatorio = RelatorioQaAtual!,
+                NomeArquivo = NomeArquivoAtual,
+                Cenario = _resultadoAtual?.TipoCenario ?? TipoCenarioPoligonal.Fechada,
+                MensagensCalculo = _resultadoAtual?.AvisosNaoBloqueantes ?? Array.Empty<string>(),
+                TotalPontos = TotalPontos,
+                TotalTriangulosMdt = TotalTriangulosMdt,
+                CotaMinima = cotaMin,
+                CotaMaxima = cotaMax,
+                UnidadeLinear = UnidadeLinearSelecionada,
+                UnidadeAngular = UnidadeAngularSelecionada
+            });
+        }
 
         // === ICadCanvasContext ===
 

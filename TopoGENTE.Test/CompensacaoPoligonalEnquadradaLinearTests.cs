@@ -85,7 +85,7 @@ namespace TopoGente.Test
 
             // Assert: O mascaramento angular foi evitado. O sistema falha exclusivamente pelo limite linear.
             Assert.False(resultado.AprovadoNorma);
-            Assert.Contains("inferior ao exigido (1:12000)", resultado.AlertaReprovacao);
+            Assert.Contains("precisão mínima 1:12000", resultado.AlertaReprovacao);
         }
 
         // ─────────────────────────────────────────────────────────────────────────────
@@ -168,8 +168,8 @@ namespace TopoGente.Test
             else
             {
                 // A rejeição decorre do fechamento linear, e não do angular ou do altimétrico.
-                Assert.StartsWith("Precisão Linear", resultado.AlertaReprovacao);
-                Assert.Contains("inferior ao exigido (1:12000)", resultado.AlertaReprovacao);
+                Assert.StartsWith("Erro de fechamento linear", resultado.AlertaReprovacao);
+                Assert.Contains("precisão mínima 1:12000", resultado.AlertaReprovacao);
             }
         }
     }

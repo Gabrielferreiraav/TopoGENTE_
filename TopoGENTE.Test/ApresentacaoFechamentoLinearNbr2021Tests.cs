@@ -185,9 +185,9 @@ namespace TopoGente.Test
 
             string cap3 = new FormatadorMemorialPericialService().FormatarMemorialCompleto(memorial);
 
-            Assert.DoesNotContain("modo aberto", cap3);
-            Assert.Contains("Fechamento Linear (diagnóstico)", cap3);
-            Assert.Contains("sem compensação", cap3);
+            Assert.DoesNotContain("aberta", cap3);
+            Assert.Contains("Não compensada: o erro de fechamento angular ficou fora da tolerância", cap3);
+            Assert.Contains("sem nenhuma correção", cap3);
         }
 
         // ---- Reprodução ponta a ponta com a caderneta real (motor) ----

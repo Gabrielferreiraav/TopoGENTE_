@@ -72,14 +72,15 @@ public sealed class DashboardLaudoLinearNbr2021Tests
         Assert.StartsWith("[DIAGNÓSTICO", vm.ApresentacaoLinear.StatusTela);
         Assert.Contains("REPROVADO", vm.ApresentacaoLinear.StatusTela);
 
-        // TXT: sem status absoluto legado e sem "CONFORME" no bloco linear
+        // TXT: sem status absoluto legado; o linear é diagnóstico e está fora
         Assert.DoesNotContain("Erro Linear Absoluto", laudo);
         var blocoLinear = ExtrairBlocoLinear(laudo);
-        Assert.DoesNotContain("CONFORME", blocoLinear);
+        Assert.DoesNotContain("dentro", blocoLinear);
+        Assert.Contains("FORA", blocoLinear);
         Assert.Contains("1:12 000", blocoLinear);
         Assert.Contains(vm.ApresentacaoLinear.ErroTexto, blocoLinear);
         Assert.Contains(vm.ApresentacaoLinear.LimiteTexto, blocoLinear);
-        Assert.Contains("sem compensação", blocoLinear);
+        Assert.Contains("a poligonal não foi compensada", blocoLinear);
     }
 
     [Fact]
@@ -92,7 +93,8 @@ public sealed class DashboardLaudoLinearNbr2021Tests
         Assert.Equal("[OK]", vm.ApresentacaoLinear.StatusTela);
 
         var blocoLinear = ExtrairBlocoLinear(laudo);
-        Assert.Contains("CONFORME", blocoLinear);
+        Assert.Contains("dentro", blocoLinear);
+        Assert.DoesNotContain("FORA", blocoLinear);
         Assert.Contains(vm.ApresentacaoLinear.ErroTexto, blocoLinear);
         Assert.Contains(vm.ApresentacaoLinear.LimiteTexto, blocoLinear);
         Assert.DoesNotContain("Erro Linear Absoluto", laudo);
@@ -101,9 +103,9 @@ public sealed class DashboardLaudoLinearNbr2021Tests
     private static string ExtrairBlocoLinear(string laudo)
     {
         var linhas = laudo.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
-        int ini = linhas.FindIndex(l => l.Contains("- Fechamento linear relativo"));
-        Assert.True(ini >= 0, "Bloco 'Fechamento linear relativo' ausente no TXT.\n" + laudo);
-        int fim = linhas.FindIndex(ini + 1, l => l.StartsWith("  - "));
-        return string.Join("\n", linhas.Skip(ini).Take((fim < 0 ? linhas.Count : fim) - ini));
+        // Linha "Linear" da tabela ERROS DE FECHAMENTO e a linha de precisão logo abaixo.
+        int ini = linhas.FindIndex(l => l.StartsWith("  Linear "));
+        Assert.True(ini >= 0, "Linha 'Linear' ausente na tabela de erros do TXT.\n" + laudo);
+        return string.Join("\n", linhas.Skip(ini).Take(2));
     }
 }

@@ -140,6 +140,16 @@ public sealed record ParametrosTolerancia
     public string ObterFormulaAltimetricaFormatada(double perimetroTotalMetros) =>
         ObterStrategy().ObterFormulaAltimetricaFormatada(perimetroTotalMetros, this);
 
+    /// <summary>Folga numérica da comparação angular (graus): a mesma usada pelas estratégias de compensação.</summary>
+    public const double EpsilonComparacaoAngularGraus = 1e-10;
+
+    /// <summary>
+    /// Ponto único de decisão do fechamento angular: |eα| ≤ Tα(n). Usado pelo relatório de QA, com a mesma folga
+    /// das estratégias, para que relatório e compensação decidam igual na fronteira.
+    /// </summary>
+    public bool AvaliarConformidadeAngular(double erroAngularGraus, int nEstacoes) =>
+        Math.Abs(erroAngularGraus) <= CalcularToleranciaAngularGraus(nEstacoes) + EpsilonComparacaoAngularGraus;
+
     /// <summary>
     /// Folga numérica da comparação altimétrica (m). Absorve apenas o ruído de ponto flutuante:
     /// 10⁻⁹ m está várias ordens abaixo da menor resolução exibida no laudo (0,01 mm).

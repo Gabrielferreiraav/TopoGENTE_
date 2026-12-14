@@ -135,7 +135,7 @@ public sealed class ToleranciasNormativasNBR13133Tests
 
         var resultado1 = strategy.Compensar(inputClasse1);
         Assert.False(resultado1.AprovadoNorma);
-        Assert.Contains("Erro Angular", resultado1.AlertaReprovacao);
+        Assert.Contains("Erro de fechamento angular", resultado1.AlertaReprovacao);
 
         // Sob Classe II P (n=4): Ta = 15.0 * sqrt(4) = 30.0" -> Erro de 16.0" DEVE APROVAR
         var inputClasse2 = inputClasse1 with { Tolerancias = ParametrosTolerancia.ClasseIIP };

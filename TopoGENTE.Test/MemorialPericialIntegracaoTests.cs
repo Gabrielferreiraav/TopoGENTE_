@@ -73,7 +73,7 @@ namespace TopoGente.Test
                 caderneta.SentinelasDescartadas);
 
             string cap1 = _formatador.FormatarCapitulo1TrilhaTopologica(trilha);
-            Assert.Contains("1.3 Linhas em Branco ou Registros Nulos Descartados:", cap1);
+            Assert.Contains("1.3 Linhas da caderneta ignoradas:", cap1);
             Assert.Contains("153", cap1);
             Assert.Contains("154", cap1);
         }
@@ -113,7 +113,7 @@ namespace TopoGente.Test
             Assert.Equal(2, sessao2.NumeroSessao);
             Assert.Equal(1.483, sessao2.AlturaInstrumento, 3);
             Assert.Equal(PapelTopologicoEnum.FechamentoAnel, sessao2.Papel);
-            Assert.Contains("ΔHI", sessao2.Justificativa);
+            Assert.Contains("AI diferente da 1ª ocupação (1.410 m)", sessao2.Justificativa);
         }
 
         [Fact]
@@ -173,11 +173,10 @@ namespace TopoGente.Test
             Assert.Equal("E1", resultado.LaudoLinhaBase.NomePontoChegada);
 
             string cap3 = _formatador.FormatarCapitulo3Ajustamento(resultado.Memorial.Ajustamento);
-            Assert.Contains("VERIFICAÇÃO DE LINHA DE BASE", cap3);
-            Assert.Contains("3.1 Confronto Geodésico com Vértice de Controle:", cap3);
-            Assert.Contains("Estação de Partida:   E1", cap3);
-            Assert.Contains("Marco de Chegada:     E1", cap3);
-            Assert.Contains("Discrepância Linear:", cap3);
+            Assert.Contains("Verificação de linha de base", cap3);
+            Assert.Matches(@"Partida:\s+E1", cap3);
+            Assert.Matches(@"Marco de chegada:\s+E1", cap3);
+            Assert.Contains("Diferença linear:", cap3);
         }
 
         [Fact]
@@ -213,9 +212,9 @@ namespace TopoGente.Test
 
             // Renderização no Capítulo 1
             string cap1 = _formatador.FormatarCapitulo1TrilhaTopologica(trilha);
-            Assert.Contains("1.2 Conferência de Pontos com Dupla Visada", cap1);
+            Assert.Contains("1.2 Nomes de ponto repetidos", cap1);
             Assert.Contains("70", cap1);
-            Assert.Contains("SIM (1ª)", cap1);
+            Assert.Contains("entra no MDT", cap1);
         }
 
         [Fact]
@@ -258,13 +257,13 @@ namespace TopoGente.Test
             string memorialAscii = _formatador.FormatarMemorialCompleto(resultado.Memorial);
 
             // Validação dos três capítulos no relatório final exportável
-            Assert.Contains("CAPÍTULO 1: HISTÓRICO OPERACIONAL E OCUPAÇÃO DE ESTAÇÕES", memorialAscii);
-            Assert.Contains("CAPÍTULO 2: MEMORIAL DE REDUÇÃO GEOMÉTRICA E TRANSPORTE ANALÍTICO", memorialAscii);
-            Assert.Contains("CAPÍTULO 3: MEMÓRIA ANALÍTICA DE AJUSTAMENTO E RATEIO DE ERROS", memorialAscii);
+            Assert.Contains("1. ESTAÇÕES OCUPADAS", memorialAscii);
+            Assert.Contains("2. CÁLCULO LANCE A LANCE (ANTES DA COMPENSAÇÃO)", memorialAscii);
+            Assert.Contains("3. COMPENSAÇÃO DA POLIGONAL", memorialAscii);
 
-            Assert.Contains("2.1 Observações Instrumentais Brutas e Reduções Geométricas:", memorialAscii);
-            Assert.Contains("2.2 Transporte de Coordenadas Cartesianas Brutas:", memorialAscii);
-            Assert.Contains("Perímetro Total Desenvolvido:", memorialAscii);
+            Assert.Contains("2.1 Observações de campo e reduções:", memorialAscii);
+            Assert.Contains("2.2 Coordenadas calculadas, sem compensação:", memorialAscii);
+            Assert.Contains("Perímetro (soma das DH):", memorialAscii);
         }
     }
 }

@@ -110,7 +110,7 @@ namespace TopoGente.Core.Strategies
                     PrecisaoRelativa = 0,
                     ErroAltimetrico = 0,
                     AprovadoNorma = false,
-                    AlertaReprovacao = $"Erro Angular ({erroAngular:F4}°) superou a tolerância da NBR 13.133 ({toleranciaGraus:F4}°).",
+                    AlertaReprovacao = $"Erro de fechamento angular ({Math.Abs(erroAngular) * 3600.0:F1}\") acima da tolerância ({toleranciaGraus * 3600.0:F1}\"): poligonal não compensada.",
                     PoligonalCompensada = poligonalBruta,
                     Memorial = new MemorialRastreabilidadePericial
                     {
@@ -167,7 +167,7 @@ namespace TopoGente.Core.Strategies
 
             var poligonalCompensada = ConstruirPoligonalCompensada(entrada, azimutesCompensados, elementos, erroX, erroY, erroAltimetricoDistribuido);
             var memorialLancesAprovado = CriarMemorialLances(entrada, elementos);
-            var rateiosAprovados = CriarRateioVertices(entrada, poligonalCompensada, elementos);
+            var rateiosAprovados = CriarRateioVertices(entrada, poligonalCompensada, elementos, erroX, erroY);
             var memoriaAjusteAprovado = CriarMemoriaAjustamento(
                 TipoEstrategiaAjustamento.PoligonalEnquadrada,
                 erroAngular,
@@ -190,8 +190,8 @@ namespace TopoGente.Core.Strategies
                 ErroAltimetrico = erroAltimetrico,
                 AprovadoNorma = !altimetricoExcedido,
                 AlertaReprovacao = altimetricoExcedido
-                    ? $"Erro Altimétrico ({Math.Abs(erroAltimetrico):F4} m) superou a tolerância da NBR 13.133 ({toleranciaAltimetrica:F4} m). " +
-                      "Planimetria compensada; cotas mantidas sem compensação."
+                    ? $"Erro de fechamento altimétrico ({Math.Abs(erroAltimetrico) * 1000.0:F1} mm) acima da tolerância ({toleranciaAltimetrica * 1000.0:F1} mm): " +
+                      "planimetria compensada; cotas não compensadas."
                     : string.Empty,
                 PoligonalCompensada = poligonalCompensada,
                 Memorial = new MemorialRastreabilidadePericial
@@ -387,7 +387,7 @@ namespace TopoGente.Core.Strategies
                 PrecisaoRelativa = precisaoRelativa,
                 ErroAltimetrico = erroAltimetrico,
                 AprovadoNorma = false,
-                AlertaReprovacao = $"Precisão Linear (1:{denominadorArredondado}) inferior ao exigido (1:{tolerancias.DenominadorPrecisaoLinear}).",
+                AlertaReprovacao = $"Erro de fechamento linear ({erroLinearTotal * 1000.0:F1} mm, precisão 1:{denominadorArredondado}) acima da tolerância (precisão mínima 1:{tolerancias.DenominadorPrecisaoLinear}): poligonal não compensada.",
                 PoligonalCompensada = poligonalBruta
             };
         }
@@ -466,7 +466,9 @@ namespace TopoGente.Core.Strategies
         private static IReadOnlyList<MemoriaRateioVerticeDto> CriarRateioVertices(
             CompensacaoPoligonalInputDTO entrada,
             List<PontoCoordenada> poligonalCompensada,
-            ElementosPoligonal elementos)
+            ElementosPoligonal elementos,
+            double erroX,
+            double erroY)
         {
             var rateios = new List<MemoriaRateioVerticeDto>();
             var poligonalBruta = entrada.PoligonalBruta;
@@ -494,12 +496,16 @@ namespace TopoGente.Core.Strategies
                 double dN_mm = (pComp.Y - pBruto.Y) * 1000.0;
                 double dZ_mm = (pComp.Z - pBruto.Z) * 1000.0;
 
+                // Parcela da compensação linear (Bowditch) acumulada até o vértice, separada do deslocamento
+                // total (angular + linear), como na poligonal fechada.
+                double fatorDist = elementos.PerimetroTotal > 0.0001 ? distAcumulada / elementos.PerimetroTotal : 0.0;
+
                 rateios.Add(new MemoriaRateioVerticeDto
                 {
                     NomeVertice = pComp.Nome,
                     DistanciaAcumulada = distAcumulada,
-                    CorrecaoEMilimetros = dE_mm,
-                    CorrecaoNMilimetros = dN_mm,
+                    CorrecaoEMilimetros = -erroX * fatorDist * 1000.0,
+                    CorrecaoNMilimetros = -erroY * fatorDist * 1000.0,
                     CorrecaoZMilimetros = dZ_mm,
                     DeslocamentoTotalEMilimetros = dE_mm,
                     DeslocamentoTotalNMilimetros = dN_mm,

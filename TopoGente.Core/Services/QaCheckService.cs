@@ -44,7 +44,9 @@ namespace TopoGente.Core.Services
 
                 rel.ToleranciaAngularAdmissivel = tolerancias.CalcularToleranciaAngularGraus(nEstacoes);
                 rel.ToleranciaAngularSegundos = tolerancias.CalcularToleranciaAngularSegundos(nEstacoes);
-                rel.AngularConforme = Math.Abs(rel.ErroAngular) <= rel.ToleranciaAngularAdmissivel + 1e-6;
+                rel.AngularConforme = tolerancias.AvaliarConformidadeAngular(rel.ErroAngular, nEstacoes);
+                rel.NumeroEstacoesAngulares = nEstacoes;
+                rel.PerimetroMetros = perimetro;
 
                 rel.ToleranciaLinearAbsolutaMetros = tolerancias.CalcularToleranciaLinearAbsolutaMetros(perimetro);
                 rel.ToleranciaLinearRelativaMetros = tolerancias.CalcularToleranciaLinearRelativaMetros(perimetro);
@@ -118,7 +120,9 @@ namespace TopoGente.Core.Services
                             TargetPoint = check.PontoVisado,
                             TimeStamp = check.TimeStamp,
                             EstacaoOcupada = estacao.Nome,
-                            Mensagem = "Ponto conhecido para check não encontrado"
+                            Tipo = TipoConferenciaQa.PontoControle,
+                            SemCoordenadaConhecida = true,
+                            Mensagem = $"Ponto de controle '{check.PontoVisado}' sem coordenada conhecida: conferência não feita."
                         });
                         continue;
                     }
@@ -140,7 +144,8 @@ namespace TopoGente.Core.Services
                         DeltaZ = deltaZ,
                         ExcedeuDeltaXY = deltaXY > rel.ToleranciaCheckDeltaXY,
                         ExcedeuDeltaZ = deltaZ > rel.ToleranciaCheckDeltaZ,
-                        Mensagem = $"Check '{estacao.Nome}' -> '{check.PontoVisado}' :ΔXY={deltaXY:F3}m, ΔZ={deltaZ:F3}m "
+                        Tipo = TipoConferenciaQa.PontoControle,
+                        Mensagem = $"Ponto de controle '{check.PontoVisado}' visado de '{estacao.Nome}': posição difere da conhecida em {deltaXY * 1000.0:F1} mm, cota em {deltaZ * 1000.0:F1} mm."
                     });
                 }
             }
@@ -185,7 +190,10 @@ namespace TopoGente.Core.Services
                 DeltaZ = deltaZ,
                 ExcedeuDeltaXY = deltaXY > rel.ToleranciaCheckDeltaXY,
                 ExcedeuDeltaZ = deltaZ > rel.ToleranciaCheckDeltaZ,
-                Mensagem = $"Amarração Ré '{estPartida.Nome}' -> '{re.PontoVisado}': ΔXY={deltaXY:F3}m, ΔZ={deltaZ:F3}m"
+                Tipo = TipoConferenciaQa.ConferenciaRe,
+                DistanciaMedidaMetros = dhMedido,
+                DistanciaCalculadaMetros = dhTeorico,
+                Mensagem = $"Conferência da ré '{estPartida.Nome}' → '{re.PontoVisado}': distância medida {dhMedido:F3} m, calculada pelas coordenadas {dhTeorico:F3} m (diferença {deltaXY * 1000.0:F1} mm); cota da ré difere da conhecida em {deltaZ * 1000.0:F1} mm."
             });
         }
 
@@ -248,7 +256,8 @@ namespace TopoGente.Core.Services
                         DeltaZ = deltaZ,
                         ExcedeuDeltaXY = deltaXY > rel.ToleranciaCheckDeltaXY,
                         ExcedeuDeltaZ = deltaZ > rel.ToleranciaCheckDeltaZ,
-                        Mensagem = $"Homólogo '{atual.Estacao.Nome}' -> '{atual.Leitura.PontoVisado}': ΔXY={deltaXY:F3}m, ΔZ={deltaZ:F3}m"
+                        Tipo = TipoConferenciaQa.DuplaVisada,
+                        Mensagem = $"Nome '{atual.Leitura.PontoVisado}' visado de '{lista[0].Estacao.Nome}' e de '{atual.Estacao.Nome}': os dois pontos estão a {deltaXY * 1000.0:F1} mm um do outro; cotas diferem em {deltaZ * 1000.0:F1} mm."
                     });
                 }
             }
@@ -279,7 +288,7 @@ namespace TopoGente.Core.Services
                 ? perimetroTotalMetros / erroLinearMetros
                 : 0.0;
 
-            bool angularConforme = Math.Abs(erroAngularGraus) <= tolAngularGraus + 1e-6;
+            bool angularConforme = tolerancias.AvaliarConformidadeAngular(erroAngularGraus, n);
             bool altimetricoConforme = tolerancias.AvaliarConformidadeAltimetrica(erroAltimetricoMetros, perimetroTotalMetros);
 
             return new RelatorioQA

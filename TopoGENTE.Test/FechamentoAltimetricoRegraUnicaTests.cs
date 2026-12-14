@@ -71,7 +71,7 @@ namespace TopoGente.Test
 
             Assert.False(resultado.AprovadoNorma);
             Assert.Equal(dn1, resultado.ErroAltimetrico, Margem);
-            Assert.Contains("cotas mantidas sem compensação", resultado.AlertaReprovacao);
+            Assert.Contains("cotas não compensadas", resultado.AlertaReprovacao);
 
             var ajuste = resultado.Memorial!.Ajustamento;
             Assert.True(ajuste.AngularAprovado);
@@ -115,7 +115,7 @@ namespace TopoGente.Test
 
             Assert.False(resultado.AprovadoNorma);
             Assert.Equal(-0.35, resultado.ErroAltimetrico, Margem);
-            Assert.Contains("cotas mantidas sem compensação", resultado.AlertaReprovacao);
+            Assert.Contains("cotas não compensadas", resultado.AlertaReprovacao);
 
             var ajuste = resultado.Memorial!.Ajustamento;
             Assert.True(ajuste.LinearAprovado);

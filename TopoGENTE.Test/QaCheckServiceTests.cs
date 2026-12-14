@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using FluentAssertions;
 using TopoGente.Core.Entities;
@@ -102,8 +103,13 @@ namespace TopoGente.Test
                 conhecidos,
                 ParametrosTolerancia.PoligonalPrincipalPP);
 
-            rel.Checks.Should().Contain(c => c.Mensagem.Contains("Amarração Ré") && c.ExcedeuDeltaXY);
-            rel.Checks.Should().Contain(c => c.Mensagem.Contains("Homólogo") && c.TargetPoint == "H1" && c.ExcedeuDeltaXY);
+            // A conferência da ré compara DISTÂNCIAS (medida × calculada pelas coordenadas), não posições.
+            rel.Checks.Should().Contain(c => c.Tipo == TipoConferenciaQa.ConferenciaRe && c.ExcedeuDeltaXY
+                && c.DistanciaMedidaMetros.HasValue && c.DistanciaCalculadaMetros.HasValue
+                && Math.Abs(Math.Abs(c.DistanciaMedidaMetros!.Value - c.DistanciaCalculadaMetros!.Value) - c.DeltaXY!.Value) < 1e-9);
+            rel.Checks.Should().Contain(c => c.Tipo == TipoConferenciaQa.DuplaVisada && c.TargetPoint == "H1" && c.ExcedeuDeltaXY);
+            rel.Checks.Should().NotContain(c => c.Mensagem.Contains("Homólogo") || c.Mensagem.Contains("Amarração") || c.Mensagem.Contains("dXY"),
+                "as mensagens devem usar a linguagem de campo");
         }
 
         [Fact]
@@ -121,10 +127,9 @@ namespace TopoGente.Test
 
             string texto = new FormatadorMemorialPericialService().FormatarCapitulo3Ajustamento(ajustamento);
 
-            texto.Should().Contain("POLIGONAL FECHADA");
-            texto.Should().NotContain("POLIGONAL ABERTA");
-            texto.Should().Contain("Ta = (3 * 5\" * √4) + 10\"");
-            texto.Should().Contain("TP = L / 12000");
+            // Fechada reprovada nunca pode ser descrita como aberta, mesmo sem a tolerância registrada.
+            texto.Should().NotContain("aberta");
+            texto.Should().Contain("Não compensada: o erro de fechamento angular ficou fora da tolerância (NBR 13133:2021 (Vigente))");
         }
     }
 }

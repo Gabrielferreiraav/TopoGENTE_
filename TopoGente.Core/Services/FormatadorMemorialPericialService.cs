@@ -10,12 +10,17 @@ using TopoGente.Core.Interfaces;
 namespace TopoGente.Core.Services
 {
     /// <summary>
-    /// Serviço de domínio puro para formatação do memorial pericial de cálculo e rastreabilidade em formato monospaçado ASCII / Laudo Pericial.
-    /// Estruturado em 3 capítulos conforme as diretrizes periciais e da NBR 13.133.
+    /// Capítulos de cálculo do relatório da poligonal (texto monoespaçado): 1. Estações ocupadas,
+    /// 2. Cálculo lance a lance, 3. Compensação. O vocabulário segue o da planilha de cálculo que o
+    /// agrimensor já usa (coordenadas parciais, correção angular, correção linear, coordenadas compensadas);
+    /// o resultado e as tolerâncias ficam no início do relatório, montado pela camada de apresentação.
     /// </summary>
     public sealed class FormatadorMemorialPericialService : IFormatadorMemorialPericialService
     {
-        private static readonly CultureInfo Cultura = CultureInfo.InvariantCulture;
+        /// <summary>Largura única de todas as réguas do relatório.</summary>
+        public const int LarguraRelatorio = 120;
+
+        private static readonly string Regua = new('=', LarguraRelatorio);
 
         public string FormatarMemorialCompleto(MemorialRastreabilidadePericial memorial)
         {
@@ -33,110 +38,100 @@ namespace TopoGente.Core.Services
         public string FormatarCapitulo1TrilhaTopologica(TrilhaTopologicaDto trilha)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("========================================================================================================================");
-            sb.AppendLine("CAPÍTULO 1: HISTÓRICO OPERACIONAL E OCUPAÇÃO DE ESTAÇÕES");
-            sb.AppendLine("========================================================================================================================");
+            Titulo(sb, "1. ESTAÇÕES OCUPADAS");
 
             if (trilha == null)
             {
-                sb.AppendLine("  (Histórico operacional não disponível)");
-                return sb.ToString();
+                sb.AppendLine("  (Estações não disponíveis.)");
+                return sb.ToString().TrimEnd();
             }
 
             if (!string.IsNullOrWhiteSpace(trilha.ResumoClassificacaoGrafo))
             {
-                string resumoDidatico = trilha.ResumoClassificacaoGrafo
-                    .Replace("Grafo topológico composto por", "Levantamento composto por")
-                    .Replace("sessão(ões) física(s) de estação", "ocupação(ões) de estação")
-                    .Replace("ponto(s) homólogo(s) auditado(s)", "ponto(s) de controle com dupla visada")
-                    .Replace("sentinela(s) descartada(s)", "registro(s) nulo(s) descartado(s)");
-                sb.AppendLine($"Estrutura Operacional: {resumoDidatico}");
+                sb.AppendLine($"Resumo: {trilha.ResumoClassificacaoGrafo}");
                 sb.AppendLine();
             }
 
-            // 1.1 Ocupações Físicas de Estação
-            sb.AppendLine("1.1 Histórico de Ocupações de Estação e Funções no Levantamento:");
+            sb.AppendLine("1.1 Ocupações, na ordem da caderneta:");
             if (trilha.Estacoes == null || trilha.Estacoes.Count == 0)
             {
-                sb.AppendLine("  (Nenhuma estação registrada)");
+                sb.AppendLine("  (Nenhuma estação registrada.)");
             }
             else
             {
-                sb.AppendLine("+---------+--------+---------+-------------------------+-----------+---------+------------------+-------------------------------------------------------------+");
-                sb.AppendLine("| Estação | Sessão | HI (m)  | Função no Levantamento  | Ré Ref.   | Irrad.  | Linhas Caderneta | Finalidade da Ocupação / Decisão Técnica                    |");
-                sb.AppendLine("+---------+--------+---------+-------------------------+-----------+---------+------------------+-------------------------------------------------------------+");
+                const string borda = "+---------+----------+--------+-------------------------+---------+-------------+--------------+----------------------------------------------+";
+                sb.AppendLine(borda);
+                sb.AppendLine("| Estação | Ocupação | AI (m) | Função                  | Ré      | Irradiações | Linhas       | Observação                                   |");
+                sb.AppendLine(borda);
 
                 foreach (var est in trilha.Estacoes)
                 {
-                    string linhasStr = FormatarLinhasOrigem(est.LinhasArquivoOrigem);
-                    var linhasJust = QuebrarTexto(est.Justificativa, 59);
-                    string papelStr = FormatarPapelDidatico(est.Papel);
-                    string reExibicao = string.IsNullOrWhiteSpace(est.PontoReReferencia) ? "---" : est.PontoReReferencia;
-
-                    sb.AppendLine($"| {est.NomeEstacao,-7} | {est.NumeroSessao,6} | {est.AlturaInstrumento,7:F4} | {papelStr,-23} | {reExibicao,-9} | {est.TotalIrradiacoesVinculadas,7} | {linhasStr,-16} | {linhasJust[0],-59} |");
-                    for (int k = 1; k < linhasJust.Count; k++)
+                    var obs = QuebrarTexto(est.Justificativa, 44);
+                    string ocupacao = $"{est.NumeroSessao}ª";
+                    string re = string.IsNullOrWhiteSpace(est.PontoReReferencia) ? "---" : est.PontoReReferencia;
+                    sb.AppendLine($"| {Truncar(est.NomeEstacao, 7),-7} | {ocupacao,8} | {F(est.AlturaInstrumento, 3),6} | {FormatarFuncao(est.Papel),-23} | {Truncar(re, 7),-7} | {est.TotalIrradiacoesVinculadas,11} | {FormatarLinhasOrigem(est.LinhasArquivoOrigem),-12} | {obs[0],-44} |");
+                    for (int k = 1; k < obs.Count; k++)
                     {
-                        sb.AppendLine($"| {"",-7} | {"",6} | {"",7} | {"",-23} | {"",-9} | {"",7} | {"",-16} | {linhasJust[k],-59} |");
+                        sb.AppendLine($"| {"",-7} | {"",8} | {"",6} | {"",-23} | {"",-7} | {"",11} | {"",-12} | {obs[k],-44} |");
                     }
                 }
 
-                sb.AppendLine("+---------+--------+---------+-------------------------+-----------+---------+------------------+-------------------------------------------------------------+");
+                sb.AppendLine(borda);
+                sb.AppendLine("AI = altura do instrumento. Linhas = linhas da caderneta lidas para a ocupação.");
             }
             sb.AppendLine();
 
-            // 1.2 Pontos Homólogos de Detalhe
-            sb.AppendLine("1.2 Conferência de Pontos com Dupla Visada (Checkpoints de Controle):");
+            sb.AppendLine("1.2 Nomes de ponto repetidos (visados de duas estações; a distância entre eles está em 4. Conferências):");
             if (trilha.Homologos == null || trilha.Homologos.Count == 0)
             {
-                sb.AppendLine("  (Nenhum ponto com dupla visada registrado no levantamento)");
+                sb.AppendLine("  (Nenhum.)");
             }
             else
             {
-                sb.AppendLine("+-------+-------------------------+-------------------------+-------------+-------------------------------------------------------------+");
-                sb.AppendLine("| Ponto | 1ª Visada (Est / Linha) | 2ª Visada (Est / Linha) | MDT Adotado | Justificativa Técnica                                       |");
-                sb.AppendLine("+-------+-------------------------+-------------------------+-------------+-------------------------------------------------------------+");
+                const string borda = "+---------+---------------------------+---------------------------+--------------------------------------------------------------+";
+                sb.AppendLine(borda);
+                sb.AppendLine("| Ponto   | 1ª visada (estação/linha) | 2ª visada (estação/linha) | Uso                                                          |");
+                sb.AppendLine(borda);
 
                 foreach (var h in trilha.Homologos)
                 {
-                    string vis1 = $"{h.EstacaoPrimeiraVisada} (Linha {h.OrdemPrimeiraVisada})";
-                    string vis2 = $"{h.EstacaoSegundaVisada} (Linha {h.OrdemSegundaVisada})";
-                    string mdt = h.AdotadoParaMdt ? "SIM (1ª)" : "NÃO";
-                    var linhasJust = QuebrarTexto(h.Justificativa, 59);
-
-                    sb.AppendLine($"| {h.NomePonto,-5} | {vis1,-23} | {vis2,-23} | {mdt,-11} | {linhasJust[0],-59} |");
-                    for (int k = 1; k < linhasJust.Count; k++)
+                    string vis1 = $"{h.EstacaoPrimeiraVisada} / {h.OrdemPrimeiraVisada}";
+                    string vis2 = $"{h.EstacaoSegundaVisada} / {h.OrdemSegundaVisada}";
+                    var uso = QuebrarTexto(h.Justificativa, 60);
+                    sb.AppendLine($"| {Truncar(h.NomePonto, 7),-7} | {vis1,-25} | {vis2,-25} | {uso[0],-60} |");
+                    for (int k = 1; k < uso.Count; k++)
                     {
-                        sb.AppendLine($"| {"",-5} | {"",-23} | {"",-23} | {"",-11} | {linhasJust[k],-59} |");
+                        sb.AppendLine($"| {"",-7} | {"",-25} | {"",-25} | {uso[k],-60} |");
                     }
                 }
 
-                sb.AppendLine("+-------+-------------------------+-------------------------+-------------+-------------------------------------------------------------+");
+                sb.AppendLine(borda);
             }
             sb.AppendLine();
 
-            // 1.3 Sentinelas Descartadas
-            sb.AppendLine("1.3 Linhas em Branco ou Registros Nulos Descartados:");
+            sb.AppendLine("1.3 Linhas da caderneta ignoradas:");
             if (trilha.Sentinelas == null || trilha.Sentinelas.Count == 0)
             {
-                sb.AppendLine("  (Nenhuma linha residual ou registro nulo descartado)");
+                sb.AppendLine("  (Nenhuma.)");
             }
             else
             {
-                sb.AppendLine("+-------+-------------------------------+-------------------------------------------------------------+");
-                sb.AppendLine("| Linha | Conteúdo Bruto                | Motivo do Descarte                                          |");
-                sb.AppendLine("+-------+-------------------------------+-------------------------------------------------------------+");
+                const string borda = "+-------+---------------------------------+----------------------------------------------------------+";
+                sb.AppendLine(borda);
+                sb.AppendLine("| Linha | Conteúdo                        | Motivo                                                   |");
+                sb.AppendLine(borda);
 
                 foreach (var s in trilha.Sentinelas)
                 {
-                    var linhasMotivo = QuebrarTexto(s.MotivoDescarte, 59);
-                    sb.AppendLine($"| {s.LinhaArquivo,5} | {Truncar(s.ConteudoBruto, 29),-29} | {linhasMotivo[0],-59} |");
-                    for (int k = 1; k < linhasMotivo.Count; k++)
+                    var motivo = QuebrarTexto(s.MotivoDescarte, 56);
+                    sb.AppendLine($"| {s.LinhaArquivo,5} | {Truncar(s.ConteudoBruto, 31),-31} | {motivo[0],-56} |");
+                    for (int k = 1; k < motivo.Count; k++)
                     {
-                        sb.AppendLine($"| {"",5} | {"",-29} | {linhasMotivo[k],-59} |");
+                        sb.AppendLine($"| {"",5} | {"",-31} | {motivo[k],-56} |");
                     }
                 }
 
-                sb.AppendLine("+-------+-------------------------------+-------------------------------------------------------------+");
+                sb.AppendLine(borda);
             }
 
             return sb.ToString().TrimEnd();
@@ -145,62 +140,55 @@ namespace TopoGente.Core.Services
         public string FormatarCapitulo2MemorialLances(MemorialLancesDto lances)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("========================================================================================================================");
-            sb.AppendLine("CAPÍTULO 2: MEMORIAL DE REDUÇÃO GEOMÉTRICA E TRANSPORTE ANALÍTICO (LANCE A LANCE)");
-            sb.AppendLine("========================================================================================================================");
-            sb.AppendLine("Modelagem de Redução Geométrica e Orientação:");
-            sb.AppendLine("  Distância Horizontal (DH):  DH = DI · sin(Z)");
-            sb.AppendLine("  Desnível Trigonométrico:    ΔZ = DI · cos(Z) + HI - AP");
-            sb.AppendLine("  Projeção Este:              ΔE = DH · sin(Az)");
-            sb.AppendLine("  Projeção Norte:             ΔN = DH · cos(Az)");
+            Titulo(sb, "2. CÁLCULO LANCE A LANCE (ANTES DA COMPENSAÇÃO)");
+            sb.AppendLine("Abreviaturas: AH = ângulo horizontal | Z = ângulo zenital | DI = distância inclinada | DH = distância horizontal");
+            sb.AppendLine("              AI = altura do instrumento | AP = altura do prisma | DN = desnível | Az = azimute");
+            sb.AppendLine("Fórmulas: DH = DI · sen Z   |   DN = DI · cos Z + AI − AP   |   ΔE = DH · sen Az   |   ΔN = DH · cos Az");
             sb.AppendLine();
 
             if (lances == null || lances.Lances == null || lances.Lances.Count == 0)
             {
-                sb.AppendLine("  (Nenhum lance de caminhamento registrado)");
+                sb.AppendLine("  (Nenhum lance de poligonal registrado.)");
                 return sb.ToString().TrimEnd();
             }
 
-            // 2.1 Observações Instrumentais e Reduções
-            sb.AppendLine("2.1 Observações Instrumentais Brutas e Reduções Geométricas:");
-            sb.AppendLine("+----+--------------+-------+--------------+--------------+----------+--------+--------+----------+----------+--------------+");
-            sb.AppendLine("| N° | De -> Para   | Ré    | Âng. Hz (AH) | Âng. Zen (Z) | DI (m)   | HI (m) | AP (m) | DH (m)   | ΔZ (m)   | Azimute Vante|");
-            sb.AppendLine("+----+--------------+-------+--------------+--------------+----------+--------+--------+----------+----------+--------------+");
+            sb.AppendLine("2.1 Observações de campo e reduções:");
+            const string borda1 = "+----+----------------+---------+--------------+--------------+----------+--------+--------+----------+----------+--------------+";
+            sb.AppendLine(borda1);
+            sb.AppendLine("| N° | De → Para      | Ré      | AH           | Z            | DI (m)   | AI (m) | AP (m) | DH (m)   | DN (m)   | Az (vante)   |");
+            sb.AppendLine(borda1);
 
             foreach (var l in lances.Lances)
             {
-                string dePara = $"{l.EstacaoOrigem} -> {l.EstacaoVante}";
-                string ahGms = FormatarGms(l.AnguloHzGraus);
-                string avGms = FormatarGms(l.AnguloVGraus);
-                string azGms = FormatarGms(l.AzimuteVanteGraus);
-
-                sb.AppendLine($"| {l.OrdemLance,2} | {dePara,-12} | {l.PontoRe,-5} | {ahGms,12} | {avGms,12} | {l.DistanciaInclinada,8:F4} | {l.AlturaInstrumento,6:F4} | {l.AlturaAlvo,6:F4} | {l.DistanciaHorizontal,8:F4} | {l.DeltaZ,+8:F4} | {azGms,12} |");
+                string dePara = Truncar($"{l.EstacaoOrigem} → {l.EstacaoVante}", 14);
+                sb.AppendLine($"| {l.OrdemLance,2} | {dePara,-14} | {Truncar(l.PontoRe, 7),-7} | {FormatarGms(l.AnguloHzGraus),12} | {FormatarGms(l.AnguloVGraus),12} | {F(l.DistanciaInclinada, 4),8} | {F(l.AlturaInstrumento, 3),6} | {F(l.AlturaAlvo, 3),6} | {F(l.DistanciaHorizontal, 4),8} | {FS(l.DeltaZ, 4),8} | {FormatarGms(l.AzimuteVanteGraus),12} |");
             }
 
-            sb.AppendLine("+----+--------------+-------+--------------+--------------+----------+--------+--------+----------+----------+--------------+");
-            sb.AppendLine("Convenções: AH = Ângulo Horizontal | Z = Ângulo Zenital | DI = Distância Inclinada | DH = Distância Horizontal | HI = Altura Instrumento | AP = Altura Prisma");
-            sb.AppendLine($"Perímetro Total Desenvolvido: {lances.PerimetroTotal:F4} m");
+            sb.AppendLine(borda1);
+            sb.AppendLine($"Perímetro (soma das DH): {F(lances.PerimetroTotal, 3)} m");
             sb.AppendLine();
 
-            // 2.2 Transporte de Coordenadas Brutas
-            sb.AppendLine("2.2 Transporte de Coordenadas Cartesianas Brutas:");
-            sb.AppendLine("+----+---------+---------------+---------------+---------------+---------------+---------------+");
-            sb.AppendLine("| N° | Vértice | ΔEste Bruto(m)| ΔNorte Brut(m)| Este Bruta(m) | Norte Bruta(m)| Cota Bruta(m) |");
-            sb.AppendLine("+----+---------+---------------+---------------+---------------+---------------+---------------+");
+            sb.AppendLine("2.2 Coordenadas calculadas, sem compensação:");
+            const string borda2 = "+----+---------+----------------+----------------+----------------+----------------+--------------+";
+            sb.AppendLine(borda2);
+            sb.AppendLine("| N° | Vértice | ΔE parcial (m) | ΔN parcial (m) | Este (m)       | Norte (m)      | Cota (m)     |");
+            sb.AppendLine(borda2);
 
             var primeiro = lances.Lances[0];
             double eOrigem = primeiro.CoordenadaEBruta - primeiro.DeltaEBruto;
             double nOrigem = primeiro.CoordenadaNBruta - primeiro.DeltaNBruto;
             double zOrigem = primeiro.CoordenadaZBruta - primeiro.DeltaZ;
 
-            sb.AppendLine($"|  0 | {primeiro.EstacaoOrigem,-7} |           --- |           --- | {eOrigem,13:F4} | {nOrigem,13:F4} | {zOrigem,13:F4} |");
-
+            sb.AppendLine($"|  0 | {Truncar(primeiro.EstacaoOrigem, 7),-7} | {"---",14} | {"---",14} | {F(eOrigem, 4),14} | {F(nOrigem, 4),14} | {F(zOrigem, 4),12} |");
             foreach (var l in lances.Lances)
             {
-                sb.AppendLine($"| {l.OrdemLance,2} | {l.EstacaoVante,-7} | {l.DeltaEBruto,+13:F4} | {l.DeltaNBruto,+13:F4} | {l.CoordenadaEBruta,13:F4} | {l.CoordenadaNBruta,13:F4} | {l.CoordenadaZBruta,13:F4} |");
+                sb.AppendLine($"| {l.OrdemLance,2} | {Truncar(l.EstacaoVante, 7),-7} | {FS(l.DeltaEBruto, 4),14} | {FS(l.DeltaNBruto, 4),14} | {F(l.CoordenadaEBruta, 4),14} | {F(l.CoordenadaNBruta, 4),14} | {F(l.CoordenadaZBruta, 4),12} |");
             }
 
-            sb.AppendLine("+----+---------+---------------+---------------+---------------+---------------+---------------+");
+            sb.AppendLine(borda2);
+            sb.AppendLine("Em poligonal fechada, a diferença de cota entre o último vértice e a partida é o erro altimétrico. A diferença em");
+            sb.AppendLine("Este/Norte ainda inclui o efeito do erro angular: o erro linear julgado pela norma é medido depois da correção");
+            sb.AppendLine("angular (capítulo 3), por isso não é igual a essa diferença.");
 
             return sb.ToString().TrimEnd();
         }
@@ -208,130 +196,128 @@ namespace TopoGente.Core.Services
         public string FormatarCapitulo3Ajustamento(MemoriaAjustamentoDto ajustamento)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("========================================================================================================================");
-            sb.AppendLine("CAPÍTULO 3: MEMÓRIA ANALÍTICA DE AJUSTAMENTO E RATEIO DE ERROS");
-            sb.AppendLine("========================================================================================================================");
+            Titulo(sb, "3. COMPENSAÇÃO DA POLIGONAL");
 
             if (ajustamento == null)
             {
-                sb.AppendLine("  (Memória de ajustamento não disponível)");
+                sb.AppendLine("  (Compensação não disponível.)");
                 return sb.ToString().TrimEnd();
             }
-
-            string nomeEstrategia = ajustamento.Tipo switch
-            {
-                TipoEstrategiaAjustamento.Bowditch => "COMPENSAÇÃO PROPORCIONAL DE BOWDITCH (NBR 13.133)",
-                TipoEstrategiaAjustamento.PoligonalEnquadrada => "COMPENSAÇÃO DE POLIGONAL ENQUADRADA (NBR 13.133)",
-                TipoEstrategiaAjustamento.VerificacaoLinhaBase => "VERIFICAÇÃO DE LINHA DE BASE (NBR 13.133 — CONFRONTO GEODÉSICO)",
-                _ => ajustamento.CenarioTopologico switch
-                {
-                    TipoCenarioPoligonal.Fechada => "SEM COMPENSAÇÃO (POLIGONAL FECHADA — REPROVADA NA NORMA)",
-                    TipoCenarioPoligonal.Enquadrada => "SEM COMPENSAÇÃO (POLIGONAL ENQUADRADA — REPROVADA NA NORMA)",
-                    TipoCenarioPoligonal.AbertaOrientada => "SEM COMPENSAÇÃO (POLIGONAL ABERTA ORIENTADA)",
-                    _ => "SEM COMPENSAÇÃO (OPERAÇÃO ABORTADA)"
-                }
-            };
-
-            bool geralAprovado = ajustamento.AngularAprovado && ajustamento.LinearAprovado && ajustamento.AltimetricoAprovado;
-            string statusNorma = ajustamento.Tipo == TipoEstrategiaAjustamento.SemAjustamento
-                ? "NÃO COMPENSADO"
-                : (geralAprovado ? "CONFORME (Aprovado nas tolerâncias normativas)" : "REPROVADO");
-
-            sb.AppendLine($"Estratégia Aplicada: {nomeEstrategia}");
-            sb.AppendLine($"Norma de Referência: {ajustamento.DescricaoNormativa}");
-            sb.AppendLine($"Status Normativo:    {statusNorma}");
-            if (!string.IsNullOrWhiteSpace(ajustamento.FormulaAngularDescricao))
-            {
-                sb.AppendLine($"Critério Angular:    {ajustamento.FormulaAngularDescricao}");
-            }
-            if (!string.IsNullOrWhiteSpace(ajustamento.FormulaLinearDescricao))
-            {
-                sb.AppendLine($"Critério Linear:     {ajustamento.FormulaLinearDescricao}");
-            }
-            sb.AppendLine();
 
             if (ajustamento.Tipo == TipoEstrategiaAjustamento.VerificacaoLinhaBase && ajustamento.LaudoLinhaBase != null)
             {
                 var l = ajustamento.LaudoLinhaBase;
-                sb.AppendLine("3.1 Confronto Geodésico com Vértice de Controle:");
-                sb.AppendLine($"  * Estação de Partida:   {l.NomePontoPartida}");
-                sb.AppendLine($"  * Marco de Chegada:     {l.NomePontoChegada}");
-                sb.AppendLine($"  * Distância Teórica:    {l.DistanciaTeórica:F4} m");
-                sb.AppendLine($"  * Azimute Teórico:      {FormatarGms(l.AzimuteTeóricoGraus)} | Azimute Medido: {FormatarGms(l.AzimuteMedidoGraus)}");
-                sb.AppendLine($"  * Discrepância Angular: {l.ErroAngularSegundos:F1}\" (Tolerância Ta: {l.ToleranciaAngularSegundos:F1}\") -> {(ajustamento.AngularAprovado ? "CONFORME" : "REPROVADO")}");
-                sb.AppendLine($"  * Discrepâncias:        ΔE = {l.DeltaEsteMetros:+0.0000;-0.0000;0.0000} m | ΔN = {l.DeltaNorteMetros:+0.0000;-0.0000;0.0000} m | ΔZ = {l.DeltaZMetros:+0.0000;-0.0000;0.0000} m");
-                sb.AppendLine($"  * Discrepância Linear:  {l.ErroLinearMm:F1} mm (Tolerância Tl: {l.ToleranciaLinearMm:F1} mm) -> {(ajustamento.LinearAprovado ? "CONFORME" : "REPROVADO")}");
+                sb.AppendLine("Verificação de linha de base: a poligonal é transportada até um marco de coordenadas conhecidas e");
+                sb.AppendLine("comparada com ele. As coordenadas não são compensadas.");
+                sb.AppendLine();
+                sb.AppendLine($"  Partida:                     {l.NomePontoPartida}");
+                sb.AppendLine($"  Marco de chegada:            {l.NomePontoChegada}");
+                sb.AppendLine($"  Distância pelas coordenadas: {F(l.DistanciaTeórica, 3)} m");
+                sb.AppendLine($"  Azimute pelas coordenadas:   {FormatarGms(l.AzimuteTeóricoGraus)}   |   medido: {FormatarGms(l.AzimuteMedidoGraus)}");
+                sb.AppendLine($"  Diferença angular:           {F(l.ErroAngularSegundos, 1)}\"  (tolerância {F(l.ToleranciaAngularSegundos, 1)}\")  -> {Situacao(ajustamento.AngularAprovado)}");
+                sb.AppendLine($"  Diferença de coordenadas:    ΔE = {FS(l.DeltaEsteMetros * 1000.0, 1)} mm | ΔN = {FS(l.DeltaNorteMetros * 1000.0, 1)} mm | ΔCota = {FS(l.DeltaZMetros * 1000.0, 1)} mm");
+                sb.AppendLine($"  Diferença linear:            {F(l.ErroLinearMm, 1)} mm  (tolerância {F(l.ToleranciaLinearMm, 1)} mm)  -> {Situacao(ajustamento.LinearAprovado)}");
                 double denomLinha = l.PrecisaoRelativa > 0 ? Math.Round(1.0 / l.PrecisaoRelativa) : 0;
-                sb.AppendLine($"  * Precisão Planar:      1:{denomLinha}");
-                sb.AppendLine("  (Transporte analítico puro mantido sem rateio proporcional de coordenadas)");
+                sb.AppendLine($"  Precisão:                    1:{FormatarMilhar(denomLinha)}");
+                return sb.ToString().TrimEnd();
             }
-            else if (ajustamento.Tipo == TipoEstrategiaAjustamento.Bowditch || ajustamento.Tipo == TipoEstrategiaAjustamento.PoligonalEnquadrada)
+
+            if (ajustamento.Tipo == TipoEstrategiaAjustamento.Bowditch || ajustamento.Tipo == TipoEstrategiaAjustamento.PoligonalEnquadrada)
             {
-                sb.AppendLine("3.1 Balanço de Fechamento e Tolerâncias Normativas:");
-                string angGms = FormatarGms(ajustamento.ErroFechamentoAngularSegundos / 3600.0);
-                sb.AppendLine($"  * Fechamento Angular:     fa = {angGms} (Admissível Ta = {ajustamento.ToleranciaAngularSegundos:F2}\") -> {(ajustamento.AngularAprovado ? "CONFORME" : "REPROVADO")}");
-                sb.AppendLine($"  * Fechamento Linear:      fL = {ajustamento.ErroFechamentoLinearMetros:F4} m (Admissível TL = {ajustamento.ToleranciaLinearMetros:F4} m) -> {(ajustamento.LinearAprovado ? "CONFORME" : "REPROVADO")}");
-                double denomLinear = ajustamento.PrecisaoRelativaObtida > 0 ? Math.Round(1.0 / ajustamento.PrecisaoRelativaObtida) : 0;
-                sb.AppendLine($"  * Precisão Linear:        1:{denomLinear} -> {(ajustamento.LinearAprovado ? "CONFORME" : "REPROVADO")}");
-                sb.AppendLine($"  * Fechamento Altimétrico: fz = {ajustamento.ErroAltimetricoMetros:F4} m (Admissível Tz = {ajustamento.ToleranciaAltimetricaMetros:F4} m) -> {(ajustamento.AltimetricoAprovado ? "CONFORME" : "REPROVADO")}");
+                string metodo = ajustamento.Tipo == TipoEstrategiaAjustamento.PoligonalEnquadrada
+                    ? "poligonal enquadrada, compensada entre os pontos de partida e de chegada"
+                    : "poligonal fechada";
+                sb.AppendLine($"Método: Bowditch ({metodo}). O erro angular é dividido igualmente entre as estações; o erro linear é");
+                // Texto fiel ao algoritmo de cada estratégia: a fechada distribui a cota pela distância (NBR 13133:2021, 5.5.2.12);
+                // a enquadrada, hoje, divide o erro de cota igualmente entre os lances.
+                sb.AppendLine(ajustamento.Tipo == TipoEstrategiaAjustamento.PoligonalEnquadrada
+                    ? "distribuído proporcionalmente à distância acumulada; o erro de cota é dividido igualmente entre os lances."
+                    : "distribuído proporcionalmente à distância acumulada, assim como o erro de cota.");
+                if (!ajustamento.AltimetricoAprovado)
+                {
+                    sb.AppendLine("ATENÇÃO: o fechamento altimétrico ficou fora da tolerância. A planimetria foi compensada; as cotas NÃO foram");
+                    sb.AppendLine("compensadas e permanecem as calculadas (ver 2.2).");
+                }
                 sb.AppendLine();
 
-                sb.AppendLine("3.2 Memória Analítica de Compensação e Rateio de Vértices (NBR 13.133):");
                 if (ajustamento.RateioVertices == null || ajustamento.RateioVertices.Count == 0)
                 {
-                    sb.AppendLine("  (Nenhum vértice compensado registrado)");
+                    sb.AppendLine("  (Nenhum vértice compensado registrado.)");
+                    return sb.ToString().TrimEnd();
                 }
-                else
-                {
-                    sb.AppendLine("+---------+----------------+---------------------------------+---------------------------------+-----------------------------------------------+");
-                    sb.AppendLine("| Vértice | Dist. Acum (m) | COMPENSAÇÃO LINEAR PARCIAL (mm) | CORREÇÃO VETORIAL ACUMULADA(mm) | COORDENADAS FINAIS COMPENSADAS (m)            |");
-                    sb.AppendLine("|         |                |   δEste   |  δNorte   |   δCota   |  ΔE Total |  ΔN Total |  ΔZ Total | Este (E)      | Norte (N)     | Cota (Z)      |");
-                    sb.AppendLine("+---------+----------------+-----------+-----------+-----------+-----------+-----------+-----------+---------------+---------------+---------------+");
 
-                    foreach (var r in ajustamento.RateioVertices)
-                    {
-                        sb.AppendLine($"| {r.NomeVertice,-7} | {r.DistanciaAcumulada,14:F4} | {r.CorrecaoEMilimetros,+9:F1} | {r.CorrecaoNMilimetros,+9:F1} | {r.CorrecaoZMilimetros,+9:F1} | {r.DeslocamentoTotalEMilimetros,+9:F1} | {r.DeslocamentoTotalNMilimetros,+9:F1} | {r.DeslocamentoTotalZMilimetros,+9:F1} | {r.CoordenadaECompensada,13:F4} | {r.CoordenadaNCompensada,13:F4} | {r.CoordenadaZCompensada,13:F4} |");
-                    }
-
-                    sb.AppendLine("+---------+----------------+-----------+-----------+-----------+-----------+-----------+-----------+---------------+---------------+---------------+");
-                    var ultimo = ajustamento.RateioVertices.Last();
-                    sb.AppendLine("Vetor Final no Vértice de Chegada:");
-                    sb.AppendLine($"  * Compensação Linear Parcial (Bowditch): δEste = {ultimo.CorrecaoEMilimetros:+0.0;-0.0;0.0} mm | δNorte = {ultimo.CorrecaoNMilimetros:+0.0;-0.0;0.0} mm | δCota = {ultimo.CorrecaoZMilimetros:+0.0;-0.0;0.0} mm");
-                    sb.AppendLine($"  * Correção Vetorial Total Acumulada:     ΔEste = {ultimo.DeslocamentoTotalEMilimetros:+0.0;-0.0;0.0} mm | ΔNorte = {ultimo.DeslocamentoTotalNMilimetros:+0.0;-0.0;0.0} mm | ΔCota = {ultimo.DeslocamentoTotalZMilimetros:+0.0;-0.0;0.0} mm");
-                    sb.AppendLine();
-                    sb.AppendLine("Nota Técnica:");
-                    sb.AppendLine("1. 'COMPENSAÇÃO LINEAR PARCIAL' representa a distribuição proporcional estrita de Bowditch para o erro linear residual (fL) ao longo dos lances.");
-                    sb.AppendLine("2. 'CORREÇÃO VETORIAL ACUMULADA' representa a variação vetorial líquida completa sofrida por cada marco em relação às coordenadas brutas instrumentais.");
-                }
+                FormatarTabelaCompensacao(sb, ajustamento.RateioVertices);
+                return sb.ToString().TrimEnd();
             }
-            else if (ajustamento.ToleranciaAngularSegundos > 0 && (!ajustamento.AngularAprovado || !ajustamento.LinearAprovado))
+
+            // O cenário decide o texto: uma fechada reprovada nunca pode ser descrita como "aberta",
+            // mesmo que a tolerância não tenha sido registrada no DTO.
+            if (ajustamento.CenarioTopologico == TipoCenarioPoligonal.AbertaOrientada)
             {
-                // Fechamento avaliado, mas reprovado antes do ajustamento (NBR 13133:2021, 5.6.4/5.6.5): sem compensação.
-                sb.AppendLine("3.1 Fechamento Linear e Angular (poligonal rejeitada antes do ajustamento):");
-                string angGms = FormatarGms(ajustamento.ErroFechamentoAngularSegundos / 3600.0);
-                sb.AppendLine($"  * Fechamento Angular:     fa = {angGms} (Admissível Ta = {ajustamento.ToleranciaAngularSegundos:F2}\") -> {(ajustamento.AngularAprovado ? "CONFORME" : "REPROVADO")}");
-                string rotuloLinear = ajustamento.AngularAprovado ? "Fechamento Linear:     " : "Fechamento Linear (diagnóstico):";
-                sb.AppendLine($"  * {rotuloLinear} fL = {ajustamento.ErroFechamentoLinearMetros:F4} m (Admissível TL = {ajustamento.ToleranciaLinearMetros:F4} m) -> {(ajustamento.LinearAprovado ? "DENTRO DO LIMITE" : "REPROVADO")}");
-                sb.AppendLine("  (Ajustamento não executado: coordenadas mantidas brutas, sem compensação.)");
-            }
-            else
-            {
-                sb.AppendLine("3.1 Fechamento Linear e Angular:");
-                sb.AppendLine("  (Poligonal em modo aberto ou sem fechamento. Coordenadas calculadas puramente brutas.)");
+                sb.AppendLine("Não compensada: poligonal aberta, sem ponto de chegada para medir o erro de fechamento. As coordenadas são as de 2.2.");
+                return sb.ToString().TrimEnd();
             }
 
+            if (!ajustamento.AngularAprovado || !ajustamento.LinearAprovado)
+            {
+                string motivo = !ajustamento.AngularAprovado
+                    ? "o erro de fechamento angular ficou fora da tolerância"
+                    : "o erro de fechamento linear ficou fora da tolerância";
+                string norma = string.IsNullOrWhiteSpace(ajustamento.DescricaoNormativa) ? "NBR 13133" : ajustamento.DescricaoNormativa;
+                sb.AppendLine($"Não compensada: {motivo} ({norma}).");
+                sb.AppendLine("As coordenadas são as calculadas em 2.2, sem nenhuma correção. Corrija ou repita as observações antes de usá-las.");
+                return sb.ToString().TrimEnd();
+            }
+
+            sb.AppendLine("Não compensada. As coordenadas são as calculadas em 2.2.");
             return sb.ToString().TrimEnd();
         }
 
-        private static string FormatarPapelDidatico(PapelTopologicoEnum papel) => papel switch
+        /// <summary>
+        /// Tabela de compensação. A correção total de cada vértice (compensada − calculada) é a soma da correção
+        /// angular com a linear; a angular é obtida pela diferença, sem novo cálculo.
+        /// </summary>
+        private static void FormatarTabelaCompensacao(StringBuilder sb, IReadOnlyList<MemoriaRateioVerticeDto> rateios)
         {
-            PapelTopologicoEnum.EstacaoPartida => "Partida da Poligonal",
-            PapelTopologicoEnum.FechamentoAnel => "Reocupação / Fechamento",
-            PapelTopologicoEnum.VerticeIntermediario => "Vértice de Apoio",
-            PapelTopologicoEnum.ReReferencia => "Ré de Amarração",
-            PapelTopologicoEnum.PontoHomologoCheck => "Ponto de Controle",
-            PapelTopologicoEnum.IrradiacaoCadastral => "Ponto de Detalhe",
-            PapelTopologicoEnum.SentinelaDescartada => "Registro Nulo",
+            const string borda = "+---------+-----------+-------------------+-------------------+--------+-------------------+------------------------------------------+";
+            sb.AppendLine(borda);
+            sb.AppendLine("| Vértice | Dist.     | Correção angular  | Correção linear   | Corr.  | Correção total    | Coordenadas compensadas (m)              |");
+            sb.AppendLine("|         | acum. (m) | ΔE mm    ΔN mm    | ΔE mm    ΔN mm    | cota mm| ΔE mm    ΔN mm    | Este          Norte          Cota        |");
+            sb.AppendLine(borda);
+
+            foreach (var r in rateios)
+            {
+                // A angular é a diferença dos valores JÁ ARREDONDADOS, para que angular + linear = total na linha impressa.
+                double angE = R1(r.DeslocamentoTotalEMilimetros) - R1(r.CorrecaoEMilimetros);
+                double angN = R1(r.DeslocamentoTotalNMilimetros) - R1(r.CorrecaoNMilimetros);
+                string coords = $"{F(r.CoordenadaECompensada, 3),-13} {F(r.CoordenadaNCompensada, 3),-14} {F(r.CoordenadaZCompensada, 3),-11}";
+                sb.AppendLine($"| {Truncar(r.NomeVertice, 7),-7} | {F(r.DistanciaAcumulada, 3),9} | {FS(angE, 1),-8} {FS(angN, 1),-8} | {FS(r.CorrecaoEMilimetros, 1),-8} {FS(r.CorrecaoNMilimetros, 1),-8} | {FS(r.CorrecaoZMilimetros, 1),6} | {FS(r.DeslocamentoTotalEMilimetros, 1),-8} {FS(r.DeslocamentoTotalNMilimetros, 1),-8} | {coords,-40} |");
+            }
+
+            sb.AppendLine(borda);
+            sb.AppendLine("Correção total = correção angular + correção linear = coordenada compensada − coordenada calculada (2.2).");
+            sb.AppendLine("Correção angular: efeito, em cada vértice, de corrigir os azimutes. Correção linear: distribuição do erro de fechamento");
+            sb.AppendLine("linear proporcional à distância acumulada (Bowditch).");
+        }
+
+        private static void Titulo(StringBuilder sb, string titulo)
+        {
+            sb.AppendLine(Regua);
+            sb.AppendLine(titulo);
+            sb.AppendLine(Regua);
+        }
+
+        private static string Situacao(bool dentro) => dentro ? "dentro da tolerância" : "FORA DA TOLERÂNCIA";
+
+        private static string FormatarFuncao(PapelTopologicoEnum papel) => papel switch
+        {
+            PapelTopologicoEnum.EstacaoPartida => "Partida",
+            PapelTopologicoEnum.FechamentoAnel => "Reocupação (fechamento)",
+            PapelTopologicoEnum.VerticeIntermediario => "Vértice da poligonal",
+            PapelTopologicoEnum.ReReferencia => "Ré",
+            PapelTopologicoEnum.PontoHomologoCheck => "Ponto de controle",
+            PapelTopologicoEnum.IrradiacaoCadastral => "Irradiação",
+            PapelTopologicoEnum.SentinelaDescartada => "Linha ignorada",
             _ => papel.ToString()
         };
 
@@ -340,7 +326,25 @@ namespace TopoGente.Core.Services
             if (linhas == null || linhas.Count == 0) return "---";
             int min = linhas.Min();
             int max = linhas.Max();
-            return min == max ? min.ToString() : $"{min}-{max}";
+            return min == max ? min.ToString(CultureInfo.InvariantCulture) : $"{min}-{max}";
+        }
+
+        private static double R1(double valor) => Math.Round(valor, 1, MidpointRounding.AwayFromZero);
+
+        private static string F(double valor, int casas) => valor.ToString("F" + casas, CultureInfo.InvariantCulture);
+
+        /// <summary>Valor com sinal explícito (+/−), para correções e diferenças.</summary>
+        private static string FS(double valor, int casas)
+        {
+            double arredondado = Math.Round(valor, casas, MidpointRounding.AwayFromZero);
+            if (arredondado == 0.0) return F(0.0, casas);
+            return (arredondado > 0 ? "+" : "-") + F(Math.Abs(arredondado), casas);
+        }
+
+        private static string FormatarMilhar(double valor)
+        {
+            var nfi = new NumberFormatInfo { NumberGroupSeparator = " ", NumberGroupSizes = new[] { 3 } };
+            return valor.ToString("#,0", nfi);
         }
 
         private static List<string> QuebrarTexto(string? texto, int larguraMaxima)
@@ -352,12 +356,6 @@ namespace TopoGente.Core.Services
                 return linhas;
             }
 
-            if (larguraMaxima <= 0)
-            {
-                linhas.Add(texto);
-                return linhas;
-            }
-
             var palavras = texto.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             var linhaAtual = new StringBuilder();
 
@@ -365,14 +363,7 @@ namespace TopoGente.Core.Services
             {
                 if (linhaAtual.Length == 0)
                 {
-                    if (palavra.Length > larguraMaxima)
-                    {
-                        linhas.Add(palavra);
-                    }
-                    else
-                    {
-                        linhaAtual.Append(palavra);
-                    }
+                    linhaAtual.Append(palavra);
                 }
                 else if (linhaAtual.Length + 1 + palavra.Length <= larguraMaxima)
                 {
@@ -381,8 +372,7 @@ namespace TopoGente.Core.Services
                 else
                 {
                     linhas.Add(linhaAtual.ToString());
-                    linhaAtual.Clear();
-                    linhaAtual.Append(palavra);
+                    linhaAtual.Clear().Append(palavra);
                 }
             }
 
@@ -397,7 +387,7 @@ namespace TopoGente.Core.Services
         private static string Truncar(string? texto, int limite)
         {
             if (string.IsNullOrEmpty(texto)) return string.Empty;
-            return texto.Length <= limite ? texto : texto.Substring(0, limite - 3) + "...";
+            return texto.Length <= limite ? texto : texto.Substring(0, limite - 1) + "…";
         }
 
         private static string FormatarGms(double valorGraus)
@@ -422,7 +412,7 @@ namespace TopoGente.Core.Services
             }
 
             string sinal = negativo ? "-" : "";
-            return $"{sinal}{graus:D2}°{minutos:D2}'{segundos:00.0}\"";
+            return string.Format(CultureInfo.InvariantCulture, "{0}{1:D2}°{2:D2}'{3:00.0}\"", sinal, graus, minutos, segundos);
         }
     }
 }

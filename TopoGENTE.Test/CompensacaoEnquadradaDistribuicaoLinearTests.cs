@@ -57,7 +57,7 @@ namespace TopoGente.Test
             var resultado = strategy.Compensar(entrada);
 
             resultado.AprovadoNorma.Should().BeFalse();
-            resultado.AlertaReprovacao.Should().Contain("Erro Angular");
+            resultado.AlertaReprovacao.Should().Contain("Erro de fechamento angular");
         }
 
         [Fact]
@@ -72,7 +72,7 @@ namespace TopoGente.Test
             var resultado = strategy.Compensar(entrada);
 
             resultado.AprovadoNorma.Should().BeFalse();
-            resultado.AlertaReprovacao.Should().Contain("Precisão Linear");
+            resultado.AlertaReprovacao.Should().Contain("Erro de fechamento linear");
         }
 
         [Fact]

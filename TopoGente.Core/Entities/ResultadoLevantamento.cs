@@ -57,7 +57,13 @@ namespace TopoGente.Core.Entities
 
         public bool EhEsboco { get; set; }
 
-                public IReadOnlyList<string> Alertas { get; init; } = System.Array.Empty<string>();
+        public IReadOnlyList<string> Alertas { get; init; } = System.Array.Empty<string>();
+
+        /// <summary>
+        /// Avisos que não reprovam o levantamento (condições de execução da norma). Também estão em <see cref="Alertas"/>;
+        /// separados para que o relatório não repita a mensagem de reprovação, que já é o resultado.
+        /// </summary>
+        public IReadOnlyList<string> AvisosNaoBloqueantes { get; init; } = System.Array.Empty<string>();
 
         /// <summary>
         /// Laudo de discrepância da verificação de linha de base.

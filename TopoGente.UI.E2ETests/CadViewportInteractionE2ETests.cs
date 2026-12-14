@@ -273,13 +273,15 @@ namespace TopoGente.UI.E2ETests
                     vm.ExportarRelatorioQaCommand.Execute(null);
 
                     builder.MessageSpy.AssertSemErros();
-                    Assert.Contains(builder.MessageSpy.Sucessos, s => s.Titulo == "Laudo Técnico Exportado");
+                    Assert.Contains(builder.MessageSpy.Sucessos, s => s.Titulo == "Relatório exportado");
                     Assert.True(File.Exists(tempQaFile));
 
                     string relatorioConteudo = File.ReadAllText(tempQaFile);
-                    Assert.Contains("LAUDO TÉCNICO DE AUDITORIA", relatorioConteudo);
-                    Assert.Contains("NBR 13.133", relatorioConteudo);
-                    Assert.Contains("ESTATÍSTICAS DA SUPERFÍCIE", relatorioConteudo);
+                    Assert.Contains("RELATÓRIO DE CÁLCULO E CONFORMIDADE DA POLIGONAL", relatorioConteudo);
+                    Assert.Contains("RESULTADO:", relatorioConteudo);
+                    Assert.Contains("NBR 13133", relatorioConteudo);
+                    Assert.Contains("5. MODELO DO TERRENO (MDT)", relatorioConteudo);
+                    Assert.DoesNotContain("LAUDO", relatorioConteudo);
                 }
                 finally
                 {

@@ -195,6 +195,7 @@ namespace TopoGente.Core.Services
                 Poligonal = poligonaisCompensadas,
                 Irradiacoes = irradiacoes,
                 Alertas = resultadoPrincipal.Alertas,
+                AvisosNaoBloqueantes = resultadoPrincipal.AvisosNaoBloqueantes,
                 AprovadoNorma = resultadoPrincipal.AprovadoNorma,
                 ErroAngular = resultadoPrincipal.ErroAngular,
                 NumeroEstacoesAngulares = resultadoPrincipal.NumeroEstacoesAngulares,
@@ -393,6 +394,7 @@ namespace TopoGente.Core.Services
                     Ajustamento = new MemoriaAjustamentoDto
                     {
                         Tipo = TipoEstrategiaAjustamento.SemAjustamento,
+                        CenarioTopologico = TipoCenarioPoligonal.AbertaOrientada,
                         AngularAprovado = true,
                         LinearAprovado = true,
                         AltimetricoAprovado = true,
@@ -487,8 +489,9 @@ namespace TopoGente.Core.Services
                     leitura.DistanciaInclinada,
                     ObterLeituraReReciproca(leitura, todasEstacoes) != null));
             }
-            alertasLocal.AddRange(CondicoesNivelamentoTrigonometrico.Avaliar(
-                lancesNivelamento, metadadosAtuais.Tolerancias ?? ParametrosTolerancia.Padrao));
+            var avisosNaoBloqueantes = CondicoesNivelamentoTrigonometrico.Avaliar(
+                lancesNivelamento, metadadosAtuais.Tolerancias ?? ParametrosTolerancia.Padrao);
+            alertasLocal.AddRange(avisosNaoBloqueantes);
 
             var trilha = _organizador.ConstruirTrilhaTopologica(
                 todasEstacoes,
@@ -511,6 +514,7 @@ namespace TopoGente.Core.Services
                 Poligonal = poligonalCompensadaLocal,
                 PoligonalFechada = metadadosAtuais.TipoCenario == TipoCenarioPoligonal.Fechada,
                 Alertas = alertasLocal,
+                AvisosNaoBloqueantes = avisosNaoBloqueantes,
                 AprovadoNorma = compensacao.AprovadoNorma,
                 ErroAngular = compensacao.ErroAngular,
                 NumeroEstacoesAngulares = compensacao.NumeroEstacoesAngulares > 0 ? compensacao.NumeroEstacoesAngulares : nEstacoesAngulares,

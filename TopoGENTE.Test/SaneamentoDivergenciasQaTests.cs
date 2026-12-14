@@ -367,9 +367,10 @@ namespace TopoGente.Test
             string cap3 = formatador.FormatarCapitulo3Ajustamento(resultado.Memorial!.Ajustamento!);
 
             // Assert: Segregação de responsabilidade de formatação ASCII do Capítulo 3
-            cap3.Should().Contain("COMPENSAÇÃO LINEAR PARCIAL (mm)", "o relatório pericial deve conter a coluna de compensação Bowditch");
-            cap3.Should().Contain("CORREÇÃO VETORIAL ACUMULADA", "o relatório pericial deve conter a coluna de deslocamento total acumulado");
-            cap3.Should().Contain("Nota Técnica:", "o relatório deve incluir a nota técnica pericial de distinção entre as correções");
+            cap3.Should().Contain("Correção linear", "a parte Bowditch deve ter nome de uso corrente");
+            cap3.Should().Contain("Correção total", "o deslocamento total deve ter nome de uso corrente");
+            cap3.Should().Contain("Correção total = correção angular + correção linear", "a relação entre as colunas deve estar explícita");
+            cap3.Should().NotContain("VETORIAL").And.NotContain("PARCIAL");
         }
 
         [Fact]

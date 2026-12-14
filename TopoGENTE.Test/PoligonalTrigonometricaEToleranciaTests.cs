@@ -162,7 +162,7 @@ public sealed class PoligonalTrigonometricaEToleranciaTests
 
         // Deve reprovar na norma geral devido ao erro altimétrico
         resultado.AprovadoNorma.Should().BeFalse("O erro altimétrico bruto excede amplamente a tolerância normativa.");
-        resultado.AlertaReprovacao.Should().Contain("Altimétrico");
+        resultado.AlertaReprovacao.Should().Contain("Erro de fechamento altimétrico");
 
         // Mas NÃO deve descartar a compensação planimétrica de Bowditch!
         resultado.PoligonalCompensada.Should().NotBeNull();

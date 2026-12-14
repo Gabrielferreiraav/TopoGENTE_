@@ -306,27 +306,32 @@ namespace TopoGente.Core.Services
                 if (i == 0 && (string.IsNullOrEmpty(nomePartida) || est.Nome.Equals(nomePartida, StringComparison.OrdinalIgnoreCase)))
                 {
                     papel = PapelTopologicoEnum.EstacaoPartida;
-                    string textoRe = !string.IsNullOrWhiteSpace(pontoRe) ? $"amarrado à ré '{pontoRe}'" : "amarrado por azimute de partida";
-                    justificativa = $"Marco inicial de coordenadas conhecidas {textoRe} (HI = {est.AlturaInstrumento:F4} m).";
+                    // Só fatos da caderneta, sem repetir as colunas Função, Ré e AI do relatório.
+                    justificativa = !string.IsNullOrWhiteSpace(pontoRe)
+                        ? $"Orientada pela ré '{pontoRe}'."
+                        : "Orientada pelo azimute de partida informado.";
                     mapaSessao1PorNome[est.Nome] = est;
                 }
                 else if (ehFechamentoAnel)
                 {
                     papel = PapelTopologicoEnum.FechamentoAnel;
                     double deltaHi = mapaSessao1PorNome.TryGetValue(est.Nome, out var s1) ? est.AlturaInstrumento - s1.AlturaInstrumento : 0.0;
-                    justificativa = $"Segunda ocupação de '{est.Nome}' por alteração da altura do instrumento (ΔHI = {deltaHi:+0.0000;-0.0000;0.0000} m). Realizou visada de fechamento angular.";
+                    // A reocupação existe para fechar a poligonal; a mudança da altura do instrumento é consequência
+                    // de montar o aparelho de novo, não o motivo (o texto anterior afirmava o contrário).
+                    justificativa = $"Faz a visada de fechamento angular.{TextoAlturaDiferente(deltaHi, s1)}";
                 }
                 else if (est.NumeroSessao > 1)
                 {
                     papel = PapelTopologicoEnum.VerticeIntermediario;
                     double deltaHi = mapaSessao1PorNome.TryGetValue(est.Nome, out var s1) ? est.AlturaInstrumento - s1.AlturaInstrumento : 0.0;
-                    justificativa = $"Reocupação de '{est.Nome}' por alteração da altura do instrumento (ΔHI = {deltaHi:+0.0000;-0.0000;0.0000} m) para irradiações.";
+                    justificativa = $"Nova ocupação, usada para irradiações.{TextoAlturaDiferente(deltaHi, s1)}";
                 }
                 else
                 {
                     papel = PapelTopologicoEnum.VerticeIntermediario;
-                    string textoRe = !string.IsNullOrWhiteSpace(pontoRe) ? $" com orientação sobre a ré '{pontoRe}'" : string.Empty;
-                    justificativa = $"Vértice intermediário de apoio na poligonal{textoRe} (HI = {est.AlturaInstrumento:F4} m).";
+                    justificativa = !string.IsNullOrWhiteSpace(pontoRe)
+                        ? $"Orientado pela ré '{pontoRe}'."
+                        : "Sem ré registrada.";
                     mapaSessao1PorNome[est.Nome] = est;
                 }
 
@@ -364,12 +369,12 @@ namespace TopoGente.Core.Services
                     OrdemSegundaVisada = visada2.OrdemArquivo,
                     EstacaoSegundaVisada = visada2.EstacaoOcupada,
                     AdotadoParaMdt = true,
-                    Justificativa = $"1ª Visada na Estação '{visada1.EstacaoOcupada}' (ordem {visada1.OrdemArquivo}) eleita para o MDT; 2ª Visada na Estação '{visada2.EstacaoOcupada}' (ordem {visada2.OrdemArquivo}) auditada como checkpoint pericial."
+                    Justificativa = $"Só a visada de '{visada1.EstacaoOcupada}' (linha {visada1.OrdemArquivo}) entra no MDT; a de '{visada2.EstacaoOcupada}' (linha {visada2.OrdemArquivo}) é usada para conferir."
                 });
             }
 
             var listaSentinelas = sentinelas ?? Array.Empty<RegistroSentinelaDescartadaDto>();
-            string resumo = $"Grafo topológico composto por {registrosEstacoes.Count} sessão(ões) física(s) de estação, {homologos.Count} ponto(s) homólogo(s) auditado(s) e {listaSentinelas.Count} sentinela(s) descartada(s).";
+            string resumo = $"{registrosEstacoes.Count} ocupação(ões) de estação, {homologos.Count} nome(s) de ponto repetido(s) e {listaSentinelas.Count} linha(s) da caderneta ignorada(s).";
 
             var registroFechamento = registrosEstacoes.FirstOrDefault(r => r.Papel == PapelTopologicoEnum.FechamentoAnel);
             var irradiacoesFechamento = new List<LeituraEstacaoTotal>();
@@ -432,6 +437,15 @@ namespace TopoGente.Core.Services
                 string.Equals(l.Purpose, "fechamento", StringComparison.OrdinalIgnoreCase));
         }
 
+
+        /// <summary>Informa a altura do instrumento quando difere da 1ª ocupação: o fato, sem inferir o motivo.</summary>
+        private static string TextoAlturaDiferente(double deltaHi, Estacao? primeiraOcupacao)
+        {
+            if (primeiraOcupacao == null || Math.Abs(deltaHi) < 0.0005) return string.Empty;
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                " AI diferente da 1ª ocupação ({0:F3} m).",
+                primeiraOcupacao.AlturaInstrumento);
+        }
     }
 
     public class CaminhamentoPoligonalIterator : ITopografiaIterator

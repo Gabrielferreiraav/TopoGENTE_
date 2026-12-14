@@ -102,7 +102,7 @@ namespace TopoGente.Infrastructure.Adapters.Leitores
                             {
                                 LinhaArquivo = numeroLinha,
                                 ConteudoBruto = linha.Trim(),
-                                MotivoDescarte = "Identificador ausente ou não-numérico com coordenadas nulas (< 1e-6 m)"
+                                MotivoDescarte = "Linha sem nome de ponto e com coordenadas zeradas"
                             });
 
                             _ultimosAvisos.Add(

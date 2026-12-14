@@ -314,11 +314,7 @@ namespace TopoGente.Infrastructure.Adapters.Leitores
                     ?? bsPoint?.Attribute("pntRef")?.Value?.Trim();
 
                 double anguloBs = 0.0;
-                if (bs.Attribute("azimuth") != null)
-                {
-                    anguloBs = double.Parse(bs.Attribute("azimuth")!.Value, cultura) * fatores.Angular;
-                }
-                else if (bs.Attribute("circle") != null)
+                if (bs.Attribute("circle") != null)
                 {
                     anguloBs = double.Parse(bs.Attribute("circle")!.Value, cultura) * fatores.Angular;
                 }
@@ -333,12 +329,14 @@ namespace TopoGente.Infrastructure.Adapters.Leitores
                 {
                     novaEstacao.AdicionarVisada(new LeituraEstacaoTotal
                     {
+                        SetupId = idSetup,
                         EstacaoOcupada = nomeEstacao,
                         PontoVisado = alvoBs,
                         AnguloHorizontal = anguloBs,
                         AlturaInstrumento = hi,
                         AlturaPrisma = targetHeightBs,
                         Tipo = TipoLeitura.Re,
+                        Purpose = "re",
                         Observacao = "Backsight"
                     });
                 }

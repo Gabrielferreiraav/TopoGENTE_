@@ -77,7 +77,7 @@ namespace TopoGente.Core.Strategies
                     PrecisaoRelativa = precisaoRelativa,
                     ErroAltimetrico = erroAltimetrico,
                     AprovadoNorma = false,
-                    AlertaReprovacao = $"Erro Angular ({erroAngular:F4}°) superou a tolerância da NBR 13.133 ({toleranciaGraus:F4}°).",
+                    AlertaReprovacao = $"Erro de fechamento angular ({Math.Abs(erroAngular) * 3600.0:F1}\") acima da tolerância ({toleranciaGraus * 3600.0:F1}\"): poligonal não compensada.",
                     PoligonalCompensada = entrada.PoligonalBruta,
                     Memorial = new MemorialRastreabilidadePericial
                     {
@@ -146,8 +146,8 @@ namespace TopoGente.Core.Strategies
                     ErroAltimetrico = erroAltimetrico,
                     NumeroEstacoesAngulares = nEstacoesAngulares,
                     AprovadoNorma = false,
-                    AlertaReprovacao = $"Erro Altimétrico ({Math.Abs(erroAltimetrico):F4} m) superou a tolerância da NBR 13.133 ({toleranciaAltimetrica:F4} m). " +
-                                       "Planimetria compensada; cotas mantidas sem compensação.",
+                    AlertaReprovacao = $"Erro de fechamento altimétrico ({Math.Abs(erroAltimetrico) * 1000.0:F1} mm) acima da tolerância ({toleranciaAltimetrica * 1000.0:F1} mm): " +
+                                       "planimetria compensada; cotas não compensadas.",
                     PoligonalCompensada = poligonalCompensada,
                     Memorial = new MemorialRastreabilidadePericial
                     {
@@ -364,7 +364,7 @@ namespace TopoGente.Core.Strategies
                 PrecisaoRelativa = precisaoRelativa,
                 ErroAltimetrico = erroAltimetrico,
                 AprovadoNorma = false,
-                AlertaReprovacao = $"Precisão Linear (1:{denominadorArredondado}) ou Fechamento Absoluto ({erroLinearTotal * 1000.0:F1} mm) fora dos limites da NBR 13.133.",
+                AlertaReprovacao = $"Erro de fechamento linear ({erroLinearTotal * 1000.0:F1} mm, precisão 1:{denominadorArredondado}) acima da tolerância (precisão mínima 1:{tolerancias.DenominadorPrecisaoLinear}): poligonal não compensada.",
                 PoligonalCompensada = poligonalBruta
             };
         }
@@ -479,7 +479,10 @@ namespace TopoGente.Core.Strategies
                 double fatorDist = perimetroTotal > 0.0001 ? distAcumulada / perimetroTotal : 0.0;
                 double bowditchE_mm = -erroX * fatorDist * 1000.0;
                 double bowditchN_mm = -erroY * fatorDist * 1000.0;
-                double bowditchZ_mm = totalLeituras > 0 ? -erroAltimetrico * ((double)(i + 1) / totalLeituras) * 1000.0 : 0.0;
+                // Mesmo rateio aplicado em CompensarAltimetriaProporcional (proporcional à distância, NBR 13133:2021, 5.5.2.12).
+                // Antes o memorial informava um rateio igual por estação, que não era o aplicado às cotas.
+                double fatorZ = perimetroTotal > 0.0001 ? fatorDist : (totalLeituras > 0 ? (double)(i + 1) / totalLeituras : 0.0);
+                double bowditchZ_mm = -erroAltimetrico * fatorZ * 1000.0;
 
                 double deltaTotalE_mm = (pComp.X - pBruto.X) * 1000.0;
                 double deltaTotalN_mm = (pComp.Y - pBruto.Y) * 1000.0;

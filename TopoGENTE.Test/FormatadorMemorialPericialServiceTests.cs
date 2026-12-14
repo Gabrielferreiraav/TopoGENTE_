@@ -71,33 +71,26 @@ namespace TopoGente.Test
             // Act
             string texto = _formatador.FormatarCapitulo1TrilhaTopologica(trilha);
 
-            // Assert: Validação estrutural resiliente via regex sem acoplamento a espaçamento único
-            texto.Should().MatchRegex(@"CAPÍTULO 1:\s*HISTÓRICO OPERACIONAL E OCUPAÇÃO DE ESTAÇÕES",
-                "o cabeçalho do capítulo 1 deve estar presente");
+            // Assert: vocabulário de campo e colunas
+            texto.Should().MatchRegex(@"1\.\s*ESTAÇÕES OCUPADAS", "o capítulo 1 deve ter título em linguagem de campo");
+            texto.Should().Contain("Resumo: Grafo de 3 estações físicas.");
+            texto.Should().MatchRegex(@"1\.1\s+Ocupações, na ordem da caderneta");
+            texto.Should().MatchRegex(@"\|\s*Estação\s*\|\s*Ocupação\s*\|\s*AI \(m\)\s*\|\s*Função\s*\|\s*Ré\s*\|\s*Irradiações\s*\|\s*Linhas\s*\|\s*Observação",
+                "a tabela deve usar AI (altura do instrumento) e Ocupação, termos do dia a dia");
+            texto.Should().MatchRegex(@"\|\s*E1\s*\|\s*1ª\s*\|\s*1\.410\s*\|\s*Partida\s*\|\s*E4\s*\|\s*67\s*\|\s*5-7");
+            texto.Should().MatchRegex(@"\|\s*E1\s*\|\s*2ª\s*\|\s*1\.480\s*\|\s*Reocupação \(fechamento\)\s*\|\s*E4\s*\|\s*0\s*\|\s*140-141");
+            texto.Should().Contain("AI = altura do instrumento", "a abreviatura deve ter legenda");
 
-            texto.Should().MatchRegex(@"1\.1\s+Histórico de Ocupações de Estação e Funções no Levantamento",
-                "a seção 1.1 de histórico de ocupações deve estar presente");
+            texto.Should().MatchRegex(@"1\.2\s+Nomes de ponto repetidos");
+            texto.Should().MatchRegex(@"\|\s*70\s*\|\s*E1 / 82\s*\|\s*E2 / 120\s*\|\s*1ª Visada adotada para o MDT");
 
-            texto.Should().MatchRegex(@"\|\s*Estação\s*\|\s*Sessão\s*\|\s*HI\s*\(m\)\s*\|\s*Função no Levantamento",
-                "a tabela de estações deve conter as colunas de identificação e função");
+            texto.Should().MatchRegex(@"1\.3\s+Linhas da caderneta ignoradas");
+            texto.Should().MatchRegex(@"\|\s*153\s*\|\s*TR 0\s*\|\s*Sentinela residual de encerramento de arquivo");
 
-            texto.Should().MatchRegex(@"\|\s*E1\s*\|\s*1\s*\|\s*1\.4100\s*\|\s*Partida da Poligonal\s*\|\s*E4\s*\|\s*67\s*\|\s*5-7",
-                "a estação E1 Sessão 1 deve ser classificada como Partida da Poligonal com ré em E4 e 67 irradiações");
-
-            texto.Should().MatchRegex(@"\|\s*E1\s*\|\s*2\s*\|\s*1\.4800\s*\|\s*Reocupação\s*/\s*Fechamento\s*\|\s*E4\s*\|\s*0\s*\|\s*140-141",
-                "a estação E1 Sessão 2 deve ser classificada como Reocupação / Fechamento");
-
-            texto.Should().MatchRegex(@"1\.2\s+Conferência de Pontos com Dupla Visada",
-                "a seção 1.2 de conferência de homólogos deve estar presente");
-
-            texto.Should().MatchRegex(@"\|\s*70\s*\|\s*E1\s*\(Linha 82\)\s*\|\s*E2\s*\(Linha 120\)\s*\|\s*SIM\s*\(1ª\)",
-                "o ponto homólogo 70 deve apresentar confronto entre 1ª visada em E1 e 2ª visada em E2 adotando a 1ª");
-
-            texto.Should().MatchRegex(@"1\.3\s+Linhas em Branco ou Registros Nulos Descartados",
-                "a seção 1.3 de sentinelas descartadas deve estar presente");
-
-            texto.Should().MatchRegex(@"\|\s*153\s*\|\s*TR 0\s*\|\s*Sentinela residual de encerramento de arquivo",
-                "o registro descartado da linha 153 com conteúdo 'TR 0' e sua justificativa devem ser exibidos");
+            foreach (var jargao in new[] { "CAPÍTULO", "Homólogo", "HISTÓRICO OPERACIONAL", "Sessão" })
+            {
+                texto.Should().NotContain(jargao, "o capítulo 1 não deve usar jargão interno");
+            }
         }
 
         [Fact]
@@ -135,24 +128,20 @@ namespace TopoGente.Test
             // Act
             string texto = _formatador.FormatarCapitulo2MemorialLances(memorialLances);
 
-            // Assert: Estrutura sem acoplamento a espaçamento cosmético
-            texto.Should().MatchRegex(@"CAPÍTULO 2:\s*MEMORIAL DE REDUÇÃO GEOMÉTRICA E TRANSPORTE ANALÍTICO",
-                "o cabeçalho do capítulo 2 deve estar presente");
+            // Assert: abreviaturas e fórmulas antes das tabelas
+            texto.Should().MatchRegex(@"2\.\s*CÁLCULO LANCE A LANCE \(ANTES DA COMPENSAÇÃO\)");
+            texto.IndexOf("Abreviaturas:", StringComparison.Ordinal).Should().BeLessThan(texto.IndexOf("2.1", StringComparison.Ordinal),
+                "o leitor precisa da legenda antes de ler a tabela");
+            texto.Should().Contain("DH = DI · sen Z");
+            texto.Should().Contain("DN = DI · cos Z + AI − AP");
 
-            texto.Should().MatchRegex(@"2\.1\s+Observações Instrumentais Brutas e Reduções Geométricas",
-                "a seção 2.1 de observações brutas deve estar presente");
+            texto.Should().MatchRegex(@"2\.1\s+Observações de campo e reduções");
+            texto.Should().MatchRegex(@"\|\s*1\s*\|\s*E1 → P1\s*\|\s*E4\s*\|.*\|\s*35\.6840");
 
-            texto.Should().MatchRegex(@"\|\s*1\s*\|\s*E1 -> P1\s*\|\s*E4\s*\|.*\|\s*35\.6840",
-                "o primeiro lance E1 -> P1 com ré E4 e leituras angulares/lineares deve estar formatado");
+            texto.Should().MatchRegex(@"2\.2\s+Coordenadas calculadas, sem compensação");
+            texto.Should().MatchRegex(@"\|\s*1\s*\|\s*P1\s*\|\s*-26\.9354\s*\|\s*\+23\.4058\s*\|\s*721993\.7766\s*\|\s*7702659\.1928\s*\|\s*651\.7986");
 
-            texto.Should().MatchRegex(@"2\.2\s+Transporte de Coordenadas Cartesianas Brutas",
-                "a seção 2.2 de transporte de coordenadas deve estar presente");
-
-            texto.Should().MatchRegex(@"\|\s*1\s*\|\s*P1\s*\|\s*-26\.9354\s*\|\s*[+]?23\.4058\s*\|\s*721993\.7766\s*\|\s*7702659\.1928\s*\|\s*651\.7986",
-                "as coordenadas brutas e deltas transportados para P1 devem estar alinhados");
-
-            texto.Should().MatchRegex(@"Perímetro Total Desenvolvido:\s*77\.7960\s*m",
-                "o perímetro total desenvolvido de 77.7960 m deve ser exibido");
+            texto.Should().MatchRegex(@"Perímetro \(soma das DH\):\s*77\.796\s*m");
         }
 
         [Fact]
@@ -192,6 +181,8 @@ namespace TopoGente.Test
                         CorrecaoEMilimetros = -0.3,
                         CorrecaoNMilimetros = -0.8,
                         CorrecaoZMilimetros = -0.5,
+                        DeslocamentoTotalEMilimetros = -1.2,
+                        DeslocamentoTotalNMilimetros = -0.5,
                         CoordenadaECompensada = 721993.7763,
                         CoordenadaNCompensada = 7702659.1920,
                         CoordenadaZCompensada = 651.7981
@@ -202,36 +193,21 @@ namespace TopoGente.Test
             // Act
             string texto = _formatador.FormatarCapitulo3Ajustamento(ajustamento);
 
-            // Assert: Validação estrutural do rateio analítico sem fragilidade de espaçamento
-            texto.Should().MatchRegex(@"CAPÍTULO 3:\s*MEMÓRIA ANALÍTICA DE AJUSTAMENTO E RATEIO DE ERROS",
-                "o cabeçalho do capítulo 3 deve estar presente");
+            // Assert
+            texto.Should().MatchRegex(@"3\.\s*COMPENSAÇÃO DA POLIGONAL");
+            texto.Should().MatchRegex(@"Método:\s*Bowditch");
+            texto.Should().MatchRegex(@"Correção angular\s*\|\s*Correção linear\s*\|\s*Corr\.\s*\|\s*Correção total",
+                "a tabela deve separar a parte angular, a linear (Bowditch) e o total");
 
-            texto.Should().MatchRegex(@"Estratégia Aplicada:\s*COMPENSAÇÃO PROPORCIONAL DE BOWDITCH \(NBR 13\.133\)",
-                "a estratégia aplicada deve ser Bowditch conforme a NBR 13.133");
+            // P1: angular = total − linear = (-1.2 − -0.3; -0.5 − -0.8) = (-0.9; +0.3)
+            texto.Should().MatchRegex(@"\|\s*P1\s*\|\s*35\.684\s*\|\s*-0\.9\s+\+0\.3\s*\|\s*-0\.3\s+-0\.8\s*\|\s*-0\.5\s*\|\s*-1\.2\s+-0\.5\s*\|\s*721993\.776\s+7702659\.192\s+651\.798",
+                "cada linha deve fechar: correção angular + correção linear = correção total");
+            texto.Should().Contain("Correção total = correção angular + correção linear");
 
-            texto.Should().MatchRegex(@"Status Normativo:\s*CONFORME",
-                "o status geral do ajustamento deve ser CONFORME");
-
-            texto.Should().MatchRegex(@"3\.1\s+Balanço de Fechamento e Tolerâncias Normativas",
-                "a seção 3.1 com o balanço de fechamento deve estar presente");
-
-            texto.Should().MatchRegex(@"Fechamento Linear:\s*fL\s*=\s*0\.0152\s*m\s*\(Admissível TL\s*=\s*0\.0384\s*m\)\s*->\s*CONFORME",
-                "o fechamento linear deve confrontar o erro obtido fL com a tolerância TL e indicar aprovação");
-
-            texto.Should().MatchRegex(@"3\.2\s+Memória Analítica de Compensação e Rateio de Vértices \(NBR 13\.133\)",
-                "a seção 3.2 com o rateio de vértices deve estar presente");
-
-            texto.Should().MatchRegex(@"COMPENSAÇÃO LINEAR PARCIAL\s*\(mm\)",
-                "o cabeçalho da tabela deve conter a coluna de compensação linear parcial");
-
-            texto.Should().MatchRegex(@"CORREÇÃO VETORIAL ACUMULADA\s*\(mm\)",
-                "o cabeçalho da tabela deve conter a coluna de correção vetorial acumulada");
-
-            texto.Should().MatchRegex(@"\|\s*P1\s*\|\s*35\.6840\s*\|\s*-0\.3\s*\|\s*-0\.8\s*\|\s*-0\.5\s*\|",
-                "o vértice P1 deve conter as correções proporcionais de Bowditch (-0.3mm em E, -0.8mm em N, -0.5mm em Z)");
-
-            texto.Should().MatchRegex(@"721993\.7763\s*\|\s*7702659\.1920\s*\|\s*651\.7981",
-                "as coordenadas compensadas de P1 devem ser exibidas com exatidão milimétrica");
+            foreach (var jargao in new[] { "COMPENSAÇÃO LINEAR PARCIAL", "CORREÇÃO VETORIAL ACUMULADA", "Balanço", "Vetor Final", "Nota Técnica" })
+            {
+                texto.Should().NotContain(jargao);
+            }
         }
 
         [Fact]
@@ -272,21 +248,12 @@ namespace TopoGente.Test
             // Act
             string texto = _formatador.FormatarCapitulo3Ajustamento(ajustamento);
 
-            // Assert: Confronto geodésico sem acoplamento a tabulações rígidas
-            texto.Should().MatchRegex(@"VERIFICAÇÃO DE LINHA DE BASE \(NBR 13\.133 — CONFRONTO GEODÉSICO\)",
-                "a estratégia aplicada deve ser de verificação de linha de base");
-
-            texto.Should().MatchRegex(@"3\.1\s+Confronto Geodésico com Vértice de Controle",
-                "a seção 3.1 com confronto geodésico deve estar presente");
-
-            texto.Should().MatchRegex(@"Estação de Partida:\s*C1",
-                "a estação de partida C1 deve ser indicada");
-
-            texto.Should().MatchRegex(@"Marco de Chegada:\s*C4",
-                "o marco de chegada C4 deve ser indicado");
-
-            texto.Should().MatchRegex(@"Discrepância Linear:\s*3\.9\s*mm\s*\(Tolerância Tl:\s*19\.5\s*mm\)\s*->\s*CONFORME",
-                "a discrepância linear de 3.9 mm contra tolerância de 19.5 mm deve ser declarada CONFORME");
+            // Assert
+            texto.Should().Contain("Verificação de linha de base");
+            texto.Should().MatchRegex(@"Partida:\s*C1");
+            texto.Should().MatchRegex(@"Marco de chegada:\s*C4");
+            texto.Should().MatchRegex(@"Diferença linear:\s*3\.9\s*mm\s*\(tolerância 19\.5\s*mm\)\s*->\s*dentro");
+            texto.Should().Contain("As coordenadas não são compensadas.");
         }
 
         [Fact]
@@ -299,9 +266,9 @@ namespace TopoGente.Test
             var memorialVazio = new MemorialRastreabilidadePericial();
             string textoVazio = _formatador.FormatarMemorialCompleto(memorialVazio);
 
-            textoVazio.Should().MatchRegex(@"CAPÍTULO 1", "memorial vazio deve conter a estrutura básica do capítulo 1");
-            textoVazio.Should().MatchRegex(@"CAPÍTULO 2", "memorial vazio deve conter a estrutura básica do capítulo 2");
-            textoVazio.Should().MatchRegex(@"CAPÍTULO 3", "memorial vazio deve conter a estrutura básica do capítulo 3");
+            textoVazio.Should().Contain("1. ESTAÇÕES OCUPADAS", "memorial vazio deve conter a estrutura básica do capítulo 1");
+            textoVazio.Should().Contain("2. CÁLCULO LANCE A LANCE", "memorial vazio deve conter a estrutura básica do capítulo 2");
+            textoVazio.Should().Contain("3. COMPENSAÇÃO DA POLIGONAL", "memorial vazio deve conter a estrutura básica do capítulo 3");
         }
     }
 }

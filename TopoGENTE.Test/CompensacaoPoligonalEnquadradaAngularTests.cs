@@ -91,7 +91,7 @@ namespace TopoGente.Test
             var resultado = strategy.Compensar(entrada);
 
             Assert.False(resultado.AprovadoNorma);
-            Assert.Contains("superou a tolerância", resultado.AlertaReprovacao);
+            Assert.Contains("acima da tolerância", resultado.AlertaReprovacao);
         }
 
         [Fact]

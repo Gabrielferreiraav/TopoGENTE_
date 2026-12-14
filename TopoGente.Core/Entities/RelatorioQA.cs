@@ -18,6 +18,12 @@ namespace TopoGente.Core.Entities
         /// </summary>
         public MemorialRastreabilidadePericial? MemorialRastreabilidade { get; set; }
 
+        /// <summary>Número de ângulos medidos (n) usado na tolerância angular.</summary>
+        public int NumeroEstacoesAngulares { get; set; }
+
+        /// <summary>Perímetro L (soma das distâncias horizontais) usado nas tolerâncias linear e altimétrica (m).</summary>
+        public double PerimetroMetros { get; set; }
+
         public double ErroAngular { get; set; }
         public double ErroLinear { get; set; }
         public double ErroAltimetrico { get; set; }
@@ -60,8 +66,35 @@ namespace TopoGente.Core.Entities
             AltimetricoConforme;
     }
 
+    /// <summary>O que foi conferido. Cada tipo compara grandezas diferentes, então o laudo os apresenta de forma diferente.</summary>
+    public enum TipoConferenciaQa
+    {
+        /// <summary>Ponto de coordenada conhecida visado como controle (purpose "check"): compara posição e cota.</summary>
+        PontoControle,
+
+        /// <summary>
+        /// Conferência da ré na estação de partida: compara a DISTÂNCIA horizontal medida até a ré com a distância
+        /// calculada pelas coordenadas conhecidas, e a cota da ré obtida pela visada com a conhecida.
+        /// </summary>
+        ConferenciaRe,
+
+        /// <summary>Mesmo ponto irradiado de duas estações: compara as duas posições e cotas obtidas.</summary>
+        DuplaVisada
+    }
+
     public class EventoQACheck
     {
+        public TipoConferenciaQa Tipo { get; set; } = TipoConferenciaQa.PontoControle;
+
+        /// <summary>Conferência da ré: distância horizontal medida até a ré (m).</summary>
+        public double? DistanciaMedidaMetros { get; set; }
+
+        /// <summary>Conferência da ré: distância horizontal entre as coordenadas conhecidas da estação e da ré (m).</summary>
+        public double? DistanciaCalculadaMetros { get; set; }
+
+        /// <summary>Ponto de controle sem coordenada conhecida: a conferência não pôde ser feita.</summary>
+        public bool SemCoordenadaConhecida { get; set; }
+
         // Chave lógica (setupID + targetPoint + timeStamp (se existir))
         public string SetupId { get; set; } = string.Empty;
         public string TargetPoint { get; set; } = string.Empty;
