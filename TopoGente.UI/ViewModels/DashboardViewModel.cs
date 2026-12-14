@@ -1326,9 +1326,8 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
 
 
-            RelatorioQaAtual = relatorio;
+            RelatorioQaAtual = relatorio; // o setter já notifica as propriedades formatadas
             OnPropertyChanged(nameof(TextoStatusBar));
-            NotificarPropriedadesFormatadas();
 
         }
 
