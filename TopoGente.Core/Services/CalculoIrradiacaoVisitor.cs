@@ -22,6 +22,7 @@ namespace TopoGente.Core.Services
 
         private readonly Dictionary<string, PontoCoordenada> _pontosCompensados;
         private readonly Dictionary<string, PontoCoordenada> _pontosConhecidos;
+        private readonly string? _nomeEstacaoPartida;
 
         public List<PontoCoordenada> IrradiacoesCalculadas { get; private set; } = new();
 
@@ -33,6 +34,7 @@ namespace TopoGente.Core.Services
             _pontosCompensados = poligonalCompensada.GroupBy(p => p.Nome, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             _pontosConhecidos = pontosConhecidos ?? new Dictionary<string, PontoCoordenada>(StringComparer.OrdinalIgnoreCase);
+            _nomeEstacaoPartida = poligonalCompensada.Count > 0 ? poligonalCompensada[0].Nome : null;
             _azimuteInicial = azimuteInicial;
         }
 
@@ -91,6 +93,19 @@ namespace TopoGente.Core.Services
         {
             PontoCoordenada? pontoRe = null;
 
+            // Ré externa da estação de partida: a poligonal foi orientada por _azimuteInicial (informado pelo
+            // usuário ou calculado pela coordenada da ré, conforme o modo). As irradiações da partida usam o mesmo
+            // azimute; recalculá-lo pela NEZ da ré giraria as irradiações em relação à poligonal quando o modo é
+            // "azimute informado". Ré que é vértice da poligonal (ex.: reocupação no fechamento) segue pelas coordenadas.
+            if (_nomeEstacaoPartida != null &&
+                string.Equals(_estacaoAtual!.Nome, _nomeEstacaoPartida, StringComparison.OrdinalIgnoreCase) &&
+                !_pontosCompensados.ContainsKey(leitura.PontoVisado))
+            {
+                _azimuteReVigente = _azimuteInicial;
+                _anguloHorizontalReVigente = leitura.AnguloHorizontal;
+                return;
+            }
+
             if (_pontosConhecidos.TryGetValue(leitura.PontoVisado, out var pConhecido))
                 pontoRe = pConhecido;
             else if (_pontosCompensados.TryGetValue(leitura.PontoVisado, out var pPoligonal))
@@ -135,6 +150,7 @@ namespace TopoGente.Core.Services
             pontoIrradiado.YBruto = pontoIrradiado.Y;
             pontoIrradiado.ZBruto = pontoIrradiado.Z;
             pontoIrradiado.Descricao = leitura.Observacao ?? string.Empty; // <-- O transporte semântico vital
+            pontoIrradiado.LeituraOrigem = leitura;
             IrradiacoesCalculadas.Add(pontoIrradiado);
             _estacaoBase?.AdicionarPontoCalculado(pontoIrradiado);
         }

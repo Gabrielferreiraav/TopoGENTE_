@@ -154,12 +154,9 @@ public sealed class ToleranciasNormativasNBR13133Tests
     {
         var service = new QaCheckService();
         var estacoes = new List<Estacao>();
-        var resultado = new ResultadoLevantamento
+        var poligonal = new List<PontoCoordenada>
         {
-            Poligonal = new List<PontoCoordenada>
-            {
-                new() { Nome = "E1", X = 1000.0, Y = 1000.0, Z = 100.0, AzimuteChegada = 0.0 }
-            }
+            new() { Nome = "E1", X = 1000.0, Y = 1000.0, Z = 100.0, AzimuteChegada = 0.0 }
         };
 
         var ptosConhecidos = new Dictionary<string, PontoCoordenada>
@@ -174,6 +171,7 @@ public sealed class ToleranciasNormativasNBR13133Tests
             EstacaoOcupada = "E1",
             PontoVisado = "M1",
             Purpose = "check",
+            Tipo = TipoLeitura.Irradiacao,
             AnguloHorizontal = 90.0,
             AnguloVertical = 90.0,
             DistanciaInclinada = 50.015, // DeltaXY de 15 mm (0.015 m)
@@ -181,6 +179,11 @@ public sealed class ToleranciasNormativasNBR13133Tests
             AlturaPrisma = 0.0
         });
         estacoes.Add(estacao);
+
+        // A conferência usa o ponto calculado pelo motor para a leitura de controle.
+        var visitor = new CalculoIrradiacaoVisitor(poligonal, null, azimuteInicial: 0.0);
+        estacao.Accept(visitor);
+        var resultado = new ResultadoLevantamento { Poligonal = poligonal, Irradiacoes = visitor.IrradiacoesCalculadas };
 
         // Tolerância estrita (DeltaXY = 0.010 m = 10 mm): deve exceder
         var tolEstrita = ParametrosTolerancia.ClasseIP with { ToleranciaCheckDeltaXY = 0.010 };

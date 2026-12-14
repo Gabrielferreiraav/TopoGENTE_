@@ -230,7 +230,7 @@ namespace TopoGente.Test
             return n;
         }
 
-        private static (ResultadoLevantamento, RelatorioQA) Processar(string arquivo, string partida, string re,
+        internal static (ResultadoLevantamento, RelatorioQA) Processar(string arquivo, string partida, string re,
             bool usarCoordenadaRe, double azimutePartida = 0.0)
         {
             var caderneta = new LeituraArquivoFactory().ProcessarArquivoComResultado(FormatoArquivoEntrada.Fbk, File.ReadAllLines(ResolverCaderneta(arquivo)));

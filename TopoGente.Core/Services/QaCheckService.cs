@@ -89,23 +89,10 @@ namespace TopoGente.Core.Services
                 return rel;
             }
 
-            var poligonalPorNome = resultado.Poligonal
-                .GroupBy(p => p.Nome, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.Last(), StringComparer.OrdinalIgnoreCase);
+            var pontosDoMotor = IndexarIrradiacoesPorLeitura(resultado.Irradiacoes);
 
             foreach (var estacao in estacoesOrganizadas)
             {
-                if (!poligonalPorNome.TryGetValue(estacao.Nome, out var pEstacao))
-                {
-                    pEstacao = estacao.CoordenadaConhecida;
-                }
-
-                if (pEstacao == null) continue;
-
-                double azimuteOrientacao = pEstacao == resultado.Poligonal.First()
-                    ? resultado.Poligonal.First().AzimuteChegada
-                    : (pEstacao.AzimuteChegada < 180 ? pEstacao.AzimuteChegada + 180 : pEstacao.AzimuteChegada - 180);
-
                 var checks = estacao.Leituras
                     .Where(l => string.Equals(l.Purpose, "check", StringComparison.OrdinalIgnoreCase))
                     .ToList();
@@ -127,7 +114,9 @@ namespace TopoGente.Core.Services
                         continue;
                     }
 
-                    var pObs = GeometriaTopograficaHelper.CalcularPontoIrradiado(pEstacao, check, azimuteOrientacao);
+                    // Ponto calculado pelo motor para esta leitura; sem ele (estação sem coordenada) não há o que conferir.
+                    var pObs = BuscarPontoDoMotor(pontosDoMotor, check);
+                    if (pObs == null) continue;
 
                     var dx = pObs.X - pConhecido.X;
                     var dy = pObs.Y - pConhecido.Y;
@@ -151,7 +140,7 @@ namespace TopoGente.Core.Services
             }
 
             AuditarAmarracaoRePartida(estacoesOrganizadas, resultado, pontosConhecidos, rel);
-            AuditarHomologos(estacoesOrganizadas, poligonalPorNome, resultado.Poligonal.First(), rel);
+            AuditarHomologos(estacoesOrganizadas, pontosDoMotor, rel);
 
             return rel;
         }
@@ -199,24 +188,15 @@ namespace TopoGente.Core.Services
 
         private static void AuditarHomologos(
             List<Estacao> estacoesOrganizadas,
-            Dictionary<string, PontoCoordenada> poligonalPorNome,
-            PontoCoordenada pontoPartida,
+            PontosDoMotor pontosDoMotor,
             RelatorioQA rel)
         {
+            // A conferência compara os pontos que o motor calculou (e que vão ao desenho e ao MDT);
+            // nunca recalcula a geometria por uma orientação própria.
             var observacoes = new List<(Estacao Estacao, LeituraEstacaoTotal Leitura, PontoCoordenada Ponto)>();
 
             foreach (var estacao in estacoesOrganizadas)
             {
-                if (!poligonalPorNome.TryGetValue(estacao.Nome, out var pEstacao))
-                {
-                    pEstacao = estacao.CoordenadaConhecida;
-                }
-                if (pEstacao == null) continue;
-
-                double azOrientacao = ReferenceEquals(pEstacao, pontoPartida) || pEstacao.Nome.Equals(pontoPartida.Nome, StringComparison.OrdinalIgnoreCase)
-                    ? pontoPartida.AzimuteChegada
-                    : (pEstacao.AzimuteChegada < 180 ? pEstacao.AzimuteChegada + 180 : pEstacao.AzimuteChegada - 180);
-
                 foreach (var l in estacao.Leituras)
                 {
                     if (l.Tipo != TipoLeitura.Irradiacao ||
@@ -228,8 +208,8 @@ namespace TopoGente.Core.Services
                         continue;
                     }
 
-                    var pObs = GeometriaTopograficaHelper.CalcularPontoIrradiado(pEstacao, l, azOrientacao);
-                    observacoes.Add((estacao, l, pObs));
+                    var pObs = BuscarPontoDoMotor(pontosDoMotor, l);
+                    if (pObs != null) observacoes.Add((estacao, l, pObs));
                 }
             }
 
@@ -262,6 +242,41 @@ namespace TopoGente.Core.Services
                 }
             }
         }
+
+        private sealed record PontosDoMotor(
+            Dictionary<LeituraEstacaoTotal, PontoCoordenada> PorLeitura,
+            Dictionary<(string Estacao, int Ordem, string Nome), PontoCoordenada> PorOrdem);
+
+        private static PontosDoMotor IndexarIrradiacoesPorLeitura(IReadOnlyList<PontoCoordenada>? irradiacoes)
+        {
+            var porLeitura = new Dictionary<LeituraEstacaoTotal, PontoCoordenada>(ReferenceEqualityComparer.Instance);
+            var porOrdem = new Dictionary<(string, int, string), PontoCoordenada>();
+
+            foreach (var p in irradiacoes ?? Array.Empty<PontoCoordenada>())
+            {
+                var l = p.LeituraOrigem;
+                if (l == null) continue;
+                porLeitura.TryAdd(l, p);
+                if (l.OrdemArquivo > 0)
+                    porOrdem.TryAdd(ChaveOrdem(l), p);
+            }
+
+            return new PontosDoMotor(porLeitura, porOrdem);
+        }
+
+        /// <summary>
+        /// Ponto do motor para a leitura: pela própria instância e, se a caderneta foi relida em outra instância,
+        /// pela linha de origem (estação, ordem no arquivo, nome visado).
+        /// </summary>
+        private static PontoCoordenada? BuscarPontoDoMotor(PontosDoMotor indice, LeituraEstacaoTotal leitura)
+        {
+            if (indice.PorLeitura.TryGetValue(leitura, out var p)) return p;
+            if (leitura.OrdemArquivo > 0 && indice.PorOrdem.TryGetValue(ChaveOrdem(leitura), out p)) return p;
+            return null;
+        }
+
+        private static (string, int, string) ChaveOrdem(LeituraEstacaoTotal l) =>
+            ((l.EstacaoOcupada ?? string.Empty).Trim().ToUpperInvariant(), l.OrdemArquivo, (l.PontoVisado ?? string.Empty).Trim().ToUpperInvariant());
 
         public static RelatorioQA Avaliar(
             double erroAngularGraus,

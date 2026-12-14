@@ -84,17 +84,24 @@ namespace TopoGente.Test
                 AlturaPrisma = 1.50
             });
 
-            var resultado = new ResultadoLevantamento
+            var poligonal = new List<PontoCoordenada>
             {
-                Poligonal = new List<PontoCoordenada>
-                {
-                    new() { Nome = "E1", X = 1000, Y = 1000, Z = 100, AzimuteChegada = 0.0 }
-                }
+                new() { Nome = "E1", X = 1000, Y = 1000, Z = 100, AzimuteChegada = 0.0 }
             };
 
             var conhecidos = new Dictionary<string, PontoCoordenada>(StringComparer.OrdinalIgnoreCase)
             {
                 ["E4"] = new() { Nome = "E4", X = 1000, Y = 1100, Z = 100 }
+            };
+
+            // A conferência compara os pontos calculados pelo motor (não recalcula irradiações).
+            var visitor = new CalculoIrradiacaoVisitor(poligonal, conhecidos, azimuteInicial: 0.0);
+            e1.Accept(visitor);
+
+            var resultado = new ResultadoLevantamento
+            {
+                Poligonal = poligonal,
+                Irradiacoes = visitor.IrradiacoesCalculadas
             };
 
             var rel = new QaCheckService().GerarRelatorioQaChecks(

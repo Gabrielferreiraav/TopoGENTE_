@@ -22,6 +22,12 @@ namespace TopoGente.Core.Entities
 
         public double AzimuteChegada { get; set; }
 
+        /// <summary>
+        /// Leitura da caderneta que gerou este ponto (irradiações). Serve para rastrear e conferir o ponto
+        /// calculado pelo motor sem recalculá-lo; nula para vértices da poligonal e pontos conhecidos.
+        /// </summary>
+        public LeituraEstacaoTotal? LeituraOrigem { get; set; }
+
         public string TipoDescricao
         {
             get
