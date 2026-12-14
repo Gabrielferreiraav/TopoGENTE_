@@ -140,6 +140,22 @@ public sealed record ParametrosTolerancia
     public string ObterFormulaAltimetricaFormatada(double perimetroTotalMetros) =>
         ObterStrategy().ObterFormulaAltimetricaFormatada(perimetroTotalMetros, this);
 
+    /// <summary>
+    /// Folga numérica da comparação altimétrica (m). Absorve apenas o ruído de ponto flutuante:
+    /// 10⁻⁹ m está várias ordens abaixo da menor resolução exibida no laudo (0,01 mm).
+    /// </summary>
+    public const double EpsilonComparacaoAltimetricaMetros = 1e-9;
+
+    /// <summary>
+    /// Ponto único de decisão do fechamento altimétrico: |fz| ≤ Tz(L), com Tz da norma selecionada
+    /// (NBR 13133:2021, Tabela 6: C·√K, K em km). Usado pelas estratégias de compensação, pelo
+    /// relatório de QA e pela verificação de linha de base, para que todos decidam igual na fronteira.
+    /// </summary>
+    /// <param name="erroAltimetricoMetros">Erro de fechamento altimétrico fz (m), com sinal.</param>
+    /// <param name="extensaoMetros">Extensão horizontal da linha ou circuito (m).</param>
+    public bool AvaliarConformidadeAltimetrica(double erroAltimetricoMetros, double extensaoMetros) =>
+        Math.Abs(erroAltimetricoMetros) <= CalcularToleranciaAltimetricaMetros(extensaoMetros) + EpsilonComparacaoAltimetricaMetros;
+
     // === PRESETS NORMATIVOS NBR 13.133:2021 (VIGENTE) ===
 
     /// <summary>Poligonal Principal PP (NBR 13.133:2021 — p &lt;= 5", 1:12.000, 120 mm/√km).</summary>

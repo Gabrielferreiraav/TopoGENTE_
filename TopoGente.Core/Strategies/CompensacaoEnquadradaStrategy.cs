@@ -121,7 +121,7 @@ namespace TopoGente.Core.Strategies
             }
 
             double[] azimutesCompensados = CalcularAzimutesCompensados(poligonalBruta, erroAngular, nEstacoes);
-            var elementos = CalcularElementos(entrada.Leituras, azimutesCompensados);
+            var elementos = CalcularElementos(entrada, azimutesCompensados);
 
             double xFinal = entrada.PontoPartida.X + Somar(elementos.DeltaX);
             double yFinal = entrada.PontoPartida.Y + Somar(elementos.DeltaY);
@@ -158,43 +158,14 @@ namespace TopoGente.Core.Strategies
                 return dtoReprovado;
             }
 
+            // Mesma regra da poligonal fechada: altimetria (5.5.3 / Tabela 6) julgada à parte da
+            // planimetria (5.6.5). Reprovada, a planimetria aprovada é compensada e o erro altimétrico
+            // não é distribuído (5.6.4): as cotas ficam brutas.
             double toleranciaAltimetrica = tolerancias.CalcularToleranciaAltimetricaMetros(elementos.PerimetroTotal);
-            if (Ultrapassa(Math.Abs(erroAltimetrico), toleranciaAltimetrica, PrecisaoRelativaEpsilon))
-            {
-                var memorialLances = CriarMemorialLances(entrada, elementos);
-                var rateiosNulos = CriarRateioNulo(entrada);
-                var memoriaAjuste = CriarMemoriaAjustamento(
-                    TipoEstrategiaAjustamento.PoligonalEnquadrada,
-                    erroAngular,
-                    erroLinearTotal,
-                    erroAltimetrico,
-                    precisaoRelativa,
-                    nEstacoes,
-                    elementos.PerimetroTotal,
-                    tolerancias,
-                    rateiosNulos,
-                    aprovadoGeral: false);
+            bool altimetricoExcedido = !tolerancias.AvaliarConformidadeAltimetrica(erroAltimetrico, elementos.PerimetroTotal);
+            double erroAltimetricoDistribuido = altimetricoExcedido ? 0.0 : erroAltimetrico;
 
-                return new ResultadoCompensacaoDTO
-                {
-                    ErroAngular = erroAngular,
-                    ErroX = erroX,
-                    ErroY = erroY,
-                    ErroLinearTotal = erroLinearTotal,
-                    PrecisaoRelativa = precisaoRelativa,
-                    ErroAltimetrico = erroAltimetrico,
-                    AprovadoNorma = false,
-                    AlertaReprovacao = $"Erro Altimétrico ({Math.Abs(erroAltimetrico):F4} m) superou a tolerância da NBR 13.133 ({toleranciaAltimetrica:F4} m).",
-                    PoligonalCompensada = poligonalBruta,
-                    Memorial = new MemorialRastreabilidadePericial
-                    {
-                        Lances = memorialLances,
-                        Ajustamento = memoriaAjuste
-                    }
-                };
-            }
-
-            var poligonalCompensada = ConstruirPoligonalCompensada(entrada, azimutesCompensados, elementos, erroX, erroY, erroAltimetrico);
+            var poligonalCompensada = ConstruirPoligonalCompensada(entrada, azimutesCompensados, elementos, erroX, erroY, erroAltimetricoDistribuido);
             var memorialLancesAprovado = CriarMemorialLances(entrada, elementos);
             var rateiosAprovados = CriarRateioVertices(entrada, poligonalCompensada, elementos);
             var memoriaAjusteAprovado = CriarMemoriaAjustamento(
@@ -217,8 +188,11 @@ namespace TopoGente.Core.Strategies
                 ErroLinearTotal = erroLinearTotal,
                 PrecisaoRelativa = precisaoRelativa,
                 ErroAltimetrico = erroAltimetrico,
-                AprovadoNorma = true,
-                AlertaReprovacao = string.Empty,
+                AprovadoNorma = !altimetricoExcedido,
+                AlertaReprovacao = altimetricoExcedido
+                    ? $"Erro Altimétrico ({Math.Abs(erroAltimetrico):F4} m) superou a tolerância da NBR 13.133 ({toleranciaAltimetrica:F4} m). " +
+                      "Planimetria compensada; cotas mantidas sem compensação."
+                    : string.Empty,
                 PoligonalCompensada = poligonalCompensada,
                 Memorial = new MemorialRastreabilidadePericial
                 {
@@ -277,8 +251,14 @@ namespace TopoGente.Core.Strategies
             return azimutesCompensados;
         }
 
-        private static ElementosPoligonal CalcularElementos(List<LeituraEstacaoTotal> leituras, double[] azimutesCompensados)
+        /// <summary>
+        /// Reduz cada lance a distância horizontal e desnível. Quando o processador fornece as reduções
+        /// recíprocas (média vante/ré), elas são usadas, como na poligonal fechada: a média cancela o erro
+        /// de índice vertical e, em boa parte, curvatura e refração (NBR 13133:2021, 5.5.3.1).
+        /// </summary>
+        private static ElementosPoligonal CalcularElementos(CompensacaoPoligonalInputDTO entrada, double[] azimutesCompensados)
         {
+            var leituras = entrada.Leituras;
             int nEstacoes = leituras.Count;
             var deltaX = new double[nEstacoes];
             var deltaY = new double[nEstacoes];
@@ -290,8 +270,10 @@ namespace TopoGente.Core.Strategies
             for (int i = 0; i < nEstacoes; i++)
             {
                 var leitura = leituras[i];
-                double dh = GeometriaTopograficaHelper.CalcularDistanciaHorizontal(leitura.DistanciaInclinada, leitura.AnguloVertical);
-                double dn = GeometriaTopograficaHelper.CalcularDesnivel(leitura.DistanciaInclinada, leitura.AnguloVertical, leitura.AlturaInstrumento, leitura.AlturaPrisma);
+                var (dh, dn) = entrada.ReducoesReciprocas != null && i < entrada.ReducoesReciprocas.Count
+                    ? entrada.ReducoesReciprocas[i]
+                    : (GeometriaTopograficaHelper.CalcularDistanciaHorizontal(leitura.DistanciaInclinada, leitura.AnguloVertical),
+                       GeometriaTopograficaHelper.CalcularDesnivel(leitura.DistanciaInclinada, leitura.AnguloVertical, leitura.AlturaInstrumento, leitura.AlturaPrisma));
 
                 distanciasHorizontais[i] = dh;
                 desniveis[i] = dn;
@@ -571,11 +553,13 @@ namespace TopoGente.Core.Strategies
 
             bool angularOk = Math.Abs(erroAngular) <= tolerancias.CalcularToleranciaAngularGraus(nEstacoes) + AngularEpsilonGraus;
             bool linearOk = tolerancias.AvaliarConformidadeLinear(erroLinearTotal, perimetroTotal).AprovadoGeral;
-            bool altimetricoOk = Math.Abs(erroAltimetrico) <= tolAltimetricaM + PrecisaoRelativaEpsilon;
+            bool altimetricoOk = tolerancias.AvaliarConformidadeAltimetrica(erroAltimetrico, perimetroTotal);
 
             return new MemoriaAjustamentoDto
             {
-                Tipo = aprovadoGeral ? tipo : TipoEstrategiaAjustamento.SemAjustamento,
+                // O tipo registra o ajustamento planimétrico efetivamente aplicado: reprovação apenas
+                // altimétrica mantém a compensação planimétrica (ver Compensar).
+                Tipo = aprovadoGeral || (angularOk && linearOk) ? tipo : TipoEstrategiaAjustamento.SemAjustamento,
                 ErroFechamentoAngularSegundos = Math.Abs(erroAngular) * 3600.0,
                 ToleranciaAngularSegundos = tolAngularSegundos,
                 AngularAprovado = angularOk,

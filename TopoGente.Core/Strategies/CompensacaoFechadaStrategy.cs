@@ -112,12 +112,16 @@ namespace TopoGente.Core.Strategies
                 return dtoReprovado;
             }
 
+            // Altimetria (NBR 13133:2021, 5.5.3 / Tabela 6) é julgada à parte da planimetria (5.6.5):
+            // reprovada, a planimetria aprovada continua compensada por Bowditch, mas o erro altimétrico
+            // NÃO é distribuído (5.6.4: ajusta-se apenas o que atende à tolerância). As cotas ficam brutas.
             double toleranciaAltimetrica = tolerancias.CalcularToleranciaAltimetricaMetros(elementos.PerimetroTotal);
-            bool altimetricoExcedido = Ultrapassa(Math.Abs(erroAltimetrico), toleranciaAltimetrica, PrecisaoRelativaEpsilon);
+            bool altimetricoExcedido = !tolerancias.AvaliarConformidadeAltimetrica(erroAltimetrico, elementos.PerimetroTotal);
+            double erroAltimetricoDistribuido = altimetricoExcedido ? 0.0 : erroAltimetrico;
 
-            var poligonalCompensada = ConstruirPoligonalCompensada(entrada, azimutesCompensados, elementos, erroX, erroY, erroAltimetrico);
+            var poligonalCompensada = ConstruirPoligonalCompensada(entrada, azimutesCompensados, elementos, erroX, erroY, erroAltimetricoDistribuido);
             var memorialLancesCompensado = CriarMemorialLances(entrada, elementos);
-            var rateiosAprovados = CriarRateioVertices(entrada, poligonalCompensada, elementos, erroX, erroY, erroAltimetrico);
+            var rateiosAprovados = CriarRateioVertices(entrada, poligonalCompensada, elementos, erroX, erroY, erroAltimetricoDistribuido);
             var memoriaAjusteCompensado = CriarMemoriaAjustamento(
                 TipoEstrategiaAjustamento.Bowditch,
                 erroAngular,
@@ -140,8 +144,10 @@ namespace TopoGente.Core.Strategies
                     ErroLinearTotal = erroLinearTotal,
                     PrecisaoRelativa = precisaoRelativa,
                     ErroAltimetrico = erroAltimetrico,
+                    NumeroEstacoesAngulares = nEstacoesAngulares,
                     AprovadoNorma = false,
-                    AlertaReprovacao = $"Erro Altimétrico ({Math.Abs(erroAltimetrico):F4} m) superou a tolerância da NBR 13.133 ({toleranciaAltimetrica:F4} m).",
+                    AlertaReprovacao = $"Erro Altimétrico ({Math.Abs(erroAltimetrico):F4} m) superou a tolerância da NBR 13.133 ({toleranciaAltimetrica:F4} m). " +
+                                       "Planimetria compensada; cotas mantidas sem compensação.",
                     PoligonalCompensada = poligonalCompensada,
                     Memorial = new MemorialRastreabilidadePericial
                     {
@@ -538,7 +544,7 @@ namespace TopoGente.Core.Strategies
 
             bool angularOk = Math.Abs(erroAngular) <= tolerancias.CalcularToleranciaAngularGraus(nEstacoes) + AngularEpsilonGraus;
             bool linearOk = tolerancias.AvaliarConformidadeLinear(erroLinearTotal, perimetroTotal).AprovadoGeral;
-            bool altimetricoOk = Math.Abs(erroAltimetrico) <= tolAltimetricaM + PrecisaoRelativaEpsilon;
+            bool altimetricoOk = tolerancias.AvaliarConformidadeAltimetrica(erroAltimetrico, perimetroTotal);
 
             bool eh2021 = tolerancias.EdicaoNorma == EdicaoNorma13133Enum.Nbr13133_2021;
             string descNorma = eh2021 ? "NBR 13133:2021 (Vigente)" : "NBR 13133:1994 (Legado)";

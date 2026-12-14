@@ -62,7 +62,7 @@ namespace TopoGente.Core.Services
                     ? perimetro / resultado.ErroLinear
                     : 0.0;
 
-                rel.AltimetricoConforme = Math.Abs(rel.ErroAltimetrico) <= rel.ToleranciaAltimetricaAdmissivel + 1e-4;
+                rel.AltimetricoConforme = tolerancias.AvaliarConformidadeAltimetrica(rel.ErroAltimetrico, perimetro);
             }
 
             return rel;
@@ -280,7 +280,7 @@ namespace TopoGente.Core.Services
                 : 0.0;
 
             bool angularConforme = Math.Abs(erroAngularGraus) <= tolAngularGraus + 1e-6;
-            bool altimetricoConforme = Math.Abs(erroAltimetricoMetros) <= tolAltimetrica + 1e-4;
+            bool altimetricoConforme = tolerancias.AvaliarConformidadeAltimetrica(erroAltimetricoMetros, perimetroTotalMetros);
 
             return new RelatorioQA
             {

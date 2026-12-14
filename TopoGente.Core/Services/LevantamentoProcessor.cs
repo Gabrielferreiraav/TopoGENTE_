@@ -477,6 +477,19 @@ namespace TopoGente.Core.Services
             var alertasLocal = new List<string>();
             if (!compensacao.AprovadoNorma) alertasLocal.Add(compensacao.AlertaReprovacao);
 
+            // Condições de execução do nivelamento trigonométrico (Tabela 6 / 5.5.3.1): avisos, não reprovação.
+            var lancesNivelamento = new List<CondicoesNivelamentoTrigonometrico.Lance>(leiturasPoligonal.Count);
+            foreach (var leitura in leiturasPoligonal)
+            {
+                lancesNivelamento.Add(new CondicoesNivelamentoTrigonometrico.Lance(
+                    leitura.EstacaoOcupada ?? string.Empty,
+                    leitura.PontoVisado ?? string.Empty,
+                    leitura.DistanciaInclinada,
+                    ObterLeituraReReciproca(leitura, todasEstacoes) != null));
+            }
+            alertasLocal.AddRange(CondicoesNivelamentoTrigonometrico.Avaliar(
+                lancesNivelamento, metadadosAtuais.Tolerancias ?? ParametrosTolerancia.Padrao));
+
             var trilha = _organizador.ConstruirTrilhaTopologica(
                 todasEstacoes,
                 todasEstacoes,

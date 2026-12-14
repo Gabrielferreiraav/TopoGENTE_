@@ -170,7 +170,7 @@ namespace TopoGente.Core.Strategies
 
                 ErroAltimetricoMetros = deltaZ,
                 ToleranciaAltimetricaMetros = tolerancias.CalcularToleranciaAltimetricaMetros(perimetroTotal),
-                AltimetricoAprovado = Math.Abs(deltaZ) <= tolerancias.CalcularToleranciaAltimetricaMetros(perimetroTotal) + EpsilonLinear,
+                AltimetricoAprovado = tolerancias.AvaliarConformidadeAltimetrica(deltaZ, perimetroTotal),
 
                 RateioVertices = rateioVertices,
                 LaudoLinhaBase = laudo

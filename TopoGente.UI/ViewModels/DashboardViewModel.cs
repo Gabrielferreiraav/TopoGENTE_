@@ -4367,7 +4367,9 @@ private async Task ProcessarAsync()
 
 
 
-                "As coordenadas calculadas são brutas e impróprias para uso cartográfico legal.", 
+                (resultado.Memorial?.Ajustamento is { AngularAprovado: true, LinearAprovado: true, AltimetricoAprovado: false }
+                    ? "A planimetria foi compensada; as cotas são brutas e impróprias para uso cartográfico legal."
+                    : "As coordenadas calculadas são brutas e impróprias para uso cartográfico legal."),
 
 
 
@@ -4441,7 +4443,17 @@ private async Task ProcessarAsync()
 
 
 
-                _messageService.MostrarSucesso("Compensação concluída. NBR 13.133 atendida com sucesso.", "Sucesso");
+                var observacoes = resultado.Alertas ?? [];
+                foreach (var observacao in observacoes)
+                {
+                    AvisosDiagnostico.Add(observacao);
+                }
+
+                _messageService.MostrarSucesso(
+                    observacoes.Count == 0
+                        ? "Compensação concluída. NBR 13.133 atendida com sucesso."
+                        : "Compensação concluída. NBR 13.133 atendida com sucesso.\n\nObservações:\n" + string.Join("\n", observacoes),
+                    "Sucesso");
 
 
 
