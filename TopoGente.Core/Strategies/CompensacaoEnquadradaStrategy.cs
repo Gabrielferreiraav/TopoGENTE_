@@ -167,7 +167,7 @@ namespace TopoGente.Core.Strategies
 
             var poligonalCompensada = ConstruirPoligonalCompensada(entrada, azimutesCompensados, elementos, erroX, erroY, erroAltimetricoDistribuido);
             var memorialLancesAprovado = CriarMemorialLances(entrada, elementos);
-            var rateiosAprovados = CriarRateioVertices(entrada, poligonalCompensada, elementos, erroX, erroY);
+            var rateiosAprovados = CriarRateioVertices(entrada, poligonalCompensada, elementos, erroX, erroY, erroAltimetricoDistribuido);
             var memoriaAjusteAprovado = CriarMemoriaAjustamento(
                 TipoEstrategiaAjustamento.PoligonalEnquadrada,
                 erroAngular,
@@ -323,9 +323,11 @@ namespace TopoGente.Core.Strategies
                     erroY,
                     elementos.PerimetroTotal);
 
-                double dzCompensado = CompensarAltimetriaSimples(
+                double dzCompensado = CompensarAltimetriaProporcional(
                     elementos.Desniveis[j],
+                    elementos.DistanciasHorizontais[j],
                     erroAltimetrico,
+                    elementos.PerimetroTotal,
                     entrada.Leituras.Count);
 
                 xAtual += dxCompensado;
@@ -363,8 +365,16 @@ namespace TopoGente.Core.Strategies
             return (deltaX - (erroX * fator), deltaY - (erroY * fator));
         }
 
-        private static double CompensarAltimetriaSimples(double desnivel, double erroAltimetrico, int nEstacoes)
-            => desnivel - (erroAltimetrico / nEstacoes);
+        /// <summary>
+        /// Erro altimétrico distribuído proporcionalmente à distância horizontal do lance (NBR 13133:2021, 5.5.2.12),
+        /// a mesma regra da poligonal fechada. Perímetro nulo: divisão igual por lance.
+        /// </summary>
+        private static double CompensarAltimetriaProporcional(
+            double desnivel, double distanciaHorizontal, double erroAltimetrico, double perimetroTotal, int nEstacoes)
+        {
+            double fator = perimetroTotal > 0 ? (distanciaHorizontal / perimetroTotal) : (1.0 / nEstacoes);
+            return desnivel - (erroAltimetrico * fator);
+        }
 
         private static ResultadoCompensacaoDTO ReprovarPorPrecisaoLinear(
             double erroAngular,
@@ -468,7 +478,8 @@ namespace TopoGente.Core.Strategies
             List<PontoCoordenada> poligonalCompensada,
             ElementosPoligonal elementos,
             double erroX,
-            double erroY)
+            double erroY,
+            double erroAltimetrico)
         {
             var rateios = new List<MemoriaRateioVerticeDto>();
             var poligonalBruta = entrada.PoligonalBruta;
@@ -499,6 +510,8 @@ namespace TopoGente.Core.Strategies
                 // Parcela da compensação linear (Bowditch) acumulada até o vértice, separada do deslocamento
                 // total (angular + linear), como na poligonal fechada.
                 double fatorDist = elementos.PerimetroTotal > 0.0001 ? distAcumulada / elementos.PerimetroTotal : 0.0;
+                // Mesmo rateio aplicado em CompensarAltimetriaProporcional (antes: deslocamento total, que não separava o rateio).
+                double fatorZ = elementos.PerimetroTotal > 0.0001 ? fatorDist : (double)(i + 1) / entrada.Leituras.Count;
 
                 rateios.Add(new MemoriaRateioVerticeDto
                 {
@@ -506,7 +519,7 @@ namespace TopoGente.Core.Strategies
                     DistanciaAcumulada = distAcumulada,
                     CorrecaoEMilimetros = -erroX * fatorDist * 1000.0,
                     CorrecaoNMilimetros = -erroY * fatorDist * 1000.0,
-                    CorrecaoZMilimetros = dZ_mm,
+                    CorrecaoZMilimetros = -erroAltimetrico * fatorZ * 1000.0,
                     DeslocamentoTotalEMilimetros = dE_mm,
                     DeslocamentoTotalNMilimetros = dN_mm,
                     DeslocamentoTotalZMilimetros = dZ_mm,
