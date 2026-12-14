@@ -11,6 +11,7 @@ using TopoGente.Infrastructure.Adapters.Leitores;
 using TopoGente.PresentationCore.Tolerances;
 using TopoGente.PresentationCore.Units;
 using Xunit;
+using TopoGente.Test.Builders;
 
 namespace TopoGente.Test
 {
@@ -190,23 +191,10 @@ namespace TopoGente.Test
             Assert.Contains("sem nenhuma correção", cap3);
         }
 
-        // ---- Reprodução ponta a ponta com a caderneta real (motor) ----
-
-        private static string ResolverCaderneta(string nome)
-        {
-            var dir = AppDomain.CurrentDomain.BaseDirectory;
-            foreach (var c in new[] { Path.Combine(dir, "readme", nome), Path.Combine(dir, "..", "..", "..", "..", "readme", nome), Path.Combine(dir, "..", "..", "..", "readme", nome) })
-            {
-                var full = Path.GetFullPath(c);
-                if (File.Exists(full)) return full;
-            }
-            throw new FileNotFoundException(nome);
-        }
-
         [Fact]
         public void Caderneta121377_Motor_ReprovaAngularELinear_EExportacaoNaoExibeConforme()
         {
-            var caderneta = new LeituraArquivoFactory().ProcessarArquivoComResultado(FormatoArquivoEntrada.Fbk, File.ReadAllLines(ResolverCaderneta("121377.FBK")));
+            var caderneta = new LeituraArquivoFactory().ProcessarArquivoComResultado(FormatoArquivoEntrada.Fbk, File.ReadAllLines(CadernetasReais.Caminho("121377.FBK")));
             var organizador = new OrganizarCaminhamento();
             var estacoes = organizador.UnificarEstacoes(caderneta.Estacoes);
             var e1 = caderneta.PontosConhecidosGlobais["E1"];

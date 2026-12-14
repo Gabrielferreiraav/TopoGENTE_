@@ -137,6 +137,7 @@ public class HilbertSortTests
     // Benchmark registrado (não falha — serve como baseline de desempenho)
     // -------------------------------------------------------------------------
 
+    [Trait("Categoria", "Desempenho")]
     [Theory]
     [InlineData(1_000)]
     [InlineData(5_000)]

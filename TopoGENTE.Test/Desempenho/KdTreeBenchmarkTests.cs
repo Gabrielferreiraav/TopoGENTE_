@@ -66,6 +66,7 @@ public class KdTreeBenchmarkTests
         }
     }
 
+    [Trait("Categoria", "Desempenho")]
     [Theory]
     [InlineData(100)]
     [InlineData(1_000)]

@@ -1,12 +1,56 @@
 using System;
+using System.IO;
+using System.Linq;
 using FluentAssertions;
+using TopoGente.Core.Entities;
+using TopoGente.Core.Services;
 using TopoGente.Core.Utilities;
+using TopoGente.Infrastructure.Adapters.Leitores;
 using Xunit;
 
-namespace TopoGENTE.Test
+namespace TopoGente.Test
 {
-    public class ConversorAngulosSexagesimalCompactoTests
+    /// <summary>
+    /// ConversorAngulos: grados, sexagesimal DDD.MMSS (compacto) e graus decimais, nos dois sentidos.
+    /// </summary>
+    public class ConversorAngulosTests
     {
+        // ===================== origem: CadernetaIngestaoParserTests.cs =====================
+
+        // ──────────────────────────────────────────────────────────────────────────────
+        // 1. ConversorAngulos (DDD.MMSS, Graus Decimais, Gradiados/Gons)
+        // ──────────────────────────────────────────────────────────────────────────────
+
+        [Theory]
+        [InlineData(100.0, 90.0)]
+        [InlineData(200.0, 180.0)]
+        [InlineData(300.0, 270.0)]
+        [InlineData(400.0, 360.0)]
+        [InlineData(50.0, 45.0)]
+        public void ConversorAngulos_DeGradiadosParaDecimal_ConverteCorretamente(double gons, double esperadoGraus)
+        {
+            double resultado = ConversorAngulos.DeGradiadosParaDecimal(gons);
+            Assert.Equal(esperadoGraus, resultado, 5);
+        }
+
+        [Fact]
+        public void ConversorAngulos_ConverterParaDecimal_AplicaRegrasPorFormato()
+        {
+            // Sexagesimal DDD.MMSS -> 108°30'00" = 108.5°
+            double sexa = ConversorAngulos.ConverterParaDecimal(108.3000, FormatoAngularEnum.SexagesimalDddMmSs);
+            Assert.Equal(108.5, sexa, 4);
+
+            // Graus Decimais -> 108.5 -> 108.5°
+            double dec = ConversorAngulos.ConverterParaDecimal(108.5, FormatoAngularEnum.GrausDecimais);
+            Assert.Equal(108.5, dec, 4);
+
+            // Gradiados (Gons) -> 200 gons -> 180°
+            double gon = ConversorAngulos.ConverterParaDecimal(200.0, FormatoAngularEnum.GradiadosGons);
+            Assert.Equal(180.0, gon, 4);
+        }
+
+        // ===================== origem: ConversorAngulosSexagesimalCompactoTests.cs =====================
+
         [Theory]
         [InlineData(0.0, 0.0)]
         [InlineData(90.0000, 90.0)]

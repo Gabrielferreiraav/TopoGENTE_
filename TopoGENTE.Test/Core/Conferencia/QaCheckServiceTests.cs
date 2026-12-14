@@ -1,16 +1,25 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using FluentAssertions;
-using TopoGente.Core.Entities;
 using TopoGente.Core.Entities.Pericia;
+using TopoGente.Core.Entities;
 using TopoGente.Core.Services;
+using TopoGente.Core.Strategies;
+using TopoGente.Infrastructure.Adapters.Leitores;
 using TopoGente.Test.Builders;
 using Xunit;
 
 namespace TopoGente.Test
 {
-    public sealed class QaCheckServiceTests
+    /// <summary>
+    /// QaCheckService: tolerância angular (fonte única com a estratégia, vértices únicos, troca de classe)
+    /// e auditoria da amarração da ré e dos pontos homólogos.
+    /// </summary>
+    public class QaCheckServiceTests
     {
+        // ===================== origem: QaCheckServiceTests.cs =====================
+
         [Fact]
         public void GerarRelatorioQaChecks_AoTrocarParaClasseIP_DeveRecalcularToleranciaAngularSemReaproveitarMemorialClasseIVP()
         {
@@ -120,24 +129,91 @@ namespace TopoGente.Test
                 "as mensagens devem usar a linguagem de campo");
         }
 
+        // ===================== origem: SaneamentoDivergenciasQaTests.cs =====================
+
+
+
         [Fact]
-        public void FormatadorMemorialPericial_PoligonalFechadaReprovada_PreservaCenarioFechadaEExibeFormulas()
+        public void PoligonalFechada_ComReocupacaoEstacaoInicial_DeveContarApenasVerticesUnicos()
         {
-            var ajustamento = new TopoGente.Core.Entities.Pericia.MemoriaAjustamentoDto
+            // Arrange: Poligonal fechada E1 -> P1 -> P2 -> E1 (4 elementos na lista, mas apenas 3 vértices geométricos únicos)
+            var poligonal = new List<PontoCoordenada>
             {
-                Tipo = TopoGente.Core.Entities.Pericia.TipoEstrategiaAjustamento.SemAjustamento,
-                CenarioTopologico = TipoCenarioPoligonal.Fechada,
-                DescricaoNormativa = "NBR 13133:2021 (Vigente)",
-                FormulaAngularDescricao = "Ta = (3 * 5\" * √4) + 10\"",
-                FormulaLinearDescricao = "TP = L / 12000 (Item 5.6.6)",
-                AngularAprovado = false
+                new() { Nome = "E1", X = 722020.7120, Y = 7702635.7870, Z = 651.9340 },
+                new() { Nome = "P1", X = 721993.7740, Y = 7702659.1897, Z = 651.7986 },
+                new() { Nome = "P2", X = 721994.9347, Y = 7702674.4410, Z = 651.8883 },
+                new() { Nome = "E1", X = 722020.7120, Y = 7702635.7870, Z = 651.9340 }
             };
 
-            string texto = new FormatadorMemorialPericialService().FormatarCapitulo3Ajustamento(ajustamento);
+            var tolerancias = new ParametrosTolerancia
+            {
+                CoeficienteAngularB = 15.0,
+                TermoCentragemCa = 5.0
+            };
 
-            // Fechada reprovada nunca pode ser descrita como aberta, mesmo sem a tolerância registrada.
-            texto.Should().NotContain("aberta");
-            texto.Should().Contain("Não compensada: o erro de fechamento angular ficou fora da tolerância.");
+            var resultado = new ResultadoLevantamento
+            {
+                Poligonal = poligonal,
+                ErroAngular = 30.96 / 3600.0,
+                Perimetro = 97.44
+            };
+
+            var qaService = new QaCheckService();
+
+            // Act: Executar QA Checks sem memorial pré-existente
+            var rel = qaService.GerarRelatorioQaChecks(new List<Estacao>(), resultado, new Dictionary<string, PontoCoordenada>(), tolerancias);
+
+            // Assert: n deve ser 3 (e não 4), logo Ta = 15.0 * sqrt(3) + 5.0 = 30.9808"
+            double taEsperadoSegundos = (15.0 * Math.Sqrt(3)) + 5.0;
+            rel.ToleranciaAngularSegundos.Should().BeApproximately(taEsperadoSegundos, 1e-4,
+                "a tolerância angular em segundos deve calcular n=3 vértices únicos conforme NBR 13.133");
+            rel.ToleranciaAngularAdmissivel.Should().BeApproximately(taEsperadoSegundos / 3600.0, 1e-4,
+                "a tolerância angular em graus deve corresponder analiticamente a Ta / 3600");
+        }
+
+        [Fact]
+        public void QaCheckService_DeveUtilizarToleranciaAngularDaEstrategiaComoFonteUnicaDaVerdade()
+        {
+            // Arrange: ResultadoLevantamento com Memorial onde a estratégia calculou Ta = 30.9808" (n=3, b=15, Ca=5)
+            double taEstrategiaSegundos = 30.9808;
+            var resultado = new ResultadoLevantamento
+            {
+                Poligonal = new List<PontoCoordenada>
+                {
+                    new() { Nome = "E1", X = 100, Y = 100 },
+                    new() { Nome = "P1", X = 200, Y = 200 },
+                    new() { Nome = "P2", X = 150, Y = 300 },
+                    new() { Nome = "E1", X = 100, Y = 100 }
+                },
+                ErroAngular = 0.005,
+                Perimetro = 100.0,
+                Memorial = new MemorialRastreabilidadePericial
+                {
+                    Ajustamento = new MemoriaAjustamentoDto
+                    {
+                        Tipo = TipoEstrategiaAjustamento.Bowditch,
+                        ToleranciaAngularSegundos = taEstrategiaSegundos,
+                        AngularAprovado = true
+                    }
+                }
+            };
+
+            var qaService = new QaCheckService();
+            var tolerancias = new ParametrosTolerancia
+            {
+                CoeficienteAngularB = 15.0,
+                TermoCentragemCa = 5.0
+            };
+
+            // Act
+            var rel = qaService.GerarRelatorioQaChecks(new List<Estacao>(), resultado, new Dictionary<string, PontoCoordenada>(), tolerancias);
+
+            // Assert: QaCheckService deve convergir com a estratégia quando avaliados sob os mesmos parâmetros normativos
+            rel.ToleranciaAngularSegundos.Should().BeApproximately(taEstrategiaSegundos, 1e-4,
+                "a tolerância angular em segundos deve refletir a fonte única da verdade proveniente da estratégia de ajustamento");
+            rel.ToleranciaAngularAdmissivel.Should().BeApproximately(taEstrategiaSegundos / 3600.0, 1e-4,
+                "a tolerância admissível em graus deve refletir Ta/3600 da estratégia de ajustamento");
+            rel.AngularConforme.Should().BeTrue("a aprovação angular deve convergir com a avaliação da estratégia");
         }
     }
 }

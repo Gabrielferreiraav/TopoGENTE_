@@ -1,13 +1,22 @@
 using System;
 using System.IO;
 using System.Linq;
+using TopoGente.Core.Entities;
+using TopoGente.Core.Services;
+using TopoGente.Core.Utilities;
 using TopoGente.Infrastructure.Adapters.Leitores;
 using Xunit;
 
 namespace TopoGente.Test
 {
+    /// <summary>
+    /// Leitura de cadernetas FBK: linhas sentinela, NEZ (nome, duplicados, coordenadas locais),
+    /// unidades e separador decimal, caderneta real 113503.
+    /// </summary>
     public class LeitorFbkTests
     {
+        // ===================== origem: LeitorFbkTests.cs =====================
+
         // Dataset base: poligonal fechada sintética com 4 estações e 1 linha sentinela residual ao final.
         // Representa fielmente o padrão gerado por coletores Topcon/Sokkia ao exportar para FBK.
         private static readonly string[] _fbkEmMemoria = new[]
@@ -243,6 +252,69 @@ namespace TopoGente.Test
             leitor.Ler(linhas);
 
             Assert.Contains(leitor.UltimosAvisos, aviso => aviso.Contains("CONFLITO NEZ"));
+        }
+
+        // ===================== origem: CadernetaIngestaoParserTests.cs =====================
+
+
+        // ──────────────────────────────────────────────────────────────────────────────
+        // 3. LeitorFbk (Coordenadas Locais e Extração de Baseline)
+        // ──────────────────────────────────────────────────────────────────────────────
+
+        [Fact]
+        public void LeitorFbk_QuandoCoordenadaLocalSemMilhao_ToleraParsingEEmiteAvisoRastreabilidade()
+        {
+            // Dataset sintético em memória (elimina Mystery Guest e skip silencioso)
+            var linhas = new[]
+            {
+                "UNIT METER DECDEG",
+                "NEZ \"E1\" 7702635.7870 722020.7120 651.934",
+                "NEZ \"E4\" 7702688.6120 722000.4820 652.186",
+                "STN \"E1\" 1.500",
+                "BS \"E4\" 0.0000",
+                "AD VA \"P1\" 45.0000 50.000 90.0000 \"V\"",
+                "STN \"P1\" 1.500",
+                "BS \"E1\" 225.0000",
+                "AD VA \"P2\" 90.0000 50.000 90.0000 \"V\"",
+                "STN \"P2\" 1.500",
+                "BS \"P1\" 270.0000",
+                "AD VA \"E1\" 180.0000 50.000 90.0000 \"V\"",
+                // Coordenadas locais (sem a magnitude de milhão): NEZ 70 2726.1160 21957.8820 652.233 MF1
+                "NEZ 70 2726.1160 21957.8820 652.233 MF1"
+            };
+            var leitor = new LeitorFbk();
+            var config = ConfiguracaoImportacao.PadraoFbk;
+
+            var estacoes = leitor.Ler(linhas, config);
+
+            // Verifica que estações e visadas foram lidas sem abortar
+            Assert.NotEmpty(estacoes);
+            Assert.True(estacoes.Count >= 3, "Deveria ter extraído as sessões/estações E1, P1, P2");
+
+            // Verifica que os pontos de baseline conhecidos E1 e E4 foram registrados
+            Assert.True(leitor.UltimosPontosConhecidos.ContainsKey("E1"), "Baseline E1 deve estar nos pontos conhecidos");
+            Assert.True(leitor.UltimosPontosConhecidos.ContainsKey("E4"), "Baseline E4 deve estar nos pontos conhecidos");
+
+            var pE1 = leitor.UltimosPontosConhecidos["E1"];
+            var pE4 = leitor.UltimosPontosConhecidos["E4"];
+
+            Assert.Equal(7702635.7870, pE1.Y, 3);
+            Assert.Equal(722020.7120, pE1.X, 3);
+            Assert.Equal(651.934, pE1.Z, 3);
+
+            Assert.Equal(7702688.6120, pE4.Y, 3);
+            Assert.Equal(722000.4820, pE4.X, 3);
+            Assert.Equal(652.186, pE4.Z, 3);
+
+            // Verifica ponto 70 com coordenadas locais
+            Assert.True(leitor.UltimosPontosConhecidos.ContainsKey("70"), "Ponto 70 deve ter sido registrado");
+            var p70 = leitor.UltimosPontosConhecidos["70"];
+            Assert.Equal(2726.1160, p70.Y, 3);
+            Assert.Equal(21957.8820, p70.X, 3);
+            Assert.Equal(652.233, p70.Z, 3);
+
+            // Verifica que o aviso de magnitude local foi registrado em UltimosAvisos
+            Assert.Contains(leitor.UltimosAvisos, a => a.Contains("Ponto '70' possui coordenadas sem a casa de milhão"));
         }
     }
 }

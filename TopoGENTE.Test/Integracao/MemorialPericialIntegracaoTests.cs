@@ -9,6 +9,7 @@ using TopoGente.Core.Services;
 using TopoGente.Core.Strategies;
 using TopoGente.Infrastructure.Adapters.Leitores;
 using Xunit;
+using TopoGente.Test.Builders;
 
 namespace TopoGente.Test
 {
@@ -23,30 +24,11 @@ namespace TopoGente.Test
         private readonly OrganizarCaminhamento _organizador = new();
         private readonly FormatadorMemorialPericialService _formatador = new();
 
-        private static string ResolverCaminhoCaderneta(string nomeArquivo)
-        {
-            var diretorioAtual = AppDomain.CurrentDomain.BaseDirectory;
-            var caminhosCandidatos = new[]
-            {
-                Path.Combine(diretorioAtual, "readme", nomeArquivo),
-                Path.Combine(diretorioAtual, "..", "..", "..", "..", "readme", nomeArquivo),
-                Path.Combine(diretorioAtual, "..", "..", "..", "readme", nomeArquivo)
-            };
-
-            foreach (var candidato in caminhosCandidatos)
-            {
-                var fullPath = Path.GetFullPath(candidato);
-                if (File.Exists(fullPath)) return fullPath;
-            }
-
-            throw new FileNotFoundException($"Arquivo de caderneta de teste não encontrado: {nomeArquivo}");
-        }
-
         [Fact]
         public void ProcessarCaderneta_ComSentinelasDeFechamentoResidual_RegistraLinhasDescartadasNoMemorial()
         {
             // Arrange
-            string caminho = ResolverCaminhoCaderneta("113503.FBK");
+            string caminho = CadernetasReais.Caminho("113503.FBK");
             var linhas = File.ReadAllLines(caminho);
 
             // Act
@@ -82,7 +64,7 @@ namespace TopoGente.Test
         public void ConstruirTrilhaTopologica_QuandoEstacaoPossuiVariacaoSignificativaDeAlturaInstrumento_DesmembraEmSessoesDistintas()
         {
             // Arrange
-            string caminho = ResolverCaminhoCaderneta("113503.FBK");
+            string caminho = CadernetasReais.Caminho("113503.FBK");
             var linhas = File.ReadAllLines(caminho);
             var caderneta = _leitorFactory.ProcessarArquivoComResultado(FormatoArquivoEntrada.Fbk, linhas);
 
@@ -120,7 +102,7 @@ namespace TopoGente.Test
         public void VerificacaoLinhaBase_ComPontosConhecidos_GeraLaudoDeDiscrepanciasNoMemorialPericial()
         {
             // Arrange
-            string caminho = ResolverCaminhoCaderneta("113503.FBK");
+            string caminho = CadernetasReais.Caminho("113503.FBK");
             var linhas = File.ReadAllLines(caminho);
             var caderneta = _leitorFactory.ProcessarArquivoComResultado(FormatoArquivoEntrada.Fbk, linhas);
             var estacoesUnificadas = _organizador.UnificarEstacoes(caderneta.Estacoes);
@@ -183,7 +165,7 @@ namespace TopoGente.Test
         public void ConstruirTrilhaTopologica_QuandoPontoEVisadoDeMultiplasEstacoes_CatalogaComoPontoHomologo()
         {
             // Arrange
-            string caminho = ResolverCaminhoCaderneta("121377.FBK");
+            string caminho = CadernetasReais.Caminho("121377.FBK");
             var linhas = File.ReadAllLines(caminho);
 
             // Act
@@ -221,7 +203,7 @@ namespace TopoGente.Test
         public void ProcessarMemorialPericial_CadernetaCompletamenteAuditada_GeraOsTresCapitulosEstruturados()
         {
             // Arrange
-            string caminho = ResolverCaminhoCaderneta("121377.FBK");
+            string caminho = CadernetasReais.Caminho("121377.FBK");
             var linhas = File.ReadAllLines(caminho);
             var caderneta = _leitorFactory.ProcessarArquivoComResultado(FormatoArquivoEntrada.Fbk, linhas);
             var estacoesUnificadas = _organizador.UnificarEstacoes(caderneta.Estacoes);

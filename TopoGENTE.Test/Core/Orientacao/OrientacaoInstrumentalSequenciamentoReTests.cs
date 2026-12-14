@@ -9,6 +9,7 @@ using TopoGente.Core.Strategies;
 using TopoGente.Core.Utilities;
 using TopoGente.Infrastructure.Adapters.Leitores;
 using Xunit;
+using TopoGente.Test.Builders;
 
 namespace TopoGente.Test
 {
@@ -20,25 +21,6 @@ namespace TopoGente.Test
 
         private static LevantamentoProcessor CriarProcessor()
             => new(new ClassificadorGrafo(), new CompensacaoStrategyFactory());
-
-        private static string ResolverCaminhoCaderneta(string nomeArquivo)
-        {
-            var baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            var candidatos = new[]
-            {
-                Path.Combine(baseDir, "readme", nomeArquivo),
-                Path.Combine(baseDir, "..", "..", "..", "..", "readme", nomeArquivo),
-                Path.Combine(baseDir, "..", "..", "..", "readme", nomeArquivo)
-            };
-
-            foreach (var candidato in candidatos)
-            {
-                var full = Path.GetFullPath(candidato);
-                if (File.Exists(full)) return full;
-            }
-
-            throw new FileNotFoundException($"Caderneta não encontrada: {nomeArquivo}");
-        }
 
         private static LeituraEstacaoTotal CriarLeitura(
             string estacao,
@@ -188,7 +170,7 @@ namespace TopoGente.Test
         [Fact]
         public void Processar_Fbk121377_DescontaHzReInicialEZeroSetNaReocupacao_Produz69_84Segundos()
         {
-            var linhas = File.ReadAllLines(ResolverCaminhoCaderneta("121377.FBK"));
+            var linhas = File.ReadAllLines(CadernetasReais.Caminho("121377.FBK"));
             var caderneta = new LeituraArquivoFactory().ProcessarArquivoComResultado(FormatoArquivoEntrada.Fbk, linhas);
             var estacoesUnificadas = new OrganizarCaminhamento().UnificarEstacoes(caderneta.Estacoes);
 
@@ -230,7 +212,7 @@ namespace TopoGente.Test
         [Fact]
         public void Processar_Fbk113503_Preserva30_96SegundosEAprovacaoNormativa()
         {
-            var linhas = File.ReadAllLines(ResolverCaminhoCaderneta("113503.FBK"));
+            var linhas = File.ReadAllLines(CadernetasReais.Caminho("113503.FBK"));
             var caderneta = new LeituraArquivoFactory().ProcessarArquivoComResultado(FormatoArquivoEntrada.Fbk, linhas);
             var estacoesUnificadas = new OrganizarCaminhamento().UnificarEstacoes(caderneta.Estacoes);
 
