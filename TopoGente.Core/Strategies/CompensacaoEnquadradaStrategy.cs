@@ -366,8 +366,9 @@ namespace TopoGente.Core.Strategies
         }
 
         /// <summary>
-        /// Erro altimétrico distribuído proporcionalmente à distância horizontal do lance (NBR 13133:2021, 5.5.2.12),
-        /// a mesma regra da poligonal fechada. Perímetro nulo: divisão igual por lance.
+        /// Erro altimétrico distribuído proporcionalmente à distância horizontal do lance, a mesma regra da poligonal
+        /// fechada. A NBR 13133:2021 não fixa o método para o nivelamento trigonométrico (5.5.3); o critério vem do
+        /// 5.5.2.12 (nivelamento geométrico), por analogia, e o 5.6.4 admite qualquer método. Perímetro nulo: divisão igual por lance.
         /// </summary>
         private static double CompensarAltimetriaProporcional(
             double desnivel, double distanciaHorizontal, double erroAltimetrico, double perimetroTotal, int nEstacoes)

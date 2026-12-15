@@ -464,5 +464,16 @@ namespace TopoGente.Test
             rateio.Select(v => v.CorrecaoZMilimetros).Should().Equal(
                 new[] { 0.0, -3.75, -26.25, -30.0 }, (a, b) => System.Math.Abs(a - b) < 1e-6);
         }
+
+        [Fact]
+        public void Memorial_Capitulo3_DescreveACotaProporcional_ECitaO5_5_2_12PorAnalogia()
+        {
+            var cap3 = new TopoGente.Core.Services.FormatadorMemorialPericialService()
+                .FormatarCapitulo3Ajustamento(Compensar().Memorial!.Ajustamento);
+
+            cap3.Should().Contain("assim como o erro de cota");
+            cap3.Should().NotContain("dividido igualmente entre os lances", "desde a Task 4 a cota da enquadrada é proporcional à distância");
+            cap3.Should().Contain("5.5.2.12").And.Contain("por analogia");
+        }
     }
 }

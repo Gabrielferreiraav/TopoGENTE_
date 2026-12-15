@@ -78,7 +78,7 @@ namespace TopoGente.Test
             {
                 var r = ajuste.RateioVertices[i];
                 double esperado = -rel.ErroAltimetrico * r.DistanciaAcumulada / perimetro * 1000.0;
-                r.CorrecaoZMilimetros.Should().BeApproximately(esperado, 1e-6, "NBR 13133:2021, 5.5.2.12: proporcional à distância");
+                r.CorrecaoZMilimetros.Should().BeApproximately(esperado, 1e-6, "proporcional à distância (5.5.2.12 por analogia)");
 
                 double aplicada = (r.CoordenadaZCompensada - lances[i - 1].CoordenadaZBruta) * 1000.0;
                 r.CorrecaoZMilimetros.Should().BeApproximately(aplicada, 1e-6,

@@ -207,11 +207,12 @@ namespace TopoGente.Core.Services
                     ? "poligonal enquadrada, compensada entre os pontos de partida e de chegada"
                     : "poligonal fechada";
                 sb.AppendLine($"Método: Bowditch ({metodo}). O erro angular é dividido igualmente entre as estações; o erro linear é");
-                // Texto fiel ao algoritmo de cada estratégia: a fechada distribui a cota pela distância (NBR 13133:2021, 5.5.2.12);
-                // a enquadrada, hoje, divide o erro de cota igualmente entre os lances.
-                sb.AppendLine(ajustamento.Tipo == TipoEstrategiaAjustamento.PoligonalEnquadrada
-                    ? "distribuído proporcionalmente à distância acumulada; o erro de cota é dividido igualmente entre os lances."
-                    : "distribuído proporcionalmente à distância acumulada, assim como o erro de cota.");
+                // Fechada e enquadrada distribuem a cota pela distância acumulada. A NBR 13133:2021 não fixa o método de
+                // ajustamento do nivelamento trigonométrico (5.5.3); o critério é o do 5.5.2.12 (nivelamento geométrico),
+                // adotado por analogia, e o 5.6.4 admite qualquer método de ajustamento para poligonais.
+                sb.AppendLine("distribuído proporcionalmente à distância acumulada, assim como o erro de cota. Para a cota, a norma");
+                sb.AppendLine("não fixa o método no nivelamento trigonométrico; adotou-se o critério do item 5.5.2.12 (proporcional");
+                sb.AppendLine("à distância), por analogia ao nivelamento geométrico.");
                 if (!ajustamento.AltimetricoAprovado)
                 {
                     sb.AppendLine("ATENÇÃO: o fechamento altimétrico ficou fora da tolerância. A planimetria foi compensada; as cotas NÃO foram");

@@ -98,10 +98,10 @@ public static class ToleranciaInfoHelper
     {
         [ModoAvaliacaoLinearEnum.AmbosRigorosoNBR] = new(
             Modo: ModoAvaliacaoLinearEnum.AmbosRigorosoNBR,
-            Titulo: "Ambos (Rigoroso NBR 13.133) — Padrão Compulsório",
-            NomeExibicao: "Ambos (Rigoroso NBR 13.133)",
+            Titulo: "Ambos (Rigoroso NBR 13.133:1994)",
+            NomeExibicao: "Ambos (Rigoroso NBR 13.133:1994)",
             RegraMatematica: "Aprovado se: (P_obtido ≥ P_min) E (el ≤ TP = c + d·√L_km)",
-            Descricao: "Critério oficial da ABNT NBR 13.133. O levantamento é reprovado se falhar em qualquer um dos dois requisitos: deve satisfazer tanto a precisão relativa fracionária mínima (1/P) quanto o limite de erro linear absoluto em milímetros (TP).",
+            Descricao: "Critério da edição de 1994 da NBR 13.133 (a edição de 2021 só usa o relativo, 1:12 000, item 5.6.6 b). O levantamento é reprovado se falhar em qualquer um dos dois requisitos: deve satisfazer tanto a precisão relativa fracionária mínima (1/P) quanto o limite de erro linear absoluto em milímetros (TP).",
             Aplicacoes: "• Fiscalização de obras públicas e projetos com exigência estrita da NBR 13.133.\n• Laudos periciais judiciais demarcatórios e reintegração de posse.\n• Implantação de marcos geodésicos e aprovação de loteamentos em prefeituras.\n• Contratos de engenharia onde a conformidade com a NBR 13.133 é cláusula vinculante com ART/RRT."
         ),
 
@@ -119,7 +119,7 @@ public static class ToleranciaInfoHelper
             Titulo: "Apenas Absoluto (TP = c + d·√L) — Limite Milimétrico Planar",
             NomeExibicao: "Apenas Absoluto (TP = c + d·√L)",
             RegraMatematica: "Aprovado se: el ≤ TP = c + d·√L_km (em metros/milímetros)",
-            Descricao: "Avalia o erro linear de fechamento diretamente contra o limite absoluto em milímetros previsto pela NBR 13.133. Não reprova pela fração proporcional 1/P.",
+            Descricao: "Avalia o erro linear de fechamento diretamente contra o limite absoluto em milímetros previsto pela edição de 1994 da NBR 13.133. Não reprova pela fração proporcional 1/P.",
             Aplicacoes: "• Levantamentos urbanos com lances curtos e perímetros pequenos (como o caso 113503.FBK, L = 97 m, onde o erro real de 2,27 mm é impecável, mas a razão 1/P seria artificialmente severa).\n• Loteamentos urbanos densos, quadras centrais e implantação predial onde o erro milimétrico real é minúsculo (2 a 10 mm), evitando falsos negativos por perímetro reduzido."
         )
     };

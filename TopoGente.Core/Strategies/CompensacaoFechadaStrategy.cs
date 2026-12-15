@@ -479,7 +479,7 @@ namespace TopoGente.Core.Strategies
                 double fatorDist = perimetroTotal > 0.0001 ? distAcumulada / perimetroTotal : 0.0;
                 double bowditchE_mm = -erroX * fatorDist * 1000.0;
                 double bowditchN_mm = -erroY * fatorDist * 1000.0;
-                // Mesmo rateio aplicado em CompensarAltimetriaProporcional (proporcional à distância, NBR 13133:2021, 5.5.2.12).
+                // Mesmo rateio aplicado em CompensarAltimetriaProporcional (proporcional à distância; NBR 13133:2021, 5.5.2.12 por analogia).
                 // Antes o memorial informava um rateio igual por estação, que não era o aplicado às cotas.
                 double fatorZ = perimetroTotal > 0.0001 ? fatorDist : (totalLeituras > 0 ? (double)(i + 1) / totalLeituras : 0.0);
                 double bowditchZ_mm = -erroAltimetrico * fatorZ * 1000.0;

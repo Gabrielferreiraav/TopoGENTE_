@@ -134,12 +134,12 @@ Quando o fechamento supera os limites normativos (ou em verificação de linha d
 
 ### 4. Modelagem Digital do Terreno (MDT) e Linhas de Quebra
 
-A superfície é calculada por triangulação de Delaunay com restrições (CDT). O operador insere linhas de quebra (cristas, talvegues, bordos de pista) clicando em vértices do terreno:
+A superfície é calculada por triangulação de Delaunay com restrições (CDT pura, via Tinfour.NET). O operador insere linhas de quebra (cristas, talvegues, bordos de pista) clicando em vértices do terreno. Cada linha de quebra vira exatamente uma aresta entre dois pontos de campo: nenhum ponto é inventado e a contagem de triângulos não muda (relação de Euler). São rejeitadas linhas de quebra que se cruzam, se sobrepõem, formam junção em T ou passam a menos de 1 mm de outro ponto de campo; nesse caso, divida a linha no ponto.
 
 | Malha Triangular (244 elementos) | Inserção de Breakline e Recálculo da Malha |
 | :---: | :---: |
 | ![Modelagem MDT](docs/prints_ui/11_ws2_modelagem_mdt.png) | ![Inserção de Breakline](docs/prints_ui/15_cad_ferramenta_breakline_mdt.png) |
-| *Triangulação respeitando a nuvem de 129 pontos.* | *Linha rosa obrigatória forçando a reorganização dos triângulos para 234 elementos.* |
+| *Triangulação respeitando a nuvem de 129 pontos.* | *Linha rosa obrigatória forçando a reorganização dos triângulos. (Captura anterior à correção da CDT: a queda de 244 para 234 triângulos era um defeito; hoje a contagem se mantém.)* |
 
 ### 5. Altimetria e Curvas de Nível
 
@@ -169,29 +169,34 @@ O espaço de entrega consolida o sumário cartográfico da poligonal e libera os
 
 ## Formulação Matemática Implementada
 
-### 1. Tolerâncias Normativas (NBR 13.133)
+### 1. Tolerâncias Normativas (NBR 13.133:2021, edição vigente)
 
-* **Tolerância Angular Admissível ($T_a$):**
+* **Tolerância angular ($T_a$), item 5.6.6 a:**
 
-  $$T_a = b \cdot \sqrt{n} + C_a$$
+  $$T_a = 3 \cdot p \cdot \sqrt{n} + 10''$$
 
-  Onde $b$ é o coeficiente angular da classe em segundos de arco, $n$ é o número de vértices ocupados da poligonal e $C_a$ representa o termo aditivo de centragem instrumental.
+  Onde $p$ é a precisão nominal para a finalidade (5" na Poligonal Principal e 10" na Secundária) e $n$ é o número de estações.
 
-* **Tolerância Linear Absoluta Admissível ($T_P$):**
+* **Tolerância linear ($T_l$), itens 5.6.5 b e 5.6.6 b:**
 
-  $$T_P = c + d \cdot \sqrt{L_{km}}$$
+  $$T_l = \frac{L}{12\,000}$$
 
-  Onde $c$ é a constante linear em metros, $d$ é o coeficiente por raiz de quilômetro e $L_{km}$ é o perímetro total em quilômetros.
+  A edição de 2021 só tem o critério **relativo**: o erro de fechamento linear, após a compensação angular, não pode passar de 1:12 000. Em casos especiais, a norma admite outra tolerância combinada entre contratante e contratado; por isso o denominador é editável. Não existe limite linear absoluto nesta edição.
 
-* **Tolerância Linear Relativa ($T_l$):**
+* **Tolerância altimétrica ($T_z$), Tabela 6 (nivelamento trigonométrico):**
 
-  $$T_l = \frac{L}{P}$$
+  $$T_z = C \cdot \sqrt{K_{km}}$$
 
-  Onde $P$ é o denominador da precisão linear mínima da classe (ex.: $1:10.000$ para Classe I-P, $1:5.000$ para Classe II-P).
+  Com $C = 120$ mm (estação total classe 1, duas séries de ângulos verticais, visada máxima de 300 m) ou $C = 200$ mm (classe 2, uma série, visada máxima de 200 m). O programa associa 120 mm à Poligonal Principal e 200 mm à Secundária.
 
-* **Tolerância Altimétrica ($T_z$):**
+* **Distribuição do erro de cota:** proporcional à distância acumulada, na fechada e na enquadrada. A norma não fixa o método para o nivelamento trigonométrico (5.5.3); adotou-se o critério do item 5.5.2.12 (nivelamento geométrico) por analogia, e o item 5.6.4 admite qualquer método de ajustamento para poligonais.
 
-  $$T_z = \left(\frac{c}{1000}\right) \cdot \sqrt{L_{km}}$$
+### 1.1 Edição de 1994 (legado, ainda selecionável)
+
+* Angular: $T_a = b \cdot \sqrt{n} + C_a$, com $b$ da classe (por exemplo, 6" na Classe I-P e 15" na Classe II-P).
+* Linear absoluta: $T_P = c + d \cdot \sqrt{L_{km}}$.
+* Linear relativa: $T_l = L / P$ (por exemplo, 1:10 000 na Classe I-P e 1:5 000 na Classe II-P).
+* O modo de julgamento linear (relativo, absoluto ou os dois juntos) só existe nesta edição.
 
 ### 2. Compensação Planimétrica pelo Método de Bowditch
 
