@@ -24,6 +24,9 @@ namespace TopoGente.Core.Entities
 
         public ParametrosTolerancia? Tolerancias { get; set; }
 
+        /// <summary>Instrumento usado em campo (D12). Nulo = não informado: vale o nominal da classe da poligonal.</summary>
+        public PerfilInstrumento? PerfilInstrumento { get; set; }
+
         public PreferenciasExibicaoDTO? PreferenciasExibicao { get; set; }
 
         /// <summary>Metadados do cenário escolhido pelo usuário.</summary>

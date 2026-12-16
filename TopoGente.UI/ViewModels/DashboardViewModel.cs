@@ -1232,6 +1232,9 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
         public IReadOnlyList<ModoAvaliacaoLinearEnum> ModosAvaliacaoLinearDisponiveis { get; } =
             Enum.GetValues<ModoAvaliacaoLinearEnum>();
 
+        /// <summary>Instrumento usado em campo (D12): presets da Tabela 2 ou ficha técnica.</summary>
+        public PerfilInstrumentoViewModel PerfilInstrumento { get; }
+
         public ParametrosTolerancia ToleranciasAtuais => new()
         {
             EdicaoNorma = _edicaoNormaSelecionada,
@@ -2814,6 +2817,20 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
         {
 
 
+
+            // T14/D12: perfil do instrumento (σ a priori do Anexo E). Não altera tolerâncias.
+            PerfilInstrumento = new PerfilInstrumentoViewModel(() => ToleranciasAtuais);
+            PerfilInstrumento.PerfilAlterado += (_, _) => ProjetoModificado = true;
+            PropertyChanged += (_, e) =>
+            {
+                // A classe da poligonal muda o perfil nominal e o aviso de compatibilidade.
+                if (e.PropertyName != null &&
+                    (e.PropertyName.StartsWith("Tolerancia", StringComparison.Ordinal) ||
+                     e.PropertyName is nameof(PresetToleranciaSelecionado) or nameof(EdicaoNormaSelecionada)))
+                {
+                    PerfilInstrumento.NotificarToleranciasAlteradas();
+                }
+            };
 
             _triangulatorFactory = triangulatorFactory; _analyticsFactory = analyticsFactory; _triangulator = _triangulatorFactory(); _analytics = (_triangulator as ITopographicAnalytics) ?? _analyticsFactory();
 
@@ -4705,6 +4722,7 @@ private async Task ProcessarAsync()
 
 
 
+                PerfilInstrumento.Carregar(projeto.PerfilInstrumento);
                 InvalidarResultado(); AtualizarListaEstacoes();
 
 
@@ -4833,6 +4851,7 @@ private async Task ProcessarAsync()
                 {
                     Estacoes = _estacoesEmMemoria,
                     Tolerancias = ToleranciasAtuais,
+                    PerfilInstrumento = PerfilInstrumento.PerfilInformado,
                     PreferenciasExibicao = new PreferenciasExibicaoDTO
                     {
                         UnidadeLinear = UnidadeLinearSelecionada.ToString(),
@@ -5072,7 +5091,8 @@ private async Task ProcessarAsync()
                 CotaMaxima = cotaMax,
                 UnidadeLinear = UnidadeLinearSelecionada,
                 UnidadeAngular = UnidadeAngularSelecionada,
-                OrientacaoPartida = _resultadoAtual?.OrientacaoPartida
+                OrientacaoPartida = _resultadoAtual?.OrientacaoPartida,
+                PerfilInstrumento = PerfilInstrumento.PerfilEfetivo
             });
         }
 

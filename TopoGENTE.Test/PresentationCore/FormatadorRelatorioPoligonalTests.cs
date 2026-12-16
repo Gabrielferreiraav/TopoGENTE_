@@ -200,6 +200,35 @@ namespace TopoGente.Test
 
         // ------------------------------------------------------------ apoio
 
+        // ------------------------------------------------------------ instrumento usado em campo (T14/D12)
+
+        [Fact]
+        public void Instrumento_NaoInformado_MostraPerfilNominalDaClasse()
+        {
+            string texto = new FormatadorRelatorioPoligonal().Formatar(new DadosRelatorioPoligonal { Relatorio = RelatorioBase() });
+
+            texto.Should().Contain("INSTRUMENTO USADO EM CAMPO (desvios-padrão a priori, NBR 13133:2021 Anexo E)")
+                .And.Contain("perfil nominal da classe 2 (instrumento não informado)")
+                .And.Contain("Não altera as tolerâncias acima")
+                .And.NotContain("ATENÇÃO: O instrumento informado");
+        }
+
+        [Fact]
+        public void Instrumento_Classe3EmPoligonalPP_AvisaIncompatibilidade()
+        {
+            var rel = RelatorioBase();
+            rel.ToleranciasAplicadas = ParametrosTolerancia.PoligonalPrincipalPP;
+
+            string texto = new FormatadorRelatorioPoligonal().Formatar(new DadosRelatorioPoligonal
+            {
+                Relatorio = rel,
+                PerfilInstrumento = PerfilInstrumento.ClasseNbr(3)
+            });
+
+            texto.Should().Contain("NBR 13133:2021 Tabela 2, classe 3 — direção 10\"")
+                .And.Contain("ATENÇÃO: O instrumento informado (10\" na direção) é menos preciso que o exigido para esta poligonal (p = 5\"");
+        }
+
         private static RelatorioQA RelatorioBase() => new()
         {
             ToleranciasAplicadas = ParametrosTolerancia.PoligonalPrincipalPP,
@@ -351,7 +380,7 @@ namespace TopoGente.Test
         {
             string texto = R113503();
 
-            texto.Should().Contain("p = precisão nominal do instrumento; Ca = termo de centragem; n = número de ângulos medidos");
+            texto.Should().Contain("p = precisão exigida para a classe da poligonal (5.6.6); Ca = termo de centragem; n = número de ângulos medidos");
             texto.Should().Contain("Pontos de nomes diferentes a menos de 10 mm (critério fixo do programa)");
         }
 

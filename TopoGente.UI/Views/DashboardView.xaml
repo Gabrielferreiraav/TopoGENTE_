@@ -776,13 +776,13 @@
 
                                             <!-- Precisão Nominal p e Constante Angular Ca -->
                                             <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,4,4">
-                                                <TextBlock Text="Precisão Instrum. p ('') [NBR 2021]:" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                <TextBlock Text="Precisão exigida p ('') [5.6.6]:" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
                                                 <TextBox Text="{Binding ToleranciaPrecisaoP, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
                                                     <TextBox.ToolTip>
                                                         <ToolTip MaxWidth="320">
                                                             <StackPanel>
-                                                                <TextBlock Text="Precisão Nominal do Instrumento (p)" FontWeight="Bold" Margin="0,0,0,4"/>
-                                                                <TextBlock Text="Precisão angular nominal da estação total (NBR 13133:2021 Tabela 4):" TextWrapping="Wrap" Margin="0,0,0,2"/>
+                                                                <TextBlock Text="Precisão exigida para a poligonal (p)" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="Precisão angular exigida para a finalidade do trabalho (NBR 13133:2021 5.6.6). Não é a precisão do instrumento usado: essa fica em &quot;Instrumento usado em campo&quot;." TextWrapping="Wrap" Margin="0,0,0,2"/>
                                                                 <TextBlock Text="• PP: p ≤ 2'' ou 5''" TextWrapping="Wrap"/>
                                                                 <TextBlock Text="• PS: p ≤ 10''" TextWrapping="Wrap"/>
                                                                 <TextBlock Text="Fórmula: Tα = (3 · p · √n) + 10''" TextWrapping="Wrap" FontWeight="SemiBold"/>
@@ -971,6 +971,80 @@
                                             </StackPanel>
                                         </Grid>
                                     </StackPanel>
+
+                                    <!-- INSTRUMENTO USADO EM CAMPO (D12): σ a priori do Anexo E; não altera tolerâncias -->
+                                    <Border BorderBrush="#555" BorderThickness="0,1,0,0" Margin="0,6,0,0" Padding="0,6,0,0" DataContext="{Binding PerfilInstrumento}">
+                                        <StackPanel>
+                                            <TextBlock Text="Instrumento usado em campo" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                            <ComboBox ItemsSource="{Binding Presets}" SelectedIndex="{Binding PresetIndex, Mode=TwoWay}" Margin="0,0,0,4"
+                                                      AutomationProperties.Name="Instrumento usado em campo"
+                                                      ToolTip="Classe da Tabela 2 da NBR 13133:2021 ou valores da ficha técnica. Não muda as tolerâncias: serve para os desvios-padrão a priori (Anexo E)."/>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+                                                <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,4,4">
+                                                    <TextBlock Text="Direção ('')" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                    <TextBox Text="{Binding DirecaoSegundos, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CamposDoInstrumentoEditaveis}"
+                                                             ToolTip="Desvio-padrão da direção (ISO 17123-3), como na ficha técnica."/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Row="0" Grid.Column="1" Margin="4,0,4,4">
+                                                    <TextBlock Text="Distância (mm)" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                    <TextBox Text="{Binding LinearConstanteMm, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CamposDoInstrumentoEditaveis}"
+                                                             ToolTip="Parte constante do desvio-padrão da distância (a em a + b ppm)."/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Row="0" Grid.Column="2" Margin="4,0,0,4">
+                                                    <TextBlock Text="+ ppm" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                    <TextBox Text="{Binding LinearPpm, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CamposDoInstrumentoEditaveis}"
+                                                             ToolTip="Parte proporcional do desvio-padrão da distância (b, em mm/km)."/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,4,4">
+                                                    <TextBlock Text="Compensador ('')" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                    <TextBox Text="{Binding CompensadorSegundos, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CamposDoInstrumentoEditaveis}"
+                                                             ToolTip="Precisão do compensador vertical. Sem ficha técnica, use o mesmo valor da direção."/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Row="1" Grid.Column="1" Margin="4,0,4,4">
+                                                    <TextBlock Text="Centragem estação (mm)" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                    <TextBox Text="{Binding CentragemInstrumentoMm, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CamposDoInstrumentoEditaveis}"
+                                                             ToolTip="Tripé com base nivelante e prumo óptico: 1,5 mm (NBR, exemplo E.2: 1 mm/m × 1,5 m)."/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Row="1" Grid.Column="2" Margin="4,0,0,4">
+                                                    <TextBlock Text="Centragem prisma (mm)" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                    <TextBox Text="{Binding CentragemRefletorMm, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CamposDoInstrumentoEditaveis}"
+                                                             ToolTip="Prisma em tripé com base nivelante: 1,5 mm. Prisma em bastão com bolha circular: 3,7 mm (NBR, exemplo E.2: 2,3 mm/m × 1,6 m)."/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <TextBlock Text="{Binding MensagemErro, StringFormat='⚠ {0}'}" FontSize="10" Foreground="#E57373" TextWrapping="Wrap">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding MensagemErro}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding AvisoCompatibilidade, StringFormat='⚠ {0}'}" FontSize="10" Foreground="#FFB74D" TextWrapping="Wrap">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding AvisoCompatibilidade}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Resumo, StringFormat='No relatório: {0}'}" FontSize="10" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </Border>
 
                                     <!-- CRITÉRIOS DO PROJETO: valem para qualquer norma; não são parâmetros da NBR -->
                                     <Border BorderBrush="#555" BorderThickness="0,1,0,0" Margin="0,6,0,0" Padding="0,6,0,0">

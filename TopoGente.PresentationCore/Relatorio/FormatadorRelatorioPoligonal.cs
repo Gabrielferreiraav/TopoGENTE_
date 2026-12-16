@@ -43,6 +43,9 @@ public sealed record DadosRelatorioPoligonal
 
     /// <summary>Orientação usada no cálculo (azimute de partida e de onde veio); null se o motor não a informou.</summary>
     public OrientacaoPartida? OrientacaoPartida { get; init; }
+
+    /// <summary>Instrumento usado em campo (D12); null = não informado (o relatório mostra o nominal da classe).</summary>
+    public PerfilInstrumento? PerfilInstrumento { get; init; }
 }
 
 /// <summary>Falha ao gerar o MDT. <paramref name="ErroInterno"/>: exceção inesperada do programa, não uma regra do terreno.</summary>
@@ -340,7 +343,8 @@ public sealed class FormatadorRelatorioPoligonal
         else
         {
             sb.AppendLine($"  Angular:     Ta = 3 · p · √n + Ca = 3 · {Num(tol.PrecisaoInstrumentoP)}\" · √{n} + {Num(tol.TermoCentragemCa)}\" = {tolAngTexto}   (item 5.6.6 a)");
-            sb.AppendLine("               p = precisão nominal do instrumento; Ca = termo de centragem; n = número de ângulos medidos");
+            // D12: o p de 5.6.6 é a precisão exigida para a finalidade (classe da poligonal), não a do instrumento.
+            sb.AppendLine("               p = precisão exigida para a classe da poligonal (5.6.6); Ca = termo de centragem; n = número de ângulos medidos");
             if (linear.PossuiValores)
             {
                 sb.AppendLine($"  Linear:      L / {ApresentacaoFechamentoLinear.FormatarMilhar(linear.DenominadorAplicado)} = {linear.ComprimentoTexto} / {ApresentacaoFechamentoLinear.FormatarMilhar(linear.DenominadorAplicado)} = {linear.LimiteTexto}   (itens 5.6.5 b e 5.6.6 b)");
@@ -363,6 +367,23 @@ public sealed class FormatadorRelatorioPoligonal
         sb.AppendLine($"  Conferências (definidas no projeto): horizontal {Mm(rel.ToleranciaCheckDeltaXY)}, cota {Mm(rel.ToleranciaCheckDeltaZ)}");
         sb.AppendLine($"  Nome repetido (definido no projeto): mesmo ponto até {Metros(rel.LimiteNomeRepetidoMetros)}; acima disso, pontos diferentes");
         sb.AppendLine($"  Pontos de nomes diferentes a menos de {Mm(ClassificadorNomesRepetidos.DistanciaPontoDuplicadoMetros)} (critério fixo do programa): aviso de possível ponto repetido");
+        sb.AppendLine();
+        FormatarInstrumento(sb, dados.PerfilInstrumento ?? PerfilInstrumento.NominalPara(tol), tol);
+    }
+
+    /// <summary>
+    /// Instrumento usado em campo (D12): de onde vieram os valores e o aviso de compatibilidade com a classe.
+    /// Os valores alimentam os desvios-padrão a priori (Anexo E) e não mudam as tolerâncias acima.
+    /// </summary>
+    private static void FormatarInstrumento(StringBuilder sb, PerfilInstrumento perfil, ParametrosTolerancia tol)
+    {
+        sb.AppendLine("INSTRUMENTO USADO EM CAMPO (desvios-padrão a priori, NBR 13133:2021 Anexo E)");
+        sb.AppendLine($"  {perfil.Descricao}");
+        sb.AppendLine("  Não altera as tolerâncias acima: serve para os desvios-padrão das observações e das coordenadas.");
+        if (perfil.AvisoCompatibilidade(tol) is string aviso)
+        {
+            sb.AppendLine($"  ATENÇÃO: {aviso}");
+        }
         sb.AppendLine();
     }
 
