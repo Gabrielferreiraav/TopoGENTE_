@@ -3319,6 +3319,19 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
                             Poligonais[0].Azimute = azCompacto.ToString("F4", System.Globalization.CultureInfo.InvariantCulture);
                         }
                     }
+                    else if ((AzimuteConhecido.Resolver(result.AzimutesConhecidos, pe.Nome, nomeReIdentificado)
+                              ?? (string.IsNullOrWhiteSpace(nomeReIdentificado)
+                                  ? result.AzimutesConhecidos.FirstOrDefault(a => string.Equals(a.De, pe.Nome, StringComparison.OrdinalIgnoreCase))
+                                  : null)) is { } azimuteCaderneta)
+                    {
+                        // Ré sem coordenada, mas a caderneta declara o azimute da direção partida → ré (comando AZ do FBK).
+                        // Tem precedência sobre a leitura do limbo na ré, que é só a leitura do círculo horizontal.
+                        Poligonais[0].NomeRe = azimuteCaderneta.Para;
+                        Poligonais[0].UsarCoordenadaRe = false;
+                        var azCompacto = TopoGente.Core.Utilities.ConversorAngulos.ParaFormatoCompacto(azimuteCaderneta.AzimuteGraus);
+                        // F6 no formato GGG.MMSSss preserva o centésimo de segundo declarado na caderneta.
+                        Poligonais[0].Azimute = azCompacto.ToString("F6", System.Globalization.CultureInfo.InvariantCulture);
+                    }
                     else if (leituraRe != null && leituraRe.AnguloHorizontal != 0)
                     {
                         Poligonais[0].UsarCoordenadaRe = false;

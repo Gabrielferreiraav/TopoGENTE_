@@ -29,6 +29,13 @@ namespace TopoGente.Infrastructure.Adapters.Leitores
         public IReadOnlyList<RegistroSentinelaDescartadaDto> UltimasSentinelasDescartadas => _ultimasSentinelasDescartadas;
         private readonly List<RegistroSentinelaDescartadaDto> _ultimasSentinelasDescartadas = new();
 
+        /// <summary>Azimutes declarados pelo comando AZ, na ordem do arquivo (a 1ª declaração de cada direção).</summary>
+        public IReadOnlyList<AzimuteConhecido> UltimosAzimutesConhecidos => _ultimosAzimutesConhecidos;
+        private readonly List<AzimuteConhecido> _ultimosAzimutesConhecidos = new();
+
+        /// <summary>Diferença abaixo da qual dois AZ da mesma direção são tratados como a mesma declaração (≈ 0,04").</summary>
+        private const double ToleranciaAzimuteDuplicadoGraus = 1e-5;
+
         public List<Estacao> Ler(IEnumerable<string> linhas)
         {
             return Ler(linhas, ConfiguracaoImportacao.PadraoFbk);
@@ -41,6 +48,7 @@ namespace TopoGente.Infrastructure.Adapters.Leitores
             _ultimosAvisos.Clear();
             _ultimosPontosConhecidos.Clear();
             _ultimasSentinelasDescartadas.Clear();
+            _ultimosAzimutesConhecidos.Clear();
 
             var estacoes = new List<Estacao>();
             Estacao? estacaoAtual = null;
@@ -173,6 +181,38 @@ namespace TopoGente.Infrastructure.Adapters.Leitores
                         }
                     }
 
+                    // ── AZ — Azimute conhecido de uma direção (orientação da partida) ──
+                    // Sintaxe: AZ "DE" "PARA" azimute. A unidade segue o UNIT do arquivo, como as leituras angulares.
+                    else if (comando == "AZ")
+                    {
+                        if (partes.Length < 4)
+                        {
+                            throw new FormatException(
+                                $"AZ exige ponto de origem, ponto visado e azimute (linha {numeroLinha}).");
+                        }
+
+                        string de = partes[1].Replace("\"", "");
+                        string para = partes[2].Replace("\"", "");
+                        if (!NomePontoValido(de) || !NomePontoValido(para))
+                        {
+                            throw new FormatException(
+                                $"AZ exige nomes de ponto válidos antes do azimute (linha {numeroLinha}).");
+                        }
+
+                        double azRaw = ParseNumero(partes[3], config, numeroLinha);
+                        double azimute = arquivoDeclarouDecDeg
+                            ? azRaw
+                            : ConversorAngulos.ConverterParaDecimal(azRaw, config.FormatoAngular);
+
+                        if (double.IsNaN(azimute) || azimute < 0.0 || azimute > 360.0)
+                        {
+                            throw new FormatException(
+                                $"Azimute '{partes[3]}' fora do intervalo [0, 360] graus (linha {numeroLinha}).");
+                        }
+
+                        RegistrarAzimute(new AzimuteConhecido(de, para, azimute % 360.0, numeroLinha));
+                    }
+
                     // ── STN — Ocupação de estação ──
                     else if (comando == "STN" && partes.Length >= 3)
                     {
@@ -293,6 +333,38 @@ namespace TopoGente.Infrastructure.Adapters.Leitores
             }
 
             return estacoes;
+        }
+
+        /// <summary>
+        /// Guarda o AZ mantendo a 1ª declaração de cada direção, como o NEZ. A mesma direção declarada
+        /// de novo (nos dois sentidos, com 180° de diferença) gera aviso de duplicado ou de conflito.
+        /// </summary>
+        private void RegistrarAzimute(AzimuteConhecido novo)
+        {
+            var existente = AzimuteConhecido.Resolver(_ultimosAzimutesConhecidos, novo.De, novo.Para);
+            if (existente == null)
+            {
+                _ultimosAzimutesConhecidos.Add(novo);
+                return;
+            }
+
+            double diferenca = Math.Abs(novo.AzimuteGraus - existente.AzimuteGraus) % 360.0;
+            diferenca = Math.Min(diferenca, 360.0 - diferenca);
+
+            if (diferenca > ToleranciaAzimuteDuplicadoGraus)
+            {
+                _ultimosAvisos.Add(string.Format(CultureInfo.InvariantCulture,
+                    "CONFLITO AZ (linha {0}): direção '{1}' → '{2}' declarada com azimute divergente. " +
+                    "Original: {3:F6}° (linha {4}) | Rejeitado: {5:F6}° (diferença de {6:F1}\"). A primeira declaração foi mantida.",
+                    novo.LinhaArquivo, novo.De, novo.Para, existente.AzimuteGraus, existente.LinhaArquivo,
+                    novo.AzimuteGraus, diferenca * 3600.0));
+            }
+            else
+            {
+                _ultimosAvisos.Add(
+                    $"AZ DUPLICADO (linha {novo.LinhaArquivo}): direção '{novo.De}' → '{novo.Para}' repetida com azimute equivalente. " +
+                    "A primeira declaração foi mantida.");
+            }
         }
 
         private static bool NomePontoValido(string nomePonto)

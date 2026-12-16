@@ -53,7 +53,8 @@ namespace TopoGente.Infrastructure.Adapters.Leitores
                 Avisos = avisos,
                 PontosConhecidosGlobais = leitor.UltimosPontosConhecidos,
                 PontosImportados = leitor.UltimosPontosImportados.Count > 0 ? leitor.UltimosPontosImportados : null,
-                SentinelasDescartadas = leitor.UltimasSentinelasDescartadas
+                SentinelasDescartadas = leitor.UltimasSentinelasDescartadas,
+                AzimutesConhecidos = leitor.UltimosAzimutesConhecidos
             };
         }
 
