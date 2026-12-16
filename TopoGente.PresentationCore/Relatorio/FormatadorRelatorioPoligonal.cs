@@ -40,6 +40,9 @@ public sealed record DadosRelatorioPoligonal
 
     public UnidadeLinearEnum UnidadeLinear { get; init; } = UnidadeLinearEnum.Milimetros;
     public UnidadeAngularEnum UnidadeAngular { get; init; } = UnidadeAngularEnum.Segundos;
+
+    /// <summary>Orientação usada no cálculo (azimute de partida e de onde veio); null se o motor não a informou.</summary>
+    public OrientacaoPartida? OrientacaoPartida { get; init; }
 }
 
 /// <summary>Falha ao gerar o MDT. <paramref name="ErroInterno"/>: exceção inesperada do programa, não uma regra do terreno.</summary>
@@ -78,6 +81,10 @@ public sealed class FormatadorRelatorioPoligonal
         sb.AppendLine($"RESULTADO: {Veredito(dados, rel, linear)}");
         sb.AppendLine($"Norma: {NomeNorma(tol)} · Classe: {NomeClasse(tol)}");
         sb.AppendLine($"Caderneta: {dados.NomeArquivo} · Emitido em {rel.GeradoEm.ToString("dd/MM/yyyy HH:mm", Inv)}");
+        if (dados.OrientacaoPartida != null)
+        {
+            sb.AppendLine(TextoOrientacao(dados.OrientacaoPartida));
+        }
         sb.AppendLine();
 
         if (temFechamento)
@@ -109,6 +116,28 @@ public sealed class FormatadorRelatorioPoligonal
         FormatarMdt(sb, dados);
         sb.AppendLine(Regua);
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Linha do cabeçalho que diz em que se apoia a orientação de toda a poligonal (D8): coordenada da ré,
+    /// AZ da caderneta ou valor digitado. O azimute 0° digitado é identificado como sistema local.
+    /// </summary>
+    public static string TextoOrientacao(OrientacaoPartida orientacao)
+    {
+        string re = string.IsNullOrWhiteSpace(orientacao.NomeRe) ? "ré" : $"'{orientacao.NomeRe}'";
+        string az = FormatadorUnidades.FormatarGms(orientacao.AzimuteGraus);
+        string origem = orientacao.Origem switch
+        {
+            OrigemOrientacaoEnum.CoordenadaRe => "calculado pelas coordenadas da partida e da ré",
+            OrigemOrientacaoEnum.AzimuteCaderneta => orientacao.LinhaCaderneta is int linha
+                ? $"comando AZ da caderneta, linha {linha}"
+                : "comando AZ da caderneta",
+            OrigemOrientacaoEnum.AzimuteInformado => Math.Abs(orientacao.AzimuteGraus) < 1e-12
+                ? "informado pelo usuário: sistema local, sem orientação geográfica"
+                : "informado pelo usuário",
+            _ => "origem não informada"
+        };
+        return $"Orientação da partida: azimute até {re} = {az} ({origem})";
     }
 
     // ------------------------------------------------------------------ resultado

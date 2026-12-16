@@ -82,6 +82,9 @@ namespace TopoGente.UI.ViewModels
                     OnPropertyChanged(nameof(UsarCoordenadaRe));
                     OnPropertyChanged(nameof(MostrarPainelAzimute));
                     OnPropertyChanged(nameof(MostrarPainelCoordenadaRe));
+                    OnPropertyChanged(nameof(OrientacaoInformada));
+                    OnPropertyChanged(nameof(OrientacaoPendente));
+                    OnPropertyChanged(nameof(MensagemOrientacao));
                 }
             }
         }
@@ -95,7 +98,8 @@ namespace TopoGente.UI.ViewModels
         public bool MostrarPainelAzimute => UsarAzimute;
         public bool MostrarPainelCoordenadaRe => !UsarAzimute;
 
-        private string _azimute = "0";
+        // Vazio = não informado (D8). Antes nascia "0", e uma poligonal sem orientação era calculada com 0° sem aviso.
+        private string _azimute = string.Empty;
         public string Azimute
         {
             get => _azimute;
@@ -103,12 +107,54 @@ namespace TopoGente.UI.ViewModels
             {
                 if (SetProperty(ref _azimute, value))
                 {
+                    // O usuário digitou: o valor deixa de ser o AZ da caderneta.
+                    AzimuteDaCaderneta = false;
+                    LinhaAzimuteCaderneta = null;
                     AtualizarPreviewAzimute();
                 }
             }
         }
 
-        private string _azimutePreview = "0° 00' 00.00\"";
+        private bool _azimuteDaCaderneta;
+        /// <summary>O azimute de partida foi preenchido com o comando AZ da caderneta (e não editado depois).</summary>
+        public bool AzimuteDaCaderneta
+        {
+            get => _azimuteDaCaderneta;
+            private set { if (SetProperty(ref _azimuteDaCaderneta, value)) OnPropertyChanged(nameof(OrigemAzimuteTexto)); }
+        }
+
+        private int? _linhaAzimuteCaderneta;
+        public int? LinhaAzimuteCaderneta { get => _linhaAzimuteCaderneta; private set => SetProperty(ref _linhaAzimuteCaderneta, value); }
+
+        /// <summary>Texto curto para a tela: de onde veio o azimute de partida.</summary>
+        public string OrigemAzimuteTexto => AzimuteDaCaderneta
+            ? $"AZ da caderneta (linha {LinhaAzimuteCaderneta})"
+            : (string.IsNullOrWhiteSpace(_azimute) ? "não informado" : "informado pelo usuário");
+
+        /// <summary>Preenche o azimute de partida com o AZ da caderneta (formato GGG.MMSS), marcando a origem.</summary>
+        public void DefinirAzimuteDaCaderneta(string azimuteCompacto, int linhaArquivo)
+        {
+            UsarAzimute = true;
+            Azimute = azimuteCompacto;          // o setter limpa a marca...
+            AzimuteDaCaderneta = true;          // ...e ela é posta de volta aqui
+            LinhaAzimuteCaderneta = linhaArquivo;
+            OnPropertyChanged(nameof(OrientacaoInformada));
+            OnPropertyChanged(nameof(OrientacaoPendente));
+        }
+
+        /// <summary>Volta a orientação ao estado "não informada" (usado ao importar uma nova caderneta).</summary>
+        public void LimparOrientacao()
+        {
+            Azimute = string.Empty;
+            AzimuteDaCaderneta = false;         // o setter não dispara se o campo já estava vazio
+            LinhaAzimuteCaderneta = null;
+            ReX = "0";
+            ReY = "0";
+            ReZ = "0";
+            UsarAzimute = true;
+        }
+
+        private string _azimutePreview = "não informado";
         public string AzimutePreview { get => _azimutePreview; private set => SetProperty(ref _azimutePreview, value); }
 
         private bool _azimuteValido = true;
@@ -187,6 +233,19 @@ namespace TopoGente.UI.ViewModels
 
         private void AtualizarPreviewAzimute()
         {
+            OnPropertyChanged(nameof(OrigemAzimuteTexto));
+            OnPropertyChanged(nameof(OrientacaoInformada));
+            OnPropertyChanged(nameof(OrientacaoPendente));
+            OnPropertyChanged(nameof(MensagemOrientacao));
+
+            if (string.IsNullOrWhiteSpace(_azimute))
+            {
+                AzimutePreview = "não informado";
+                AzimuteValido = false;
+                AzimuteMensagemErro = "Informe o azimute de partida (formato GGG.MMSS) ou use a coordenada da ré. Para sistema local, digite 0.";
+                return;
+            }
+
             if (TopoGente.Core.Utilities.ConversorAngulos.TryDeFormatoCompactoTexto(_azimute, out _, out string formatado, out string? erro))
             {
                 AzimutePreview = formatado;
@@ -219,6 +278,14 @@ namespace TopoGente.UI.ViewModels
 
         public void TentarAtualizarAzimutePorCoordenadas()
         {
+            OnPropertyChanged(nameof(OrientacaoInformada));
+            OnPropertyChanged(nameof(OrientacaoPendente));
+            OnPropertyChanged(nameof(MensagemOrientacao));
+
+            // No modo azimute a ré não é usada (vale 0,0): recalcular aqui apagaria o azimute informado ou
+            // preencheria um azimute sem sentido, e a poligonal passaria a ter orientação sem ninguém informar.
+            if (!UsarCoordenadaRe) return;
+
             if (TryParseDouble(PartidaX, out double px) &&
                 TryParseDouble(PartidaY, out double py) &&
                 TryParseDouble(ReX, out double rx) &&
@@ -241,6 +308,36 @@ namespace TopoGente.UI.ViewModels
             if (string.IsNullOrWhiteSpace(s)) return false;
             string normalizado = s.Trim().Replace(',', '.');
             return double.TryParse(normalizado, NumberStyles.Float, CultureInfo.InvariantCulture, out val);
+        }
+
+        /// <summary>
+        /// A partida tem orientação atribuída (D8): azimute válido digitado/da caderneta, ou coordenada da ré
+        /// distinta da partida. Sem isso o botão Calcular fica desabilitado (o motor também recusa).
+        /// </summary>
+        public bool OrientacaoInformada => MensagemOrientacao == null;
+
+        /// <summary>Inverso de <see cref="OrientacaoInformada"/>, para a tela mostrar o motivo do bloqueio.</summary>
+        public bool OrientacaoPendente => !OrientacaoInformada;
+
+        /// <summary>Por que a orientação não está completa; null quando está.</summary>
+        public string? MensagemOrientacao
+        {
+            get
+            {
+                if (UsarCoordenadaRe)
+                {
+                    if (!TryParseDouble(ReX, out double rx) || !TryParseDouble(ReY, out double ry))
+                        return "Informe as coordenadas da ré.";
+                    if (TryParseDouble(PartidaX, out double px) && TryParseDouble(PartidaY, out double py) &&
+                        Math.Abs(px - rx) < 1e-3 && Math.Abs(py - ry) < 1e-3)
+                        return "A coordenada da ré coincide com a da partida: ela não define uma direção.";
+                    return null;
+                }
+
+                if (string.IsNullOrWhiteSpace(_azimute))
+                    return "Orientação da partida não informada: digite o azimute de partida ou use a coordenada da ré.";
+                return AzimuteValido ? null : AzimuteMensagemErro ?? "Azimute de partida inválido.";
+            }
         }
 
         public ObservableCollection<string> Estacoes { get; }
@@ -275,7 +372,9 @@ namespace TopoGente.UI.ViewModels
                 PartidaY = LerDoubleUi(PartidaY, "Y (Partida)"),
                 PartidaZ = LerDoubleUi(PartidaZ, "Z (Partida)"),
                 UsarCoordenadaRe = UsarCoordenadaRe,
-                AzimutePartida = UsarCoordenadaRe ? 0 : ConverterAzimute(Azimute),
+                AzimutePartida = UsarCoordenadaRe ? null : ConverterAzimutePartida(Azimute),
+                AzimutePartidaDaCaderneta = !UsarCoordenadaRe && AzimuteDaCaderneta,
+                LinhaAzimuteCaderneta = !UsarCoordenadaRe && AzimuteDaCaderneta ? LinhaAzimuteCaderneta : null,
                 ReX = UsarCoordenadaRe ? LerDoubleUi(ReX, "X (Ré)") : 0,
                 ReY = UsarCoordenadaRe ? LerDoubleUi(ReY, "Y (Ré)") : 0,
                 ReZ = UsarCoordenadaRe ? LerDoubleUi(ReZ, "Z (Ré)") : 0,
@@ -335,6 +434,10 @@ namespace TopoGente.UI.ViewModels
             }
             throw new FormatException($"Valor inválido no campo '{nomeCampo}': '{texto}'.");
         }
+
+        /// <summary>Azimute de partida: vazio = não informado (null), e não 0°.</summary>
+        private static double? ConverterAzimutePartida(string? entrada) =>
+            string.IsNullOrWhiteSpace(entrada) ? null : ConverterAzimute(entrada);
 
         private static double ConverterAzimute(string entrada)
         {

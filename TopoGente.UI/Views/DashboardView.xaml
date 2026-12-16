@@ -434,6 +434,7 @@
                                                         <StackPanel Visibility="{Binding PoligonalSelecionada.AzimuteInvalido, Converter={StaticResource BooleanToVisibilityConverter}}">
                                                             <TextBlock Text="{Binding PoligonalSelecionada.AzimuteMensagemErro, StringFormat='⚠ {0}'}" FontSize="10" Foreground="#F44336" TextWrapping="Wrap"/>
                                                         </StackPanel>
+                                                        <TextBlock Text="{Binding PoligonalSelecionada.OrigemAzimuteTexto, StringFormat='Origem: {0}'}" FontSize="10" Foreground="#9CDCFE" Margin="0,2,0,0"/>
                                                     </StackPanel>
                                                 </Border>
                                                 <TextBlock Text="💡 Ex: 154.3045 = 154° 30' 45&quot; (Minutos e segundos devem ser &lt; 60)" FontSize="10" Foreground="#858585"/>
@@ -466,9 +467,13 @@
 
                                                 <!-- Live Preview do Azimute Calculado -->
                                                 <Border Background="#1E1E1E" CornerRadius="3" Padding="6,4" Margin="0,2,0,4" BorderBrush="#333337" BorderThickness="1">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="Azimute Calculado (E0 → Ré): " FontSize="10" Foreground="#9CDCFE"/>
-                                                        <TextBlock Text="{Binding PoligonalSelecionada.AzimutePreview}" FontSize="11" FontWeight="Bold" Foreground="#4EC9B0"/>
+                                                    <StackPanel>
+                                                        <StackPanel Orientation="Horizontal" Visibility="{Binding PoligonalSelecionada.OrientacaoInformada, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                            <TextBlock Text="Azimute Calculado (E0 → Ré): " FontSize="10" Foreground="#9CDCFE"/>
+                                                            <TextBlock Text="{Binding PoligonalSelecionada.AzimutePreview}" FontSize="11" FontWeight="Bold" Foreground="#4EC9B0"/>
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding PoligonalSelecionada.MensagemOrientacao, StringFormat='⚠ {0}'}" FontSize="10" Foreground="#F44336" TextWrapping="Wrap"
+                                                                   Visibility="{Binding PoligonalSelecionada.OrientacaoPendente, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                                     </StackPanel>
                                                 </Border>
                                             </StackPanel>

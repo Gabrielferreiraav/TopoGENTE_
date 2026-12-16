@@ -10,6 +10,9 @@ namespace TopoGente.Core.Entities
         public IReadOnlyList<PontoCoordenada> Poligonal { get; init; } = System.Array.Empty<PontoCoordenada>();
         public IReadOnlyList<PontoCoordenada> Irradiacoes { get; init; } = System.Array.Empty<PontoCoordenada>();
 
+        /// <summary>Orientação (azimute de partida e sua origem) usada no cálculo da poligonal principal.</summary>
+        public OrientacaoPartida? OrientacaoPartida { get; init; }
+
         private IReadOnlyList<PontoCoordenada>? _todosOsPontos;
 
         /// <summary>

@@ -164,11 +164,8 @@ namespace TopoGente.Core.Services
                 }
             }
 
-            double azimuteInicialPrincipal = principal.Metadados.UsarCoordenadaRe
-                ? GeometriaTopograficaHelper.CalcularAzimutePorCoordenadas(
-                    principal.Metadados.PartidaX, principal.Metadados.PartidaY,
-                    principal.Metadados.ReX, principal.Metadados.ReY)
-                : principal.Metadados.AzimutePartida;
+            double azimuteInicialPrincipal = resultadoPrincipal.OrientacaoPartida?.AzimuteGraus
+                ?? principal.Metadados.ResolverOrientacaoPartida().AzimuteGraus;
 
             foreach (var seq in sequencias)
             {
@@ -195,6 +192,7 @@ namespace TopoGente.Core.Services
                 PoligonalBruta = poligonaisBrutas,
                 Poligonal = poligonaisCompensadas,
                 Irradiacoes = irradiacoes,
+                OrientacaoPartida = resultadoPrincipal.OrientacaoPartida,
                 Alertas = resultadoPrincipal.Alertas,
                 AvisosNaoBloqueantes = resultadoPrincipal.AvisosNaoBloqueantes,
                 AprovadoNorma = resultadoPrincipal.AprovadoNorma,
@@ -246,9 +244,9 @@ namespace TopoGente.Core.Services
 
             var sequenciaEstacoes = ValidarSequenciaEstacoes(metadadosAtuais, todasEstacoes);
 
-            double azimuteInicial = metadadosAtuais.UsarCoordenadaRe
-                ? GeometriaTopograficaHelper.CalcularAzimutePorCoordenadas(metadadosAtuais.PartidaX, metadadosAtuais.PartidaY, metadadosAtuais.ReX, metadadosAtuais.ReY)
-                : metadadosAtuais.AzimutePartida;
+            // D8: sem orientação informada o cálculo é recusado aqui, para qualquer chamador (não só a tela).
+            var orientacaoPartida = metadadosAtuais.ResolverOrientacaoPartida();
+            double azimuteInicial = orientacaoPartida.AzimuteGraus;
 
             string nomePontoIncial = sequenciaEstacoes.Count > 0
                 ? sequenciaEstacoes[0]
@@ -406,6 +404,7 @@ namespace TopoGente.Core.Services
                 return new ResultadoLevantamento
                 {
                     PoligonalBruta = poligonalBrutaLocal,
+                    OrientacaoPartida = orientacaoPartida,
                     Tolerancias = metadadosAtuais.Tolerancias ?? ParametrosTolerancia.Padrao,
                     Poligonal = poligonalBrutaLocal,
                     TipoCenario = TipoCenarioPoligonal.AbertaOrientada,
@@ -511,6 +510,7 @@ namespace TopoGente.Core.Services
             return new ResultadoLevantamento
             {
                 PoligonalBruta = poligonalBrutaLocal,
+                OrientacaoPartida = orientacaoPartida,
                 Tolerancias = metadadosAtuais.Tolerancias ?? ParametrosTolerancia.Padrao,
                 Poligonal = poligonalCompensadaLocal,
                 PoligonalFechada = metadadosAtuais.TipoCenario == TipoCenarioPoligonal.Fechada,
@@ -633,11 +633,7 @@ namespace TopoGente.Core.Services
                     .Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()).ToList();
 
                 var nomePartida = seqEstacoesPrincipal.FirstOrDefault() ?? "E1";
-                double azimuteInicialPrincipal = principal.Metadados.UsarCoordenadaRe
-                    ? GeometriaTopograficaHelper.CalcularAzimutePorCoordenadas(
-                        principal.Metadados.PartidaX, principal.Metadados.PartidaY,
-                        principal.Metadados.ReX, principal.Metadados.ReY)
-                    : principal.Metadados.AzimutePartida;
+                double azimuteInicialPrincipal = principal.Metadados.ResolverOrientacaoPartida().AzimuteGraus;
 
                 var pontoPartida = new PontoCoordenada
                 {
@@ -705,11 +701,7 @@ namespace TopoGente.Core.Services
 
                     var ancoragemBruta = dicionarioBruto[sec.EstacaoAncoragemNome];
                     
-                    double azimuteInicialSec = sec.Metadados.UsarCoordenadaRe
-                        ? GeometriaTopograficaHelper.CalcularAzimutePorCoordenadas(
-                            ancoragemBruta.X, ancoragemBruta.Y,
-                            sec.Metadados.ReX, sec.Metadados.ReY)
-                        : sec.Metadados.AzimutePartida;
+                    double azimuteInicialSec = sec.Metadados.ResolverOrientacaoPartida(ancoragemBruta.X, ancoragemBruta.Y).AzimuteGraus;
 
                     var pontoPartidaSec = new PontoCoordenada
                     {

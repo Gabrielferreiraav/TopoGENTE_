@@ -3299,10 +3299,18 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
                         }
                     }
 
+                    // Nova caderneta: a orientação da importação anterior não vale para esta (D8).
+                    Poligonais[0].LimparOrientacao();
+
                     if (!string.IsNullOrWhiteSpace(nomeReIdentificado))
                     {
                         Poligonais[0].NomeRe = nomeReIdentificado;
                     }
+
+                    var azimuteDaCaderneta = AzimuteConhecido.Resolver(result.AzimutesConhecidos, pe.Nome, nomeReIdentificado)
+                        ?? (string.IsNullOrWhiteSpace(nomeReIdentificado)
+                            ? result.AzimutesConhecidos.FirstOrDefault(a => string.Equals(a.De, pe.Nome, StringComparison.OrdinalIgnoreCase))
+                            : null);
 
                     if (pontoRe != null)
                     {
@@ -3317,26 +3325,42 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
                                 pe.CoordenadaConhecida.X, pe.CoordenadaConhecida.Y, pontoRe.X, pontoRe.Y);
                             var azCompacto = TopoGente.Core.Utilities.ConversorAngulos.ParaFormatoCompacto(az);
                             Poligonais[0].Azimute = azCompacto.ToString("F4", System.Globalization.CultureInfo.InvariantCulture);
+
+                            // A3/D11: a coordenada da ré prevalece; o AZ da caderneta só é conferido contra ela.
+                            if (azimuteDaCaderneta != null)
+                            {
+                                string? divergencia = ConferenciaOrientacao.CompararAzimuteComCoordenadas(
+                                    azimuteDaCaderneta,
+                                    pe.CoordenadaConhecida.X, pe.CoordenadaConhecida.Y, pontoRe.X, pontoRe.Y,
+                                    ToleranciasAtuais.CalcularToleranciaAngularSegundos(1));
+                                if (divergencia != null)
+                                {
+                                    _messageService.MostrarAviso(divergencia, "Orientação da partida");
+                                }
+                            }
                         }
                     }
-                    else if ((AzimuteConhecido.Resolver(result.AzimutesConhecidos, pe.Nome, nomeReIdentificado)
-                              ?? (string.IsNullOrWhiteSpace(nomeReIdentificado)
-                                  ? result.AzimutesConhecidos.FirstOrDefault(a => string.Equals(a.De, pe.Nome, StringComparison.OrdinalIgnoreCase))
-                                  : null)) is { } azimuteCaderneta)
+                    else if (azimuteDaCaderneta != null)
                     {
                         // Ré sem coordenada, mas a caderneta declara o azimute da direção partida → ré (comando AZ do FBK).
-                        // Tem precedência sobre a leitura do limbo na ré, que é só a leitura do círculo horizontal.
-                        Poligonais[0].NomeRe = azimuteCaderneta.Para;
-                        Poligonais[0].UsarCoordenadaRe = false;
-                        var azCompacto = TopoGente.Core.Utilities.ConversorAngulos.ParaFormatoCompacto(azimuteCaderneta.AzimuteGraus);
+                        Poligonais[0].NomeRe = azimuteDaCaderneta.Para;
+                        var azCompacto = TopoGente.Core.Utilities.ConversorAngulos.ParaFormatoCompacto(azimuteDaCaderneta.AzimuteGraus);
                         // F6 no formato GGG.MMSSss preserva o centésimo de segundo declarado na caderneta.
-                        Poligonais[0].Azimute = azCompacto.ToString("F6", System.Globalization.CultureInfo.InvariantCulture);
+                        Poligonais[0].DefinirAzimuteDaCaderneta(
+                            azCompacto.ToString("F6", System.Globalization.CultureInfo.InvariantCulture),
+                            azimuteDaCaderneta.LinhaArquivo);
                     }
-                    else if (leituraRe != null && leituraRe.AnguloHorizontal != 0)
+                    else
                     {
-                        Poligonais[0].UsarCoordenadaRe = false;
-                        var azCompacto = TopoGente.Core.Utilities.ConversorAngulos.ParaFormatoCompacto(leituraRe.AnguloHorizontal);
-                        Poligonais[0].Azimute = azCompacto.ToString("F4", System.Globalization.CultureInfo.InvariantCulture);
+                        // D8: sem AZ e sem coordenada da ré, a orientação fica em branco e o cálculo, bloqueado.
+                        // A leitura do limbo na ré é só a leitura do círculo horizontal (aqui, em geral, ~0°) e
+                        // nunca é tomada como azimute: foi isso que girou cadernetadecampo.FBK em ~15°25'.
+                        string re = string.IsNullOrWhiteSpace(nomeReIdentificado) ? string.Empty : $" '{nomeReIdentificado}'";
+                        _messageService.MostrarAviso(
+                            $"A caderneta não informa a orientação da partida: não há comando AZ nem coordenada da ré{re}.\n\n" +
+                            "Antes de calcular, informe o azimute de partida (GGG.MMSS) ou as coordenadas da ré. " +
+                            "Para trabalhar em sistema local, digite o azimute 0 explicitamente.",
+                            "Orientação da partida");
                     }
 
 
@@ -3747,6 +3771,7 @@ private bool PodeProcessar() =>
 
 
     Poligonais.All(p => p.Estacoes.Count > 0) && 
+    Poligonais.All(p => p.OrientacaoInformada) && 
 
 
 
@@ -5046,7 +5071,8 @@ private async Task ProcessarAsync()
                 CotaMinima = cotaMin,
                 CotaMaxima = cotaMax,
                 UnidadeLinear = UnidadeLinearSelecionada,
-                UnidadeAngular = UnidadeAngularSelecionada
+                UnidadeAngular = UnidadeAngularSelecionada,
+                OrientacaoPartida = _resultadoAtual?.OrientacaoPartida
             });
         }
 
@@ -6039,7 +6065,11 @@ private async Task OnRowEditEndingAsync(object? args)
 
                     PoligonalBruta = _resultadoAtual.PoligonalBruta != null ? _resultadoAtual.PoligonalBruta.ToList() : new List<PontoCoordenada>(),
 
-                    AzimuteInicial = principal?.Metadados?.AzimutePartida ?? ptPartida.AzimuteChegada,
+                    // O mesmo azimute que orientou a poligonal bruta (D8). Antes, com orientação por coordenada da ré,
+                    // os metadados traziam 0° e a conferência angular comparava contra 0°.
+                    AzimuteInicial = _resultadoAtual.OrientacaoPartida?.AzimuteGraus
+                        ?? principal?.Metadados?.AzimutePartida
+                        ?? ptPartida.AzimuteChegada,
 
                     AzimuteChegada = principal?.Metadados?.AzimuteChegada,
 
