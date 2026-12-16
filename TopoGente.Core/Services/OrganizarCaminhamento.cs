@@ -161,6 +161,12 @@ namespace TopoGente.Core.Services
             LeituraEstacaoTotal? visadaControle = null;
             var irradiacoesFechamento = new List<LeituraEstacaoTotal>();
 
+            // T3: com a ré de partida dentro do anel, o ângulo de fechamento já foi medido na própria partida.
+            if (ReDePartidaPertenceAoAnel(pontoReInicialSeq, estacoesCaminhamento.Select(e => e.Nome), nomeEstacaoPartida))
+            {
+                candidatasFechamento.Clear();
+            }
+
             foreach (var candidata in Enumerable.Reverse(candidatasFechamento))
             {
                 var controle = LocalizarVisadaControle(candidata, pontoReInicialSeq);
@@ -246,8 +252,10 @@ namespace TopoGente.Core.Services
 
             Estacao? sessaoFechamento = null;
             LeituraEstacaoTotal? visadaControle = null;
+            var nomesAnel = NomesDoAnel(metadados?.SequenciaEstacoesSelecionadas, estacoesUnificadas, nomePartida);
+            bool reNoAnel = ReDePartidaPertenceAoAnel(pontoReInicial, nomesAnel, nomePartida);
             foreach (var candidata in estacoesUnificadas
-                .Where(e => e.NumeroSessao > 1 && e.Nome.Equals(nomePartida, StringComparison.OrdinalIgnoreCase))
+                .Where(e => !reNoAnel && e.NumeroSessao > 1 && e.Nome.Equals(nomePartida, StringComparison.OrdinalIgnoreCase))
                 .Reverse())
             {
                 var controle = LocalizarVisadaControle(candidata, pontoReInicial);
@@ -324,7 +332,13 @@ namespace TopoGente.Core.Services
                 {
                     papel = PapelTopologicoEnum.VerticeIntermediario;
                     double deltaHi = mapaSessao1PorNome.TryGetValue(est.Nome, out var s1) ? est.AlturaInstrumento - s1.AlturaInstrumento : 0.0;
-                    justificativa = $"Nova ocupação, usada para irradiações.{TextoAlturaDiferente(deltaHi, s1)}";
+                    string? vanteForaDoAnel = nomesAnel.Count == 0 ? null : est.Leituras
+                        .Where(l => string.Equals(l.Purpose, "vante", StringComparison.OrdinalIgnoreCase) || l.Tipo == TipoLeitura.Poligonal)
+                        .Select(l => l.PontoVisado?.Trim())
+                        .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n) && !nomesAnel.Contains(n!));
+                    justificativa = vanteForaDoAnel != null
+                        ? $"Nova ocupação; a vante '{vanteForaDoAnel}' sai do anel (provável partida de outra poligonal).{TextoAlturaDiferente(deltaHi, s1)}"
+                        : $"Nova ocupação, usada para irradiações.{TextoAlturaDiferente(deltaHi, s1)}";
                 }
                 else
                 {
@@ -403,6 +417,43 @@ namespace TopoGente.Core.Services
                 IrradiacoesFechamento = irradiacoesFechamento,
                 VisadaControleFechamento = visadaControle
             };
+        }
+
+        /// <summary>
+        /// T3: a ré da partida é um vértice do próprio anel (ex.: partida M01 com ré M00, anel M01-M02-M03-M00-M01).
+        /// Nesse caso o ângulo ré → partida → 1º vértice, medido na 1ª ocupação, já é o ângulo de fechamento do anel
+        /// e não existe "reocupação de fechamento": outra ocupação da partida é série repetida ou partida de outra
+        /// poligonal. Só com ré externa ao anel (ex.: E4) a partida precisa ser reocupada para fechar o ângulo.
+        /// Sem ré conhecida, a regra não se aplica (mantém a busca anterior).
+        /// </summary>
+        private static bool ReDePartidaPertenceAoAnel(string? pontoRe, IEnumerable<string> nomesAnel, string nomePartida)
+        {
+            if (string.IsNullOrWhiteSpace(pontoRe)) return false;
+            string re = pontoRe.Trim();
+            if (re.Equals(nomePartida?.Trim(), StringComparison.OrdinalIgnoreCase)) return false;
+            return nomesAnel.Any(n => re.Equals(n?.Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>Vértices do anel: a sequência escolhida pelo usuário ou, sem ela, o caminhamento pelas vantes.</summary>
+        private HashSet<string> NomesDoAnel(IReadOnlyList<string>? sequencia, List<Estacao> estacoesUnificadas, string nomePartida)
+        {
+            var nomes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (sequencia != null && sequencia.Count > 0)
+            {
+                foreach (var n in sequencia.Where(s => !string.IsNullOrWhiteSpace(s))) nomes.Add(n.Trim());
+                return nomes;
+            }
+
+            if (string.IsNullOrWhiteSpace(nomePartida) || estacoesUnificadas.Count == 0) return nomes;
+            try
+            {
+                foreach (var e in OrganizarSequencia(estacoesUnificadas, nomePartida).EstacoesCaminhamento) nomes.Add(e.Nome);
+            }
+            catch (ArgumentException)
+            {
+                // Partida fora da caderneta: sem anel conhecido, a regra T3 não se aplica.
+            }
+            return nomes;
         }
 
         private static bool EhLeituraRe(LeituraEstacaoTotal l)

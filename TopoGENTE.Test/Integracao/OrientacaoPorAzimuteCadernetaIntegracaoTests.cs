@@ -63,6 +63,15 @@ namespace TopoGente.Test
                 m01Bruto.X, m01Bruto.Y, m02Bruto.X, m02Bruto.Y);
 
             Assert.Equal(AzimutePrimeiroLanceEsperado, azimuteCalculado, 6);
+
+            // T3: ré de partida (M00) dentro do anel → nenhuma "Reocupação (fechamento)" na trilha do relatório,
+            // e o fechamento continua o mesmo de antes da regra (a 3ª ocupação de M01 nunca entrou na conta).
+            var trilha = resultado.Memorial?.TrilhaTopologica;
+            Assert.NotNull(trilha);
+            Assert.False(trilha!.PossuiReocupacaoFechamento);
+            Assert.DoesNotContain(trilha.Estacoes, r => r.Papel == TopoGente.Core.Entities.Pericia.PapelTopologicoEnum.FechamentoAnel);
+            Assert.Equal(-19.8, resultado.ErroAngular * 3600.0, 1);
+            Assert.Equal(4.16, resultado.ErroLinear * 1000.0, 2);
         }
     }
 }

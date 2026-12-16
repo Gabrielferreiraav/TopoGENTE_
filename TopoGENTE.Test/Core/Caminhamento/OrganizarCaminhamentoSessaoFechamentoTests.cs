@@ -352,6 +352,52 @@ namespace TopoGente.Test
             trilha.VisadaControleFechamento.PontoVisado.Should().Be("E4");
         }
 
+        // ---------------------------------------------------------------- T3: ré de partida dentro do anel
+
+        [Fact]
+        public void CadernetaPpPs_ReDePartidaNoAnel_NaoHaSessaoDeFechamento()
+        {
+            // PP M01-M02-M03-M00-M01 com partida M01 e ré M00 (vértice do anel). A 3ª ocupação de M01 (linha 1306,
+            // ré M00, vante B00) é a partida da PS-2, e não uma "reocupação de fechamento" da PP.
+            var estacoes = new LeitorFbk().Ler(TopoGente.Test.Builders.CadernetasReais.Linhas("cadernetadecampo.FBK"));
+            var organizador = new OrganizarCaminhamento();
+            var metadados = new MetadadosCenario
+            {
+                SequenciaEstacoesSelecionadas = new List<string> { "M01", "M02", "M03", "M00", "M01" },
+                NomeRe = "M00"
+            };
+
+            var resultado = organizador.OrganizarSequencia(estacoes, "M01");
+            var trilha = organizador.ConstruirTrilhaTopologica(estacoes, organizador.UnificarEstacoes(estacoes), metadados, null, null);
+
+            resultado.SessaoFechamento.Should().BeNull();
+            resultado.VisadaControleFechamento.Should().BeNull();
+            resultado.EstacoesCaminhamento.Select(e => e.Nome).Should().Equal("M01", "M02", "M03", "M00");
+
+            trilha.PossuiReocupacaoFechamento.Should().BeFalse();
+            trilha.Estacoes.Should().NotContain(r => r.Papel == PapelTopologicoEnum.FechamentoAnel);
+
+            var terceiraM01 = trilha.Estacoes.Single(r => r.NomeEstacao == "M01" && r.NumeroSessao == 3);
+            terceiraM01.Justificativa.Should().Contain("vante 'B00' sai do anel");
+        }
+
+        [Fact]
+        public void ReDePartidaNoAnel_SemSequenciaInformada_UsaOCaminhamentoPelasVantes()
+        {
+            var organizador = new OrganizarCaminhamento();
+            var e1S1 = CriarEstacaoComVisadas("E1", 1.50, 1, Re("P2", 0.0, ordem: 1), Vante("P1", 60.0, ordem: 2));
+            var p1 = CriarEstacaoComVisadas("P1", 1.50, 1, Re("E1", 0.0, ordem: 3), Vante("P2", 60.0, ordem: 4));
+            var p2 = CriarEstacaoComVisadas("P2", 1.50, 1, Re("P1", 0.0, ordem: 5), Vante("E1", 60.0, ordem: 6));
+            // Outra ocupação de E1 com ré P2: série repetida, sem papel de fechamento.
+            var e1S2 = CriarEstacaoComVisadas("E1", 1.48, 2, Re("P2", 0.0, ordem: 7), Vante("P1", 60.0, ordem: 8));
+            var estacoes = new List<Estacao> { e1S1, p1, p2, e1S2 };
+
+            var trilha = organizador.ConstruirTrilhaTopologica(estacoes, estacoes, new MetadadosCenario(), null, null);
+
+            organizador.OrganizarSequencia(estacoes, "E1").SessaoFechamento.Should().BeNull();
+            trilha.SessaoFechamento.Should().BeNull();
+        }
+
         [Fact]
         public void OrganizarSequencia_PoligonalComMesmaAlturaInstrumentoDescontinua_IdentificaReocupacaoPorDescontinuidade()
         {
