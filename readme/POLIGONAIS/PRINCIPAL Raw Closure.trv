@@ -1,0 +1,24 @@
+Angular error      = 0.0037
+Angular error/set  = 0.0009 Over
+Elevation error : -0.0104
+Error North     : 0.0030
+Error East      : -0.0070
+Absolute error  : 0.0076
+Error Direction : N 66.4156 W
+Perimeter       : 838.6014
+Precision       : 1 in 110551.5603
+Number of sides : 4   
+Area            : 31664.1 sq. meters , 3.1664 Hectares
+
+
+Closure at other Traverse Points -----
+Attention is called to maxima-minima separations
+Point      Separation Distance
+M01           0.0076    
+M02           0.0132
+M03           0.0228
+M00           0.0128
+M01           0.0076
+Angular error (if any) most probable at point M01
+
+
