@@ -10,20 +10,44 @@ using Xunit;
 namespace TopoGente.Test
 {
     /// <summary>
-    /// T7: cálculo da PS a partir da PP. Oráculo: Civil 3D (C:\Users\gabri\Downloads\POLIGONAIS\POLIGONAIS, arquivos
-    /// "SECUNDARIA0x Adjusted Coordinates.trv" e "Raw Closure.trv"). Como em D1, a PP do Civil entra como dado fixo e as
-    /// observações são as que o Civil usou (só a vante), para comparar só o algoritmo.
+    /// T7/T11: cálculo da PS a partir da PP. Oráculo: Civil 3D, arquivos em readme/POLIGONAIS lidos por
+    /// <see cref="ReferenciaCivil3D"/>. Como em D1, a PP do Civil entra como dado fixo e as observações são as que o
+    /// Civil usou (só a vante; conferidas com o .lsi), para comparar só o algoritmo.
     /// </summary>
     public class CalculoPoligonalSecundariaTests
     {
-        // PRINCIPAL Adjusted Coordinates.trv (Civil 3D): E, N, Z.
-        private static readonly List<PontoCoordenada> PpCivil = new()
+        // PRINCIPAL Adjusted Coordinates.trv: a PP do Civil entra como apoio fixo.
+        private static readonly List<PontoCoordenada> PpCivil = ReferenciaCivil3D.CoordenadasAjustadas("PRINCIPAL");
+
+        private static readonly Dictionary<string, string> ArquivoCivil = new() { ["PS-1"] = "SECUNDARIA01", ["PS-2"] = "SECUNDARIA02" };
+
+        /// <summary>Compara os vértices compensados, a cota bruta/ajustada e o fechamento com os arquivos do Civil.</summary>
+        private static void IgualAoCivil(ResultadoPoligonal r, string arquivo)
         {
-            P("M01", 725366.942000, 7704292.067000, 683.440000),
-            P("M02", 725521.709139, 7704149.717722, 703.032816),
-            P("M03", 725477.483239, 7704501.289178, 683.862022),
-            P("M00", 725342.008239, 7704382.489110, 671.788123)
-        };
+            var civil = ReferenciaCivil3D.CoordenadasAjustadas(arquivo);
+            foreach (var c in civil)
+                Igual(c, r.PontosCompensados.First(p => p.Nome == c.Nome));
+
+            // Vertical Adjustment.trv: cota bruta e ajustada de cada ponto, na ordem do caminhamento.
+            var vertical = ReferenciaCivil3D.AjusteVertical(arquivo);
+            Assert.Equal(r.PontosBrutos.Count, vertical.Count);
+            for (int k = 0; k < vertical.Count; k++)
+            {
+                Assert.Equal(vertical[k].Ponto, r.PontosBrutos[k].Nome);
+                Assert.Equal(vertical[k].Bruta, r.PontosBrutos[k].Z, 4);
+                Assert.Equal(vertical[k].Ajustada, r.PontosCompensados[k].Z, 4);
+            }
+
+            // Raw Closure.trv: o Civil dá o erro com o sinal da correção (fixo − calculado); o nosso é calculado − fixo.
+            var f = ReferenciaCivil3D.Fechamento(arquivo);
+            Assert.Equal(-f.ErroLeste, r.ErroE, 4);
+            Assert.Equal(-f.ErroNorte, r.ErroN, 4);
+            Assert.Equal(-f.ErroCota, r.ErroCota, 4);
+            Assert.Equal(f.ErroAbsoluto, r.ErroLinear, 4);
+            Assert.Equal(f.Perimetro, r.Perimetro, 4);
+            // Precisão = perímetro ÷ erro: 1 µm no erro já muda a unidade; compara com 0,1 %.
+            Assert.InRange(r.PrecisaoDenominador, f.Precisao * 0.999, f.Precisao * 1.001);
+        }
 
         private static PontoCoordenada P(string n, double x, double y, double z) => new() { Nome = n, X = x, Y = y, Z = z };
 
@@ -55,20 +79,7 @@ namespace TopoGente.Test
         {
             var r = CalcularSoVante("PS-1");
 
-            // SECUNDARIA01 Adjusted Coordinates.trv
-            Igual(P("A00", 725420.242987, 7704381.814919, 667.576360), r.PontosCompensados[1]);
-            Igual(P("A01", 725332.696237, 7704415.467820, 662.499023), r.PontosCompensados[2]);
-            Igual(P("A02", 725279.974660, 7704485.798465, 658.715553), r.PontosCompensados[3]);
-            Igual(PpCivil[3], r.PontosCompensados[4]);
-
-            // SECUNDARIA01 Raw Closure.trv: Error North −0,0002, East −0,0099 (correção), cota −0,0076, perímetro 380,4302.
-            Assert.Equal(0.0099, r.ErroLinear, 4);
-            Assert.Equal(0.0099, r.ErroE, 4);
-            Assert.Equal(0.0002, r.ErroN, 4);
-            Assert.Equal(0.0076, r.ErroCota, 4);
-            Assert.Equal(380.4302, r.Perimetro, 4);
-            // Precisão = perímetro ÷ erro: 1 µm no erro de 9,9 mm já muda a unidade; compara com 0,1 %.
-            Assert.InRange(r.PrecisaoDenominador, 38358.57 * 0.999, 38358.57 * 1.001);
+            IgualAoCivil(r, "SECUNDARIA01"); // erro 9,9 mm, cota 7,6 mm, perímetro 380,4302 m, 1:38 359
 
             Assert.Equal(TipoPoligonalDetectadaEnum.FechadaNoMesmoPonto, r.Tipo);
             Assert.False(r.FechamentoAngularVerificavel);
@@ -98,14 +109,45 @@ namespace TopoGente.Test
         [Fact]
         public void Ps2_ComAOrientacaoDoCivil_IgualAoCivil()
         {
-            var r = CalcularSoVante("PS-2", azimute: 344.58337);
+            // O Civil orientou a PS-2 pelo AZ M01 → M00 do .lsi (344,58337°), e não pelas coordenadas da PP.
+            var az = ReferenciaCivil3D.Observacoes("SECUNDARIA02").Azimutes.Single(a => a.Em == "M01" && a.Para == "M00").Graus;
+            var r = CalcularSoVante("PS-2", azimute: az);
 
-            // SECUNDARIA02 Adjusted Coordinates.trv e Raw Closure.trv (erro 18,3 mm, 1:17 671, perímetro 323,4226).
-            Igual(P("B00", 725341.956971, 7704239.123589, 678.213324), r.PontosCompensados[1]);
-            Igual(P("B01", 725363.800988, 7704135.091409, 666.123333), r.PontosCompensados[2]);
-            Assert.Equal(0.0183, r.ErroLinear, 4);
-            Assert.InRange(r.PrecisaoDenominador, 17671.45 * 0.999, 17671.45 * 1.001); // Civil 1:17 671 (µm no erro)
-            Assert.Equal(0.0063, Math.Abs(r.ErroCota), 4);
+            IgualAoCivil(r, "SECUNDARIA02"); // erro 18,3 mm, 1:17 671, perímetro 323,4226 m
+        }
+
+        [Theory]
+        [InlineData("PS-1")]
+        [InlineData("PS-2")]
+        public void ObservacoesSoVante_IguaisAsDoLsiDoCivil(string ps)
+        {
+            // T11: o que tiramos da caderneta (ângulo ré → estação → vante e DH da vante) é o que o Civil usou.
+            var r = CalcularSoVante(ps);
+            var lsi = ReferenciaCivil3D.Observacoes(ArquivoCivil[ps]);
+            var (rede, _) = Caderneta();
+            var detectada = rede.Secundarias.Single(p => p.Nome == ps);
+
+            for (int k = 0; k < r.Lances.Count; k++)
+            {
+                var l = r.Lances[k];
+                string re = k == 0 ? detectada.Re! : r.Lances[k - 1].De;
+                var angulo = lsi.Angulos.Single(a => a.De == re && a.Em == l.De && a.Para == l.Para);
+                Assert.True(Math.Abs(angulo.Graus - l.AnguloHorizontalGraus) <= 0.000005,
+                    $"{ps} ângulo {re} → {l.De} → {l.Para}: {l.AnguloHorizontalGraus:F5} × .lsi {angulo.Graus:F5}");
+                var distancia = lsi.Distancias.Single(d => d.Em == l.De && d.Para == l.Para);
+                Assert.Equal(distancia.Metros, l.DistanciaHorizontalM, 4);
+            }
+        }
+
+        [Fact]
+        public void LeitorDaReferencia_LeOsArquivosDoCivil()
+        {
+            Assert.Equal(new[] { "M01", "M02", "M03", "M00" }, PpCivil.Select(p => p.Nome));
+            var f = ReferenciaCivil3D.Fechamento("SECUNDARIA01");
+            Assert.Equal(38358.5719, f.Precisao, 4);
+            Assert.Equal(-0.0076, f.ErroCota, 4);
+            Assert.Equal(5, ReferenciaCivil3D.AjusteVertical("SECUNDARIA01").Count);
+            Assert.Equal(4, ReferenciaCivil3D.Observacoes("SECUNDARIA01").Angulos.Count);
         }
 
         [Fact]
