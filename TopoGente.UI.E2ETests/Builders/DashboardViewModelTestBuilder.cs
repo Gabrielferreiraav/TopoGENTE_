@@ -248,6 +248,15 @@ internal sealed class DashboardViewModelTestBuilder
         public void MostrarAviso(string mensagem, string titulo) => Avisos.Add((titulo, mensagem));
         public void MostrarSucesso(string mensagem, string titulo) => Sucessos.Add((titulo, mensagem));
 
+        /// <summary>Perguntas feitas (D9) e a resposta dada a cada uma: true = Sim, false = Não, null = Cancelar.</summary>
+        public List<(string Titulo, string Mensagem)> Perguntas { get; } = new();
+        public bool? RespostaPadrao { get; set; }
+        public bool? Perguntar(string mensagem, string titulo)
+        {
+            Perguntas.Add((titulo, mensagem));
+            return RespostaPadrao;
+        }
+
         public void AssertSemErros()
         {
             Assert.True(

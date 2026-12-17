@@ -27,6 +27,15 @@ namespace TopoGente.Core.Entities
         /// </summary>
         public double? AzimutePartida { get; set; }
 
+        /// <summary>Decisões do usuário sobre as exclusões propostas de medições redundantes (D9).</summary>
+        public List<Services.DecisaoExclusaoMedicao> DecisoesExclusao { get; set; } = new();
+
+        /// <summary>Instrumento usado em campo (D12). Nulo = não informado: vale o nominal da classe da poligonal.</summary>
+        public PerfilInstrumento? PerfilInstrumento { get; set; }
+
+        /// <summary>Perfil efetivo: o informado ou, sem ele, o nominal da classe das tolerâncias.</summary>
+        public PerfilInstrumento PerfilInstrumentoEfetivo => PerfilInstrumento ?? PerfilInstrumento.NominalPara(Tolerancias);
+
         /// <summary>O <see cref="AzimutePartida"/> veio do comando AZ da caderneta (e não foi digitado).</summary>
         public bool AzimutePartidaDaCaderneta { get; set; }
 

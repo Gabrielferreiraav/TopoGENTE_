@@ -5,6 +5,9 @@ namespace TopoGente.Core.Domain
         Bruto,
         Calculando,
         Compensado,
-        ReprovadoNorma
+        ReprovadoNorma,
+
+        /// <summary>Fechamentos dentro da tolerância, mas há exclusão de medição (D9) sem decisão do usuário.</summary>
+        PendenteConfirmacao
     }
 }

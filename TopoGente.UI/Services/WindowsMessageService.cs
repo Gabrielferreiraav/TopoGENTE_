@@ -18,5 +18,15 @@ namespace TopoGente.UI.Services
         {
             MessageBox.Show(mensagem, titulo, MessageBoxButton.OK, MessageBoxImage.Information);
         }
+
+        public bool? Perguntar(string mensagem, string titulo)
+        {
+            return MessageBox.Show(mensagem, titulo, MessageBoxButton.YesNoCancel, MessageBoxImage.Question) switch
+            {
+                MessageBoxResult.Yes => true,
+                MessageBoxResult.No => false,
+                _ => null
+            };
+        }
     }
 }

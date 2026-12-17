@@ -219,7 +219,7 @@ namespace TopoGente.Test
             Assert.False(rel.AngularConforme);
             Assert.False(rel.AprovadoRelativo);
             Assert.Equal(69.84, Math.Abs(rel.ErroAngular) * 3600.0, 1);
-            Assert.Equal(13.47, rel.ErroLinear * 1000.0, 1);
+            Assert.Equal(13.73, rel.ErroLinear * 1000.0, 1); // T2b (D9): E1 → P1 com as três ocupações (antes 13,47 mm)
             Assert.Equal(11.44, rel.ToleranciaLinearAdmissivel * 1000.0, 1);
 
             var apresentacao = ApresentacaoFechamentoLinear.Criar(rel, UnidadeLinearEnum.Milimetros);

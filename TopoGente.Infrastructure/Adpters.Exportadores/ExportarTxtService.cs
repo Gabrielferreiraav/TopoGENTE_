@@ -40,6 +40,36 @@ namespace TopoGente.Infrastructure.Adapters.Exportadores
             return $"Az(partida -> {re}) = {orientacao.AzimuteGraus.ToString("F6", ic)}º ({origem})";
         }
 
+        /// <summary>
+        /// D9: medições redundantes excluídas (ou mantidas pelo usuário) e as cotas sob suspeita. Sem isso, quem recebe
+        /// só a memória não sabe que o fechamento foi obtido sem uma das medições de campo.
+        /// </summary>
+        internal static void EscreverMedicoesExcluidas(TextWriter writer, ResultadoLevantamento resultado, CultureInfo ic)
+        {
+            var propostas = resultado.LancesRedundantes
+                .SelectMany(l => l.Grandezas.Where(g => g.ExclusaoProposta != null).Select(g => (Lance: l, G: g)))
+                .ToList();
+            if (propostas.Count == 0) return;
+
+            writer.WriteLine("MEDICOES REDUNDANTES EXCLUIDAS (NBR 13133:2021, D9) : ");
+            foreach (var (l, g) in propostas)
+            {
+                string situacao = g.Decisao switch
+                {
+                    Core.Services.DecisaoExclusaoEnum.Confirmada => $"excluida, confirmada por {g.DecisaoUsuario?.Usuario} em {g.DecisaoUsuario?.Data.ToString("dd/MM/yyyy HH:mm", ic)}",
+                    Core.Services.DecisaoExclusaoEnum.Revertida => $"mantida por {g.DecisaoUsuario?.Usuario} em {g.DecisaoUsuario?.Data.ToString("dd/MM/yyyy HH:mm", ic)} (media de todas)",
+                    _ => "excluida, PENDENTE DE CONFIRMACAO"
+                };
+                writer.WriteLine($"{l.De} -> {l.Para} ({g.NomeGrandeza}) : {g.ExclusaoProposta!.Rotulo}, desvio {Math.Abs(g.DesvioPropostaMm).ToString("F1", ic)} mm > 3s {g.LimiteMm.ToString("F1", ic)} mm; {situacao}; adotado {g.ValorAdotado.ToString("F4", ic)} m");
+            }
+            int suspeitas = resultado.Irradiacoes.Count(p => p.CotaSobSuspeita);
+            if (suspeitas > 0)
+            {
+                writer.WriteLine($"Cotas sob suspeita : {suspeitas} irradiacoes da ocupacao cujo desnivel foi excluido (marcadas na lista de pontos)");
+            }
+            writer.WriteLine();
+        }
+
         public void ExportarMemoriaCalculo(ResultadoLevantamento resultado, string caminhoArquivo)
         {
             var ic = CultureInfo.InvariantCulture;
@@ -65,6 +95,8 @@ namespace TopoGente.Infrastructure.Adapters.Exportadores
 
             string precisao = resultado.Precisao > 0 ? (1 / resultado.Precisao).ToString("F0", ic) : "∞";
             writer.WriteLine($"Precisao Relativa : 1:{precisao}\n");
+
+            EscreverMedicoesExcluidas(writer, resultado, ic);
 
             writer.WriteLine("COORDENADAS FINAIS (POLIGONAL )  :  ");
             writer.WriteLine("Nome Ponto;X (E) ;Y (N) ;Z (Cota);Azimute Chegada");

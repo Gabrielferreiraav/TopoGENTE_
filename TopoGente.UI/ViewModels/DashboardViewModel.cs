@@ -347,6 +347,7 @@ public string TextoStatusBar => EstadoAtualMotor switch
 
 
     EstadoMotor.ReprovadoNorma => "Erro de Tolerância (NBR Reprovada)",
+    EstadoMotor.PendenteConfirmacao => "Pendente de confirmação (exclusão de medição D9)",
 
 
 
@@ -1231,6 +1232,46 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
         public IReadOnlyList<ModoAvaliacaoLinearEnum> ModosAvaliacaoLinearDisponiveis { get; } =
             Enum.GetValues<ModoAvaliacaoLinearEnum>();
+
+        /// <summary>Decisões do usuário sobre as exclusões de medições redundantes (D9), válidas para a caderneta atual.</summary>
+        private readonly List<DecisaoExclusaoMedicao> _decisoesExclusao = new();
+
+        /// <summary>
+        /// D9: pergunta ao usuário, uma a uma, as exclusões pendentes. Sim = confirma (a medição fica fora da média);
+        /// Não = mantém a medição (média de todas); Cancelar = decide depois (a poligonal fica sem aprovação).
+        /// Retorna true se alguma decisão foi tomada (é preciso recalcular).
+        /// </summary>
+        private bool PerguntarExclusoesPendentes(ResultadoLevantamento resultado)
+        {
+            bool decidiu = false;
+            foreach (var lance in resultado.LancesRedundantes)
+            {
+                foreach (var g in lance.Grandezas.Where(g => g.ExclusaoEmVigor && g.Decisao == DecisaoExclusaoEnum.Pendente))
+                {
+                    var excluida = g.ExclusaoProposta!;
+                    string valores = string.Join("\n", g.Medicoes.Select(m =>
+                        $"   {(ReferenceEquals(m, excluida) ? "→ " : "   ")}{m.Rotulo}: {m.Valor:F4} m ({m.DesvioDaMedianaMm:+0.0;-0.0} mm da mediana)"));
+                    string mensagem =
+                        $"Lance {lance.De} → {lance.Para}, {g.NomeGrandeza}:\n{valores}\n\n" +
+                        $"A medição marcada se afasta {Math.Abs(g.DesvioPropostaMm):0.0} mm das demais (limite 3σ = {g.LimiteMm:0.0} mm), " +
+                        "e as demais concordam entre si. É uma rejeição estatística, sem causa física identificada " +
+                        "(costuma ser altura do instrumento ou do prisma anotada errada).\n\n" +
+                        "Excluir esta medição?\n  Sim (Yes) = excluir (vale a média das demais)\n  Não (No) = manter (vale a média de todas)\n  Cancelar (Cancel) = decidir depois";
+                    bool? resposta = _messageService.Perguntar(mensagem, "Medição discordante (D9)");
+                    if (resposta == null) continue;
+
+                    _decisoesExclusao.RemoveAll(d => string.Equals(d.Chave, g.ChaveExclusao, StringComparison.OrdinalIgnoreCase));
+                    _decisoesExclusao.Add(new DecisaoExclusaoMedicao(
+                        g.ChaveExclusao!,
+                        resposta.Value ? DecisaoExclusaoEnum.Confirmada : DecisaoExclusaoEnum.Revertida,
+                        Environment.UserName,
+                        DateTime.Now));
+                    decidiu = true;
+                }
+            }
+            if (decidiu) ProjetoModificado = true;
+            return decidiu;
+        }
 
         /// <summary>Instrumento usado em campo (D12): presets da Tabela 2 ou ficha técnica.</summary>
         public PerfilInstrumentoViewModel PerfilInstrumento { get; }
@@ -2635,11 +2676,11 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
                     if (_estacoesEmMemoria.Count > 0 && PodeProcessar() && 
 
-                        (EstadoAtualMotor == EstadoMotor.Compensado || EstadoAtualMotor == EstadoMotor.ReprovadoNorma))
+                        (EstadoAtualMotor is EstadoMotor.Compensado or EstadoMotor.ReprovadoNorma or EstadoMotor.PendenteConfirmacao))
 
                     {
 
-                        _ = ProcessarAsync();
+                        _ = ProcessarAsync(perguntarExclusoes: false); // recálculo automático não repete as perguntas D9
 
                     }
 
@@ -2943,7 +2984,7 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
 
 
-            ProcessarCommand   = new AsyncRelayCommand(ProcessarAsync, PodeProcessar);
+            ProcessarCommand   = new AsyncRelayCommand(() => ProcessarAsync(), PodeProcessar);
 
 
 
@@ -3318,6 +3359,7 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
                     // Nova caderneta: a orientação da importação anterior não vale para esta (D8).
                     Poligonais[0].LimparOrientacao();
+                    _decisoesExclusao.Clear(); // decisões D9 valem só para a caderneta em que foram tomadas
 
                     if (!string.IsNullOrWhiteSpace(nomeReIdentificado))
                     {
@@ -3800,7 +3842,7 @@ private bool PodeProcessar() =>
 
 
 
-private async Task ProcessarAsync()
+private async Task ProcessarAsync(bool perguntarExclusoes = true)
 
 
 
@@ -3853,6 +3895,8 @@ private async Task ProcessarAsync()
             if (s.Metadados != null) { 
 
                 s.Metadados.Tolerancias = ToleranciasAtuais;
+                s.Metadados.PerfilInstrumento = PerfilInstrumento.PerfilInformado;
+                s.Metadados.DecisoesExclusao = _decisoesExclusao.ToList();
                 s.Metadados.SentinelasDescartadas = _ultimasSentinelasDescartadas;
             }
 
@@ -3916,35 +3960,25 @@ private async Task ProcessarAsync()
 
 
 
-        var resultado = await Task.Run(() =>
-
-
-
+        ResultadoLevantamento Calcular()
         {
-
-
-
             if (principal != null)
-
-
-
             {
-
-
-
                 _classificadorGrafo.ClassificarArestasGrafo(_estacoesEmMemoria, principal.Metadados);
-
-
-
             }
-
-
-
             return _processador.Processar(sequencias, _estacoesEmMemoria, ptosConhecidos);
+        }
+        var resultado = await Task.Run(Calcular);
 
-
-
-        });
+        // D9: exclusões de medições redundantes entram pré-aplicadas; o usuário confirma ou reverte cada uma.
+        if (perguntarExclusoes && resultado.PossuiExclusaoPendente && PerguntarExclusoesPendentes(resultado))
+        {
+            foreach (var s in sequencias.Where(s => s.Metadados != null))
+            {
+                s.Metadados!.DecisoesExclusao = _decisoesExclusao.ToList();
+            }
+            resultado = await Task.Run(Calcular);
+        }
 
 
 
@@ -4434,14 +4468,23 @@ private async Task ProcessarAsync()
 
 
 
-        if (!resultado.AprovadoNorma)
-
-
-
+        if (!resultado.AprovadoNorma && resultado.PossuiExclusaoPendente &&
+            resultado.Memorial?.Ajustamento is { AngularAprovado: true, LinearAprovado: true })
         {
-
-
-
+            // D9: os fechamentos passam, mas há exclusão de medição sem decisão do usuário.
+            EstadoAtualMotor = EstadoMotor.PendenteConfirmacao;
+            foreach (var alerta in resultado.Alertas ?? [])
+            {
+                AvisosDiagnostico.Add(alerta);
+            }
+            _messageService.MostrarAviso(
+                "PENDENTE DE CONFIRMAÇÃO (D9)\n\nOs fechamentos estão dentro da tolerância, mas há medições excluídas por discordarem " +
+                "das demais que ainda não foram confirmadas. A poligonal só é aprovada depois da sua decisão: calcule de novo e " +
+                "responda a cada exclusão.",
+                "Exclusão pendente");
+        }
+        else if (!resultado.AprovadoNorma)
+        {
             // Transição Reativa II (Reprovado): Acende StatusBar em Vermelho Crítico
 
 
@@ -4593,13 +4636,7 @@ private async Task ProcessarAsync()
 
 
     }
-
-
-
     catch (DadosInsuficientesException ex)
-
-
-
     {
 
 
@@ -5092,7 +5129,10 @@ private async Task ProcessarAsync()
                 UnidadeLinear = UnidadeLinearSelecionada,
                 UnidadeAngular = UnidadeAngularSelecionada,
                 OrientacaoPartida = _resultadoAtual?.OrientacaoPartida,
-                PerfilInstrumento = PerfilInstrumento.PerfilEfetivo
+                PerfilInstrumento = PerfilInstrumento.PerfilEfetivo,
+                AngulosCombinados = _resultadoAtual?.AngulosCombinados ?? Array.Empty<AnguloCombinadoDto>(),
+                LancesRedundantes = _resultadoAtual?.LancesRedundantes ?? Array.Empty<LanceRedundanteDto>(),
+                CotasSobSuspeita = _resultadoAtual?.Irradiacoes.Count(p => p.CotaSobSuspeita) ?? 0
             });
         }
 

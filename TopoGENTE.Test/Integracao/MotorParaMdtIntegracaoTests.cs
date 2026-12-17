@@ -26,9 +26,10 @@ namespace TopoGente.Test.MDT
             DenominadorPrecisaoLinear = 5000
         };
 
-        private static (ResultadoLevantamento Resultado, EntradaMdt Entrada) Montar(string fbk, bool usarRe, double az, ParametrosTolerancia? tol = null)
+        private static (ResultadoLevantamento Resultado, EntradaMdt Entrada) Montar(string fbk, bool usarRe, double az, ParametrosTolerancia? tol = null,
+            IEnumerable<DecisaoExclusaoMedicao>? decisoes = null)
         {
-            var (resultado, _) = FormatadorRelatorioPoligonalTests.Processar(fbk, "E1", "E4", usarRe, az, tol);
+            var (resultado, _) = FormatadorRelatorioPoligonalTests.Processar(fbk, "E1", "E4", usarRe, az, tol, decisoes);
             return (resultado, EntradaMdt.Montar(resultado, ParametrosTolerancia.LimiteNomeRepetidoPadraoMetros));
         }
 
@@ -86,9 +87,18 @@ namespace TopoGente.Test.MDT
         [Fact]
         public void Caderneta121377_Compensada_MedidosDuasVezesForaEPontosDiferentesDentro()
         {
-            var (resultado, entrada) = Montar("121377.FBK", false, 340.0, Frouxo);
+            // T2b (D9): a recíproca de P1 em E1 → P1 é excluída e a aprovação espera a confirmação do usuário.
+            var (pendente, _) = Montar("121377.FBK", false, 340.0, Frouxo);
+            pendente.AprovadoNorma.Should().BeFalse("há exclusão de medição à espera de confirmação");
+            pendente.PossuiExclusaoPendente.Should().BeTrue();
+            var confirmacoes = pendente.LancesRedundantes.SelectMany(l => l.Grandezas)
+                .Where(g => g.ChaveExclusao != null)
+                .Select(g => new DecisaoExclusaoMedicao(g.ChaveExclusao!, DecisaoExclusaoEnum.Confirmada, "teste", new DateTime(2026, 12, 16)))
+                .ToList();
 
-            resultado.AprovadoNorma.Should().BeTrue("o perfil frouxo aceita os fechamentos da 121377");
+            var (resultado, entrada) = Montar("121377.FBK", false, 340.0, Frouxo, confirmacoes);
+
+            resultado.AprovadoNorma.Should().BeTrue("o perfil frouxo aceita os fechamentos da 121377 e a exclusão foi confirmada");
             entrada.Permitida.Should().BeTrue();
             entrada.MedidosDuasVezesForaDoMdt.Should().Be(2, "86 e 106");
             entrada.CoincidentesForaDoMdt.Should().Be(1, "a reocupação de E1");

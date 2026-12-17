@@ -44,6 +44,15 @@ public sealed record DadosRelatorioPoligonal
     /// <summary>Orientação usada no cálculo (azimute de partida e de onde veio); null se o motor não a informou.</summary>
     public OrientacaoPartida? OrientacaoPartida { get; init; }
 
+    /// <summary>Ângulos medidos em mais de uma série e o valor adotado (D7/D9, 5.2.11).</summary>
+    public IReadOnlyList<AnguloCombinadoDto> AngulosCombinados { get; init; } = Array.Empty<AnguloCombinadoDto>();
+
+    /// <summary>Lances medidos mais de uma vez: medições, valor adotado e exclusões (D9).</summary>
+    public IReadOnlyList<LanceRedundanteDto> LancesRedundantes { get; init; } = Array.Empty<LanceRedundanteDto>();
+
+    /// <summary>Irradiações com a cota sob suspeita (feitas numa ocupação cujo desnível foi excluído, D9).</summary>
+    public int CotasSobSuspeita { get; init; }
+
     /// <summary>Instrumento usado em campo (D12); null = não informado (o relatório mostra o nominal da classe).</summary>
     public PerfilInstrumento? PerfilInstrumento { get; init; }
 }
@@ -103,6 +112,8 @@ public sealed class FormatadorRelatorioPoligonal
 
         FormatarParaConferir(sb, dados, rel);
         FormatarMensagensCalculo(sb, dados);
+        FormatarSeriesRepetidas(sb, dados);
+        FormatarMedicoesRedundantes(sb, dados);
 
         if (temFechamento)
         {
@@ -166,6 +177,9 @@ public sealed class FormatadorRelatorioPoligonal
         if (!angular) return "REPROVADO — erro de fechamento angular fora da tolerância; poligonal não compensada";
         if (!linearOk) return "REPROVADO — erro de fechamento linear fora da tolerância; poligonal não compensada";
         if (!altimetrico) return "REPROVADO NA ALTIMETRIA — planimetria compensada; cotas não compensadas";
+        int pendentes = ExclusoesPendentes(dados).Count();
+        if (pendentes > 0)
+            return $"PENDENTE DE CONFIRMAÇÃO — fechamentos dentro da tolerância, mas {pendentes} exclusão(ões) de medição aguardam a decisão do usuário (ver MEDIÇÕES REDUNDANTES)";
         return "APROVADO — poligonal compensada";
     }
 
@@ -369,6 +383,141 @@ public sealed class FormatadorRelatorioPoligonal
         sb.AppendLine($"  Pontos de nomes diferentes a menos de {Mm(ClassificadorNomesRepetidos.DistanciaPontoDuplicadoMetros)} (critério fixo do programa): aviso de possível ponto repetido");
         sb.AppendLine();
         FormatarInstrumento(sb, dados.PerfilInstrumento ?? PerfilInstrumento.NominalPara(tol), tol);
+    }
+
+    private static string RazaoTexto(double razao) => $"{razao.ToString("0.0", Inv)}σ";
+
+    /// <summary>
+    /// T15: compara a dispersão de campo com a que o instrumento informado explica (Anexo E). Diagnóstico sobre o
+    /// perfil do instrumento e o trabalho de campo; não muda aceitação, exclusão nem tolerâncias.
+    /// </summary>
+    private static void FormatarDispersaoDeCampo(StringBuilder sb, DadosRelatorioPoligonal dados)
+    {
+        var itens = dados.AngulosCombinados.Where(a => a.SigmaDiferencaPiorParSegundos > 0)
+            .Select(a => (Nome: $"ângulo {a.Re} → {a.Estacao} → {a.Vante}", Razao: a.RazaoPiorPar, Mantida: (MedicaoLanceDto?)null))
+            .Concat(dados.LancesRedundantes.SelectMany(l => l.Grandezas.Select(g => (
+                Nome: $"{l.De} → {l.Para} ({g.NomeGrandeza})",
+                Razao: g.RazaoPiorParAdotadas,
+                // Medição que a D9 excluiria e o usuário manteve: ela explica a dispersão, não o instrumento.
+                Mantida: g.ExclusaoProposta != null && g.Decisao == DecisaoExclusaoEnum.Revertida ? g.ExclusaoProposta : null))))
+            .ToList();
+        if (itens.Count == 0) return;
+
+        var acima = itens.Where(i => i.Razao > 3).ToList();
+        sb.AppendLine($"  Dispersão de campo × instrumento informado: {acima.Count} de {itens.Count} grandezas repetidas têm o pior par acima de 3σ (sem as medições excluídas).");
+        if (acima.Count == 0)
+        {
+            sb.AppendLine("  A repetição das medições está dentro do que o instrumento informado explica.");
+            sb.AppendLine();
+            return;
+        }
+
+        sb.AppendLine($"  Acima de 3σ: {string.Join("; ", acima.Select(i => $"{i.Nome} {RazaoTexto(i.Razao)}"))}.");
+        var explicadas = acima.Where(i => i.Mantida != null).ToList();
+        if (explicadas.Count > 0)
+        {
+            var rotulos = explicadas.Select(i => $"{i.Mantida!.Estacao} ocupação {i.Mantida.NumeroOcupacao}").Distinct().ToList();
+            sb.AppendLine($"  {explicadas.Count} delas vêm de medição que a D9 excluiria e o usuário manteve ({string.Join(", ", rotulos)}): a dispersão é dessa medição, não do instrumento.");
+        }
+
+        var restantes = acima.Where(i => i.Mantida == null).ToList();
+        int base_ = itens.Count - explicadas.Count;
+        if (restantes.Count == 0)
+        {
+            sb.AppendLine("  Fora isso, a repetição das medições está dentro do que o instrumento informado explica.");
+        }
+        else if (restantes.Count * 2 >= base_)
+        {
+            sb.AppendLine("  Metade ou mais passa de 3σ: o instrumento informado é otimista para o que o campo entregou, ou há erro sistemático (altura, constante do prisma, centragem). Revise o perfil do instrumento antes de confiar nos desvios-padrão.");
+        }
+        else
+        {
+            sb.AppendLine($"  {(explicadas.Count > 0 ? "Fora isso, são" : "São")} casos isolados: o perfil do instrumento é compatível com o campo; os lances acima merecem conferência.");
+        }
+    }
+
+    private static IEnumerable<AvaliacaoGrandezaLanceDto> ExclusoesPendentes(DadosRelatorioPoligonal dados) =>
+        dados.LancesRedundantes.SelectMany(l => l.Grandezas).Where(g => g.ExclusaoEmVigor && g.Decisao == DecisaoExclusaoEnum.Pendente);
+
+    /// <summary>
+    /// Lances medidos mais de uma vez (D9): cada medição (uma por ocupação), o desvio em relação à mediana, a exclusão
+    /// proposta com o limite usado e a decisão do usuário (quem e quando), e as cotas que ficaram sob suspeita.
+    /// </summary>
+    private static void FormatarMedicoesRedundantes(StringBuilder sb, DadosRelatorioPoligonal dados)
+    {
+        if (dados.LancesRedundantes.Count == 0) return;
+
+        sb.AppendLine("MEDIÇÕES REDUNDANTES DOS LANCES — uma medição por ocupação; a mediana só aponta a candidata (D9)");
+        sb.AppendLine("  Exclusão: candidata além de 3σ da média das demais (σ a priori do instrumento), as demais concordando entre si,");
+        sb.AppendLine("  no mínimo 3 ocupações e no máximo 1 exclusão por lance. Rejeição estatística, sem causa física identificada.");
+        foreach (var lance in dados.LancesRedundantes)
+        {
+            foreach (var g in lance.Grandezas)
+            {
+                sb.AppendLine($"  {lance.De} → {lance.Para}, {g.NomeGrandeza}: adotado {g.ValorAdotado.ToString("0.0000", Inv)} m (mediana {g.Mediana.ToString("0.0000", Inv)} m)");
+                foreach (var m in g.Medicoes)
+                {
+                    string marca = ReferenceEquals(m, g.ExclusaoProposta) ? (g.ExclusaoEmVigor ? "EXCLUÍDA" : "mantida pelo usuário") : string.Empty;
+                    sb.AppendLine($"    {m.Rotulo,-52} {m.Valor.ToString("0.0000", Inv),10} m  {m.DesvioDaMedianaMm.ToString("+0.0;-0.0;0.0", Inv),7} mm  σ {m.SigmaMm.ToString("0.0", Inv)} mm  {marca}".TrimEnd());
+                }
+                if (g.ExclusaoProposta != null)
+                {
+                    string decisao = g.Decisao switch
+                    {
+                        DecisaoExclusaoEnum.Confirmada => $"confirmada por {g.DecisaoUsuario?.Usuario} em {g.DecisaoUsuario?.Data.ToString("dd/MM/yyyy HH:mm", Inv)}",
+                        DecisaoExclusaoEnum.Revertida => $"revertida por {g.DecisaoUsuario?.Usuario} em {g.DecisaoUsuario?.Data.ToString("dd/MM/yyyy HH:mm", Inv)} (vale a média de todas)",
+                        _ => "PENDENTE: aplicada no cálculo, aguardando a confirmação do usuário"
+                    };
+                    sb.AppendLine($"    desvio {Math.Abs(g.DesvioPropostaMm).ToString("0.0", Inv)} mm > limite 3σ {g.LimiteMm.ToString("0.0", Inv)} mm — exclusão {decisao}");
+                }
+                string semExcluida = g.ExclusaoEmVigor ? $"; sem a excluída, {RazaoTexto(g.RazaoPiorParAdotadas)}" : string.Empty;
+                sb.AppendLine($"    pior par: {RazaoTexto(g.RazaoPiorPar)} da diferença esperada pelo instrumento{semExcluida}{(g.RazaoPiorParAdotadas > 3 ? " — ACIMA do que o instrumento explica" : string.Empty)}");
+                if (g.Aviso != null)
+                {
+                    sb.AppendLine($"    ATENÇÃO: {g.Aviso}");
+                }
+            }
+        }
+        FormatarDispersaoDeCampo(sb, dados);
+        if (dados.CotasSobSuspeita > 0)
+        {
+            sb.AppendLine($"  Cotas sob suspeita: {dados.CotasSobSuspeita} irradiação(ões) feitas numa ocupação cujo desnível foi excluído.");
+            sb.AppendLine("  A posição não é afetada; confira a altura do instrumento dessa ocupação antes de usar as cotas.");
+        }
+        sb.AppendLine();
+    }
+
+    /// <summary>
+    /// Ângulos medidos em mais de uma série (D7/D9): cada série, o desvio em relação à média adotada e se foi
+    /// aceita pelo critério de 5.2.11 (3 × a precisão nominal do instrumento).
+    /// </summary>
+    private static void FormatarSeriesRepetidas(StringBuilder sb, DadosRelatorioPoligonal dados)
+    {
+        if (dados.AngulosCombinados.Count == 0) return;
+
+        sb.AppendLine("SÉRIES REPETIDAS — ângulo adotado = média das séries aceitas (NBR 13133:2021, 3.42 e 5.2.11)");
+        foreach (var a in dados.AngulosCombinados)
+        {
+            sb.AppendLine($"  {a.Re} → {a.Estacao} → {a.Vante}   (limite de cada série: 3 × precisão do instrumento = {Num(a.LimiteSegundos)}\")");
+            foreach (var serie in a.Series)
+            {
+                string origem = serie.LinhaArquivo > 0
+                    ? $"ocupação {serie.NumeroOcupacao}, linha {serie.LinhaArquivo}"
+                    : $"ocupação {serie.NumeroOcupacao}";
+                string situacao = serie.Rejeitada ? "REJEITADA (5.2.11)" : "aceita";
+                sb.AppendLine($"    {serie.NumeroSerie}ª série ({origem}): {FormatadorUnidades.FormatarGms(serie.AnguloGraus),-16} desvio {serie.DesvioDaMediaSegundos.ToString("+0.0;-0.0;0.0", Inv),6}\"   {situacao}");
+            }
+            sb.AppendLine($"    adotado: {FormatadorUnidades.FormatarGms(a.AnguloAdotadoGraus)}   (diferença entre séries: {a.AmplitudeSegundos.ToString("0.0", Inv)}\")");
+            if (a.SigmaDiferencaPiorParSegundos > 0)
+            {
+                sb.AppendLine($"    pior par: {RazaoTexto(a.RazaoPiorPar)} da diferença esperada pelo instrumento (σ {a.SigmaDiferencaPiorParSegundos.ToString("0.0", Inv)}\", centragem incluída){(a.RazaoPiorPar > 3 ? " — ACIMA do que o instrumento explica" : string.Empty)}");
+            }
+            if (a.Aviso != null)
+            {
+                sb.AppendLine($"    ATENÇÃO: {a.Aviso}");
+            }
+        }
+        sb.AppendLine();
     }
 
     /// <summary>

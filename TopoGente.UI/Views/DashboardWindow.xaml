@@ -31,6 +31,9 @@
                 <DataTrigger Binding="{Binding EstadoAtualMotor}" Value="{x:Static domain:EstadoMotor.ReprovadoNorma}">
                     <Setter Property="Background" Value="#B71C1C"/>
                 </DataTrigger>
+                <DataTrigger Binding="{Binding EstadoAtualMotor}" Value="{x:Static domain:EstadoMotor.PendenteConfirmacao}">
+                    <Setter Property="Background" Value="#E65100"/>
+                </DataTrigger>
             </Style.Triggers>
         </Style>
 

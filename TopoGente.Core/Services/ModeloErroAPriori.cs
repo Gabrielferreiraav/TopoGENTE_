@@ -46,6 +46,20 @@ public static class ModeloErroAPriori
         return Math.Sqrt(Quad(Math.Sin(z) * sigmaDiMm) + Quad(termoZ));
     }
 
+    /// <summary>
+    /// σ do desnível trigonométrico de uma visada, em mm: DN = DI·cos Z + hi − hs, então
+    /// σDN = √((cos Z · σDI)² + (DI · sen Z · σZ/ρ)² + σhi² + σhs²) (propagação de F.3, com as alturas do perfil).
+    /// </summary>
+    public static double SigmaDesnivelMm(PerfilInstrumento perfil, double distanciaInclinadaM, double zenitalGraus, int n)
+    {
+        ArgumentNullException.ThrowIfNull(perfil);
+        double z = zenitalGraus * Math.PI / 180.0;
+        double sDi = SigmaDistanciaInclinadaMm(perfil, distanciaInclinadaM, n);
+        double sZ = SigmaZenitalSegundos(perfil, n);
+        double termoZ = distanciaInclinadaM * 1000.0 * Math.Sin(z) * sZ / Rho;
+        return Math.Sqrt(Quad(Math.Cos(z) * sDi) + Quad(termoZ) + Quad(perfil.AlturaInstrumentoMm) + Quad(perfil.AlturaSinalMm));
+    }
+
     /// <summary>σn = σcomp · √(cot² Zré + cot² Z), em ″: efeito do nivelamento do instrumento no ângulo horizontal.</summary>
     public static double SigmaNivelamentoSegundos(PerfilInstrumento perfil, double zenitalReGraus, double zenitalVanteGraus)
     {

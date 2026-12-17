@@ -35,6 +35,12 @@ namespace TopoGente.Core.Entities
         public int OcorrenciaNomeRepetido { get; set; }
 
         /// <summary>
+        /// D9: a cota deste ponto vem de uma ocupação cujo desnível foi excluído dos lances (provável erro de altura
+        /// do instrumento ou do sinal). A posição não é afetada; a cota deve ser conferida antes do uso.
+        /// </summary>
+        public bool CotaSobSuspeita { get; set; }
+
+        /// <summary>
         /// Nome mostrado no desenho e nas exportações: o nome da caderneta, com "(2)", "(3)"… quando é outro ponto
         /// com o mesmo nome. O nome original (<see cref="Nome"/>) nunca é alterado.
         /// </summary>
@@ -45,7 +51,7 @@ namespace TopoGente.Core.Entities
             get
             {
                 if (EhPontoPoligonal) return "Poligonal (Vante)";
-                return "Irradiação";
+                return CotaSobSuspeita ? "Irradiação (cota sob suspeita)" : "Irradiação";
             }
         }
         public override string ToString()

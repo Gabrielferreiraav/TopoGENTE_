@@ -336,9 +336,21 @@ namespace TopoGente.Core.Services
                         .Where(l => string.Equals(l.Purpose, "vante", StringComparison.OrdinalIgnoreCase) || l.Tipo == TipoLeitura.Poligonal)
                         .Select(l => l.PontoVisado?.Trim())
                         .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n) && !nomesAnel.Contains(n!));
+                    // D7: mesma estação, mesma ré e mesma vante de uma ocupação anterior = outra série do mesmo ângulo.
+                    string? vanteNoAnel = est.Leituras
+                        .Where(l => !EhLeituraRe(l) && (string.Equals(l.Purpose, "vante", StringComparison.OrdinalIgnoreCase) || l.Tipo == TipoLeitura.Poligonal))
+                        .Select(l => l.PontoVisado?.Trim())
+                        .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n) && (nomesAnel.Count == 0 || nomesAnel.Contains(n!)));
+                    int numeroSerie = vanteNoAnel == null || string.IsNullOrWhiteSpace(pontoRe) ? 0 : 1 + estacoesUnificadas
+                        .Take(i)
+                        .Count(ant => ant.Nome.Equals(est.Nome, StringComparison.OrdinalIgnoreCase) &&
+                                      ant.Leituras.Any(l => EhLeituraRe(l) && string.Equals(l.PontoVisado?.Trim(), pontoRe, StringComparison.OrdinalIgnoreCase)) &&
+                                      ant.Leituras.Any(l => !EhLeituraRe(l) && string.Equals(l.PontoVisado?.Trim(), vanteNoAnel, StringComparison.OrdinalIgnoreCase)));
                     justificativa = vanteForaDoAnel != null
                         ? $"Nova ocupação; a vante '{vanteForaDoAnel}' sai do anel (provável partida de outra poligonal).{TextoAlturaDiferente(deltaHi, s1)}"
-                        : $"Nova ocupação, usada para irradiações.{TextoAlturaDiferente(deltaHi, s1)}";
+                        : numeroSerie > 1
+                            ? $"{numeroSerie}ª série do ângulo {pontoRe} → {est.Nome} → {vanteNoAnel}; entra na média.{TextoAlturaDiferente(deltaHi, s1)}"
+                            : $"Nova ocupação, usada para irradiações.{TextoAlturaDiferente(deltaHi, s1)}";
                 }
                 else
                 {

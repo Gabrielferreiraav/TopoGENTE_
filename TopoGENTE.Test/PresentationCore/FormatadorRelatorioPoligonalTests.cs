@@ -97,7 +97,8 @@ namespace TopoGente.Test
             texto.Should().Contain("só diagnóstico");
             texto.Should().Contain("calculado como se os ângulos tivessem sido corrigidos");
             texto.Should().NotContain("não houve correção angular", "o motor corrige os azimutes para medir o erro linear");
-            texto.Should().Contain("sem nenhuma correção, o fechamento das coordenadas em 2.2 é 3.4", "ΔE 3,0 mm e ΔN 1,7 mm em 2.2");
+            // T2b (D9): 3,4 → 3,87 mm porque E1 → P1 passa a usar as três ocupações que o mediram (antes, só duas).
+            texto.Should().Contain("sem nenhuma correção, o fechamento das coordenadas em 2.2 é 3.87 mm");
             texto.Should().NotContain("MENSAGENS DO CÁLCULO\r\n  - Erro de fechamento angular")
                 .And.NotContain("MENSAGENS DO CÁLCULO\n  - Erro de fechamento angular", "a reprovação já é o RESULTADO; repetir confunde");
             texto.Should().Contain("4.3 Mesmo nome em pontos diferentes", "nome repetido acima do limite do projeto são pontos diferentes");
@@ -264,7 +265,8 @@ namespace TopoGente.Test
         }
 
         internal static (ResultadoLevantamento, RelatorioQA) Processar(string arquivo, string partida, string re,
-            bool usarCoordenadaRe, double azimutePartida = 0.0, ParametrosTolerancia? tolerancias = null)
+            bool usarCoordenadaRe, double azimutePartida = 0.0, ParametrosTolerancia? tolerancias = null,
+            IEnumerable<DecisaoExclusaoMedicao>? decisoes = null)
         {
             var caderneta = new LeituraArquivoFactory().ProcessarArquivoComResultado(FormatoArquivoEntrada.Fbk, File.ReadAllLines(CadernetasReais.Caminho(arquivo)));
             var organizador = new OrganizarCaminhamento();
@@ -283,7 +285,8 @@ namespace TopoGente.Test
                 ReX = r.X, ReY = r.Y, ReZ = r.Z,
                 SequenciaEstacoesSelecionadas = new List<string> { "E1", "P1", "P2", "E1" },
                 Tolerancias = tol,
-                SentinelasDescartadas = caderneta.SentinelasDescartadas
+                SentinelasDescartadas = caderneta.SentinelasDescartadas,
+                DecisoesExclusao = decisoes?.ToList() ?? new List<DecisaoExclusaoMedicao>()
             };
             var resultado = new LevantamentoProcessor(new ClassificadorGrafo(), new CompensacaoStrategyFactory(), organizador)
                 .Processar(new List<SequenciaPoligonal> { new() { Nome = "Principal", EhPrincipal = true, Metadados = metadados } }, estacoes, conhecidos);
@@ -329,7 +332,9 @@ namespace TopoGente.Test
             cap4.Should().NotContain("41209.8", "distâncias acima de 1 m vão em metros");
             cap4.Should().Contain("| 73 (2) e 74 (2)      | 163 e 164    |     2.0 mm |     0.0 mm | mesmo ponto com dois nomes           |",
                 "o aviso mostra os dois pontos do par, não só um");
-            cap4.Should().Contain("| 68 e 67              | 75 e 175     |     5.7 mm |    28.6 mm | mesma vertical (cotas diferentes)    |",
+            // T2b (D9): a recíproca de P1 sai do desnível E1 → P1 (provável altura de instrumento errada em P1), P1 e
+            // suas irradiações sobem 18 mm, e a diferença de cota entre 68 e 67 passa de 28,6 para 46,7 mm.
+            cap4.Should().Contain("| 68 e 67              | 75 e 175     |     7.2 mm |    46.7 mm | mesma vertical (cotas diferentes)    |",
                 "cotas que diferem mais que a tolerância de cota são topo e pé de meio-fio, não o mesmo ponto");
         }
 
@@ -372,7 +377,7 @@ namespace TopoGente.Test
             texto.Should().NotContain("não houve correção angular");
             texto.Should().Contain("calculado como se os ângulos tivessem sido corrigidos");
             // 2.2: ΔE = 722020.7150 − 722020.7120 = 3.0 mm; ΔN = 7702635.7887 − 7702635.7870 = 1.7 mm → 3.4 mm
-            texto.Should().Contain("sem nenhuma correção, o fechamento das coordenadas em 2.2 é 3.4");
+            texto.Should().Contain("sem nenhuma correção, o fechamento das coordenadas em 2.2 é 3.87 mm");
         }
 
         [Fact]

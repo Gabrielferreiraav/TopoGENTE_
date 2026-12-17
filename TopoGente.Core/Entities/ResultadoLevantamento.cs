@@ -13,6 +13,15 @@ namespace TopoGente.Core.Entities
         /// <summary>Orientação (azimute de partida e sua origem) usada no cálculo da poligonal principal.</summary>
         public OrientacaoPartida? OrientacaoPartida { get; init; }
 
+        /// <summary>Ângulos da poligonal principal medidos em mais de uma série e o valor adotado (D7/D9, 5.2.11).</summary>
+        public IReadOnlyList<Services.AnguloCombinadoDto> AngulosCombinados { get; init; } = System.Array.Empty<Services.AnguloCombinadoDto>();
+
+        /// <summary>Lances da poligonal principal medidos mais de uma vez: valores, adotado e exclusões (D9).</summary>
+        public IReadOnlyList<Services.LanceRedundanteDto> LancesRedundantes { get; init; } = System.Array.Empty<Services.LanceRedundanteDto>();
+
+        /// <summary>Há exclusão de medição proposta e ainda não confirmada pelo usuário: a poligonal não é aprovada (D9).</summary>
+        public bool PossuiExclusaoPendente => LancesRedundantes.Any(l => l.PossuiPendencia);
+
         private IReadOnlyList<PontoCoordenada>? _todosOsPontos;
 
         /// <summary>
