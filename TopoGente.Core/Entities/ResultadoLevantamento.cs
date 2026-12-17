@@ -20,6 +20,9 @@ namespace TopoGente.Core.Entities
         public IReadOnlyList<Services.LanceRedundanteDto> LancesRedundantes { get; init; } = System.Array.Empty<Services.LanceRedundanteDto>();
 
         /// <summary>Há exclusão de medição proposta e ainda não confirmada pelo usuário: a poligonal não é aprovada (D9).</summary>
+        /// <summary>T6: assinatura das coordenadas compensadas da principal (<see cref="CalculoRedePoligonal.AssinaturaDe"/>).</summary>
+        public string? VersaoPrincipal { get; set; }
+
         public bool PossuiExclusaoPendente => LancesRedundantes.Any(l => l.PossuiPendencia);
 
         private IReadOnlyList<PontoCoordenada>? _todosOsPontos;

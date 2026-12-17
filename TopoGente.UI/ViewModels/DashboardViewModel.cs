@@ -2331,11 +2331,21 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
         public bool PossuiPoligonaisDetectadas => PoligonaisDetectadas.Count > 0;
 
+        /// <summary>T6: estado da rede (PP aprovada → PS liberadas; PP alterada → PS invalidadas).</summary>
+        private readonly CalculoRedePoligonal _calculoRede = new();
+        public CalculoRedePoligonal CalculoRede => _calculoRede;
+
+        private void AtualizarSituacaoPoligonaisDetectadas()
+        {
+            foreach (var item in PoligonaisDetectadas) item.AtualizarSituacao(_calculoRede);
+        }
+
         /// <summary>Roda o detector (T4) sobre as ocupações e atualiza a lista da tela.</summary>
         private void AtualizarRedeDetectada(IReadOnlyList<Estacao> ocupacoes)
         {
             PoligonaisDetectadas.Clear();
             AvisosRedeDetectada.Clear();
+            _calculoRede.Reiniciar(); // nova caderneta: nenhuma poligonal calculada
             RedeDetectada = ocupacoes.Count == 0 ? null : DetectorRedePoligonal.Detectar(ocupacoes);
             if (RedeDetectada != null)
             {
@@ -4037,6 +4047,19 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
             resultado = await Task.Run(Calcular);
         }
 
+        // T6: registra a versão da PP; se as coordenadas compensadas mudaram, as PS calculadas antes ficam invalidadas.
+        if (!string.IsNullOrWhiteSpace(resultado.VersaoPrincipal))
+        {
+            var invalidadas = _calculoRede.RegistrarCalculoPrincipal(resultado.VersaoPrincipal!, resultado.AprovadoNorma);
+            AtualizarSituacaoPoligonaisDetectadas();
+            if (invalidadas.Count > 0)
+            {
+                _messageService.MostrarAviso(
+                    $"A poligonal principal mudou: {string.Join(", ", invalidadas)} e as irradiações delas foram invalidadas. Calcule-as de novo.",
+                    "Secundárias invalidadas");
+            }
+        }
+
 
 
 
@@ -4692,6 +4715,12 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
 
 
 
+    }
+    catch (PoligonalPrincipalNaoAprovadaException ex)
+    {
+        // T6: secundária pedida antes de a PP estar aprovada.
+        EstadoAtualMotor = EstadoMotor.Bruto;
+        _messageService.MostrarErro(ex.Message, "Secundária bloqueada");
     }
     catch (DadosInsuficientesException ex)
     {

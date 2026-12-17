@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using CommunityToolkit.Mvvm.Input;
+using TopoGente.Core.Entities;
 using TopoGente.Core.Services;
 using TopoGente.UI.E2ETests.Builders;
 using TopoGente.UI.ViewModels;
@@ -63,6 +64,39 @@ public sealed class DashboardRedeDetectadaE2ETests
         // não saía. Agora B00 sai como irradiação provisória, como A00 (vante "AUX3"), até a PS-2 ser calculada.
         Assert.Equal(905, vm.TotalPontos);
         Assert.Equal(6.92, vm.RelatorioQaAtual!.ErroLinear * 1000.0, 2);
+    }
+
+    [Fact]
+    public async Task T6_PpPendente_PsContinuamBloqueadas()
+    {
+        var (vm, builder) = await Importar("cadernetadecampo.FBK");
+        builder.MessageSpy.RespostaPadrao = null; // decide depois: PP sem aprovação
+        await ((AsyncRelayCommand)vm.ProcessarCommand).ExecuteAsync(null);
+
+        Assert.Equal(EstadoPoligonalEnum.NaoAprovada, vm.CalculoRede.EstadoPrincipal);
+        Assert.Equal("Principal: calculada, mas não aprovada — as secundárias continuam bloqueadas.", vm.PoligonaisDetectadas[0].Situacao);
+        Assert.All(vm.PoligonaisDetectadas.Skip(1), p => Assert.False(p.Liberada));
+    }
+
+    [Fact]
+    public async Task T6_PpAprovada_LiberaAsPs_ENovaCadernetaZeraOEstado()
+    {
+        var (vm, builder) = await Importar("cadernetadecampo.FBK");
+        builder.MessageSpy.RespostaPadrao = true; // confirma as exclusões D9: PP aprovada
+        await ((AsyncRelayCommand)vm.ProcessarCommand).ExecuteAsync(null);
+
+        Assert.Equal(EstadoPoligonalEnum.Aprovada, vm.CalculoRede.EstadoPrincipal);
+        Assert.NotNull(vm.CalculoRede.VersaoPrincipal);
+        Assert.Equal("Principal: aprovada — é o apoio das secundárias.", vm.PoligonaisDetectadas[0].Situacao);
+        Assert.All(vm.PoligonaisDetectadas.Skip(1), p =>
+        {
+            Assert.True(p.Liberada);
+            Assert.StartsWith("Secundária apoiada na PP: liberada (PP aprovada).", p.Situacao);
+        });
+
+        await ((AsyncRelayCommand)vm.ImportarCadernetaCommand).ExecuteAsync(null);
+        Assert.Equal(EstadoPoligonalEnum.NaoCalculada, vm.CalculoRede.EstadoPrincipal);
+        Assert.All(vm.PoligonaisDetectadas.Skip(1), p => Assert.False(p.Liberada));
     }
 
     [Theory]

@@ -293,6 +293,9 @@
                                                                     <DataTrigger Binding="{Binding EhPrincipal}" Value="True">
                                                                         <Setter Property="Foreground" Value="#4EC9B0"/>
                                                                     </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding Liberada}" Value="True">
+                                                                        <Setter Property="Foreground" Value="#9CCC65"/>
+                                                                    </DataTrigger>
                                                                 </Style.Triggers>
                                                             </Style>
                                                         </TextBlock.Style>

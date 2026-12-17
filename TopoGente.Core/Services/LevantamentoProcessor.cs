@@ -143,6 +143,14 @@ namespace TopoGente.Core.Services
 
             var secundarias = sequencias.Where(s => s != principal).ToList();
 
+            // T6: a secundária se apoia nos vértices compensados da principal; sem principal aprovada, não calcula.
+            var rede = new CalculoRedePoligonal();
+            rede.RegistrarCalculoPrincipal(resultadoPrincipal.Poligonal, resultadoPrincipal.AprovadoNorma);
+            foreach (var sec in secundarias)
+            {
+                rede.ExigirPrincipalAprovada(string.IsNullOrWhiteSpace(sec.Nome) ? "secundária" : sec.Nome);
+            }
+
             foreach (var sec in secundarias)
             {
                 if (string.IsNullOrWhiteSpace(sec.EstacaoAncoragemNome) || !pontosConhecidos.ContainsKey(sec.EstacaoAncoragemNome))
@@ -195,6 +203,7 @@ namespace TopoGente.Core.Services
                 Poligonal = poligonaisCompensadas,
                 Irradiacoes = irradiacoes,
                 OrientacaoPartida = resultadoPrincipal.OrientacaoPartida,
+                VersaoPrincipal = rede.VersaoPrincipal,
                 AngulosCombinados = resultadoPrincipal.AngulosCombinados,
                 LancesRedundantes = resultadoPrincipal.LancesRedundantes,
                 Alertas = resultadoPrincipal.Alertas,
