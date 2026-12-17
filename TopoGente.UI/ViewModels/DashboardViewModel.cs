@@ -2320,6 +2320,51 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
         public ObservableCollection<SequenciaPoligonalViewModel> Poligonais { get; } = [];
 
+        /// <summary>T5: rede achada pelo detector topológico (T4) na caderneta carregada; null antes de importar.</summary>
+        public RedePoligonal? RedeDetectada { get; private set; }
+
+        /// <summary>T5: poligonais detectadas, como aparecem na aba Poligonal.</summary>
+        public ObservableCollection<PoligonalDetectadaItemViewModel> PoligonaisDetectadas { get; } = [];
+
+        /// <summary>T5: avisos do detector (vantes com descritor fora do padrão, vértice visado fora dos lances, órfãs).</summary>
+        public ObservableCollection<string> AvisosRedeDetectada { get; } = [];
+
+        public bool PossuiPoligonaisDetectadas => PoligonaisDetectadas.Count > 0;
+
+        /// <summary>Roda o detector (T4) sobre as ocupações e atualiza a lista da tela.</summary>
+        private void AtualizarRedeDetectada(IReadOnlyList<Estacao> ocupacoes)
+        {
+            PoligonaisDetectadas.Clear();
+            AvisosRedeDetectada.Clear();
+            RedeDetectada = ocupacoes.Count == 0 ? null : DetectorRedePoligonal.Detectar(ocupacoes);
+            if (RedeDetectada != null)
+            {
+                foreach (var p in RedeDetectada.Todas)
+                    PoligonaisDetectadas.Add(new PoligonalDetectadaItemViewModel(p));
+                foreach (var a in RedeDetectada.Avisos)
+                    AvisosRedeDetectada.Add(a);
+                if (RedeDetectada.EstacoesOrfas.Count > 0)
+                    AvisosRedeDetectada.Add("Ocupações fora de qualquer poligonal: " +
+                        string.Join("; ", RedeDetectada.EstacoesOrfas.Select(o => o.Rotulo)) + ".");
+            }
+            OnPropertyChanged(nameof(RedeDetectada));
+            OnPropertyChanged(nameof(PossuiPoligonaisDetectadas));
+        }
+
+        /// <summary>T5: lances das poligonais detectadas que não estão em nenhuma sequência deste cálculo.</summary>
+        private List<string> LancesDetectadosForaDoCalculo(IEnumerable<IReadOnlyList<string>> sequenciasEmCalculo)
+        {
+            if (RedeDetectada == null) return new List<string>();
+            var emCalculo = new HashSet<string>(sequenciasEmCalculo
+                .SelectMany(seq => seq.Zip(seq.Skip(1), (de, para) => ClassificadorGrafo.ChaveLance(de, para))),
+                StringComparer.OrdinalIgnoreCase);
+            return RedeDetectada.Todas.SelectMany(p => p.Lances)
+                .Select(l => ClassificadorGrafo.ChaveLance(l.De, l.Para))
+                .Where(k => !emCalculo.Contains(k))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
 
 
         private SequenciaPoligonalViewModel? _poligonalSelecionada;
@@ -3192,6 +3237,7 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
 
                 _estacoesEmMemoria = _organizador.UnificarEstacoes(result.Estacoes);
+                AtualizarRedeDetectada(result.Estacoes); // ocupações cruas, uma por STN
                 _ultimasSentinelasDescartadas = result.SentinelasDescartadas;
 
 
@@ -3302,7 +3348,9 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
 
 
-                    var pe = _estacoesEmMemoria[0];
+                    var pe = _estacoesEmMemoria.FirstOrDefault(e => RedeDetectada?.Principal != null
+                                 && string.Equals(e.Nome, RedeDetectada.Principal.Partida, StringComparison.OrdinalIgnoreCase) && e.Leituras.Count > 0)
+                             ?? _estacoesEmMemoria[0];
 
 
 
@@ -3610,6 +3658,13 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
 
             if (_estacoesEmMemoria.Count == 0 || Poligonais.Count == 0) return;
+            // T5: a sequência da PP vem do detector topológico (não depende do descritor "V" da visada).
+            if (RedeDetectada?.Principal is { } pp && pp.Estacoes.Count > 1)
+            {
+                Poligonais[0].Estacoes.Clear();
+                foreach (var n in pp.Estacoes) Poligonais[0].Estacoes.Add(n);
+                return;
+            }
 
 
 
@@ -3897,6 +3952,8 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
                 s.Metadados.Tolerancias = ToleranciasAtuais;
                 s.Metadados.PerfilInstrumento = PerfilInstrumento.PerfilInformado;
                 s.Metadados.DecisoesExclusao = _decisoesExclusao.ToList();
+                s.Metadados.LancesForaDoCalculo = LancesDetectadosForaDoCalculo(
+                    sequencias.Where(x => x.Metadados != null).Select(x => (IReadOnlyList<string>)x.Metadados!.SequenciaEstacoesSelecionadas));
                 s.Metadados.SentinelasDescartadas = _ultimasSentinelasDescartadas;
             }
 
@@ -4714,6 +4771,7 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
 
 
                 _estacoesEmMemoria = projeto.Estacoes ?? [];
+                AtualizarRedeDetectada(_estacoesEmMemoria);
 
                 if (projeto.PreferenciasExibicao != null)
                 {

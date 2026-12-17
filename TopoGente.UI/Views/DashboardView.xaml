@@ -271,6 +271,46 @@
 
                             <TextBlock Text="Configuração da Poligonal" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource MahApps.Brushes.ThemeForeground}" Margin="0,0,0,10"/>
 
+                            <!-- T5: poligonais achadas pela topologia da caderneta (T4) -->
+                            <GroupBox x:Name="GrupoPoligonaisDetectadas" Header="Poligonais detectadas na caderneta" Margin="0,0,0,10"
+                                      Visibility="{Binding PossuiPoligonaisDetectadas, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <StackPanel>
+                                    <ItemsControl ItemsSource="{Binding PoligonaisDetectadas}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,0,0,6">
+                                                    <TextBlock TextWrapping="Wrap">
+                                                        <Run Text="{Binding Nome, Mode=OneWay}" FontWeight="Bold"/>
+                                                        <Run Text=": "/>
+                                                        <Run Text="{Binding Sequencia, Mode=OneWay}"/>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding Detalhe}" FontSize="11" TextWrapping="Wrap" Foreground="#9CDCFE"/>
+                                                    <TextBlock Text="{Binding Situacao}" FontSize="11" TextWrapping="Wrap">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="#E6A23C"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding EhPrincipal}" Value="True">
+                                                                        <Setter Property="Foreground" Value="#4EC9B0"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <ItemsControl ItemsSource="{Binding AvisosRedeDetectada}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding StringFormat='⚠ {0}'}" FontSize="10" TextWrapping="Wrap" Foreground="#E6A23C" Margin="0,2,0,0"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </GroupBox>
+
                             
 
                             <TextBlock Text="Tipo de Fechamento:" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}" Margin="0,0,0,2"/>

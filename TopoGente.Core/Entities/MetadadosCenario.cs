@@ -114,6 +114,12 @@ namespace TopoGente.Core.Entities
         public List<string> SequenciaEstacoesSelecionadas { get; set; } = new();
 
         /// <summary>
+        /// T5: lances de outras poligonais detectadas na caderneta (ex.: PS-2 M01 → B00) que não entram neste cálculo,
+        /// como "DE>PARA". Uma vante entre eles não é ruptura do caminhamento: vira irradiação provisória do vértice.
+        /// </summary>
+        public List<string> LancesForaDoCalculo { get; set; } = new();
+
+        /// <summary>
         /// Nome da estação de partida resolvido a partir da sequência selecionada.
         /// </summary>
         public string? NomePartida => SequenciaEstacoesSelecionadas?.FirstOrDefault();

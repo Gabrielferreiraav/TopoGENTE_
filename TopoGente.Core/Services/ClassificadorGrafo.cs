@@ -8,6 +8,17 @@ namespace TopoGente.Core.Services
 {
     public class ClassificadorGrafo : IClassificadorGrafo
     {
+        /// <summary>Chave de lance "DE>PARA" usada em <see cref="MetadadosCenario.LancesForaDoCalculo"/>.</summary>
+        public static string ChaveLance(string de, string para) => $"{de.Trim().ToUpperInvariant()}>{para.Trim().ToUpperInvariant()}";
+
+        private static bool EhLanceDaSequencia(List<string> sequencia, string de, string para)
+        {
+            for (int k = 0; k + 1 < sequencia.Count; k++)
+                if (string.Equals(sequencia[k], de, StringComparison.OrdinalIgnoreCase) && string.Equals(sequencia[k + 1], para, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            return false;
+        }
+
         public void ClassificarArestasGrafo(List<Estacao> estacoes, MetadadosCenario metadados)
         {
             if (estacoes == null || estacoes.Count == 0) return;
@@ -20,6 +31,9 @@ namespace TopoGente.Core.Services
             // Mapeia a sequência de estações caso fornecida nos metadados
             var sequencia = metadados?.SequenciaEstacoesSelecionadas ?? new List<string>();
             bool temSequencia = sequencia.Count >= 2;
+
+            // T5: lances de outras poligonais detectadas, fora deste cálculo.
+            var lancesFora = new HashSet<string>(metadados?.LancesForaDoCalculo ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
 
             int lastSeqIndex = 0;
             for (int i = 0; i < estacoes.Count; i++)
@@ -49,7 +63,13 @@ namespace TopoGente.Core.Services
                 {
                     string intencao = (leitura.Purpose ?? string.Empty).Trim().ToLowerInvariant();
 
-                    if (intencao == "vante")
+                    if (intencao == "vante" && lancesFora.Contains(ChaveLance(estacaoAtual.Nome, leitura.PontoVisado))
+                        && !EhLanceDaSequencia(sequencia, estacaoAtual.Nome, leitura.PontoVisado))
+                    {
+                        // Vante de outra poligonal (ex.: M01 → B00 da PS-2): o vértice sai como irradiação até a PS ser calculada.
+                        leitura.Tipo = TipoLeitura.Irradiacao;
+                    }
+                    else if (intencao == "vante")
                     {
                         bool ehFechamentoUnificadoNaRe = temSequencia &&
                             string.Equals(sequencia[0], sequencia[^1], StringComparison.OrdinalIgnoreCase) &&
