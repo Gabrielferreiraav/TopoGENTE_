@@ -154,6 +154,10 @@ namespace TopoGente.Test
                     {
                         new AceiteSecundariaDto { Secundaria = "PS-1", NomeResponsavel = "Eng. Fulano", Data = new DateTime(2026, 12, 17, 10, 30, 0),
                             Justificativa = "Controles substitutos dentro de 3σ.", VersaoPrincipal = "ABC", AssinaturaSecundaria = "DEF" }
+                    },
+                    DecisoesExclusao = new()
+                    {
+                        new DecisaoExclusaoDto { Chave = "M01|M02|DistanciaHorizontal|8", Decisao = "Confirmada", Usuario = "gabri", Data = new DateTime(2026, 12, 21, 12, 49, 0) }
                     }
                 }, caminho);
 
@@ -164,6 +168,9 @@ namespace TopoGente.Test
                 var a = Assert.Single(lido.AceitesSecundarias);
                 Assert.Equal(("PS-1", "Eng. Fulano", "ABC", "DEF"), (a.Secundaria, a.NomeResponsavel, a.VersaoPrincipal, a.AssinaturaSecundaria));
                 Assert.Equal(new DateTime(2026, 12, 17, 10, 30, 0), a.Data);
+                var d = Assert.Single(lido.DecisoesExclusao);
+                Assert.Equal(("M01|M02|DistanciaHorizontal|8", "Confirmada", "gabri"), (d.Chave, d.Decisao, d.Usuario));
+                Assert.Equal(new DateTime(2026, 12, 21, 12, 49, 0), d.Data);
             }
             finally
             {

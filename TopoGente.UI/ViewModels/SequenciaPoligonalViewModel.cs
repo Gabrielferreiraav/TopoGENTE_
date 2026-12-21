@@ -342,6 +342,64 @@ namespace TopoGente.UI.ViewModels
 
         public ObservableCollection<string> Estacoes { get; }
 
+        /// <summary>Configuração da tela para gravar no projeto, com os números como foram digitados.</summary>
+        public ConfiguracaoSequenciaDto ParaProjeto() => new()
+        {
+            Nome = Nome,
+            EhPrincipal = EhPrincipal,
+            EstacaoAncoragemNome = EstacaoAncoragemNome,
+            Cenario = CenarioIndex switch
+            {
+                0 => TipoCenarioPoligonal.Enquadrada,
+                2 => TipoCenarioPoligonal.AbertaOrientada,
+                _ => TipoCenarioPoligonal.Fechada
+            },
+            Estacoes = Estacoes.ToList(),
+            PartidaX = PartidaX, PartidaY = PartidaY, PartidaZ = PartidaZ,
+            UsarCoordenadaRe = UsarCoordenadaRe,
+            Azimute = Azimute,
+            AzimuteDaCaderneta = AzimuteDaCaderneta,
+            LinhaAzimuteCaderneta = LinhaAzimuteCaderneta,
+            NomeRe = NomeRe, ReX = ReX, ReY = ReY, ReZ = ReZ,
+            NomeChegada = NomeChegada, ChegadaX = ChegadaX, ChegadaY = ChegadaY, ChegadaZ = ChegadaZ,
+            AzimuteChegada = AzimuteChegada
+        };
+
+        /// <summary>Restaura a configuração gravada no projeto (a origem "AZ da caderneta" volta junto).</summary>
+        public void CarregarDoProjeto(ConfiguracaoSequenciaDto c)
+        {
+            Nome = c.Nome;
+            EhPrincipal = c.EhPrincipal;
+            EstacaoAncoragemNome = c.EstacaoAncoragemNome;
+            CenarioIndex = c.Cenario switch
+            {
+                TipoCenarioPoligonal.Enquadrada => 0,
+                TipoCenarioPoligonal.AbertaOrientada => 2,
+                _ => 1
+            };
+            Estacoes.Clear();
+            foreach (var e in c.Estacoes ?? new System.Collections.Generic.List<string>()) Estacoes.Add(e);
+            PartidaX = c.PartidaX; PartidaY = c.PartidaY; PartidaZ = c.PartidaZ;
+            NomeRe = c.NomeRe;
+            ReX = c.ReX; ReY = c.ReY; ReZ = c.ReZ;
+            NomeChegada = c.NomeChegada; ChegadaX = c.ChegadaX; ChegadaY = c.ChegadaY; ChegadaZ = c.ChegadaZ;
+            AzimuteChegada = c.AzimuteChegada;
+            if (c.UsarCoordenadaRe)
+            {
+                UsarCoordenadaRe = true;
+                Azimute = c.Azimute;
+            }
+            else if (c.AzimuteDaCaderneta && c.LinhaAzimuteCaderneta is int linha)
+            {
+                DefinirAzimuteDaCaderneta(c.Azimute, linha);
+            }
+            else
+            {
+                UsarAzimute = true;
+                Azimute = c.Azimute;
+            }
+        }
+
         public SequenciaPoligonal ToEntity()
         {
             return new SequenciaPoligonal

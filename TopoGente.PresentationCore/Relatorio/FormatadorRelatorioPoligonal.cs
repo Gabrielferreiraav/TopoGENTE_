@@ -368,10 +368,11 @@ public sealed class FormatadorRelatorioPoligonal
                 return $"conferência da ré {c.EstacaoOcupada} → {c.TargetPoint}: {distancia}{cota}\n" +
                        $"Essa é a medição da linha {discordante.ExclusaoProposta!.LinhaArquivo}, excluída do cálculo por discordar das demais medições do lance\n" +
                        "(ver MEDIÇÕES REDUNDANTES DOS LANCES): a diferença confirma a exclusão e não indica erro na coordenada da ré.";
-            string apontada = discordante != null
-                ? $"Essa é a medição da linha {discordante.ExclusaoProposta!.LinhaArquivo}, que o programa apontou como discordante e foi mantida.\n"
-                : string.Empty;
-            return $"conferência da ré {c.EstacaoOcupada} → {c.TargetPoint}: {distancia}{cota}\n" + apontada +
+            if (discordante != null)
+                return $"conferência da ré {c.EstacaoOcupada} → {c.TargetPoint}: {distancia}{cota}\n" +
+                       $"Essa é a medição da linha {discordante.ExclusaoProposta!.LinhaArquivo}, apontada como discordante e mantida pelo usuário: a diferença\n" +
+                       $"provavelmente vem dela (ver MEDIÇÕES REDUNDANTES DOS LANCES), e não da coordenada de '{c.TargetPoint}'.";
+            return $"conferência da ré {c.EstacaoOcupada} → {c.TargetPoint}: {distancia}{cota}\n" +
                    $"Verifique a coordenada de '{c.TargetPoint}' e a medição da ré. Se a coordenada de '{c.TargetPoint}' estiver errada,\n" +
                    "o azimute de partida e a orientação de toda a poligonal também estarão.";
         }

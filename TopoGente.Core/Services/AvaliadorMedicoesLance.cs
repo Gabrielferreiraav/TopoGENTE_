@@ -266,10 +266,10 @@ public static class AvaliadorMedicoesLance
             double amplitude = (medicoes.Max(m => m.Valor) - medicoes.Min(m => m.Valor)) * 1000.0;
             string nomeGrandeza = grandeza == GrandezaLanceEnum.DistanciaHorizontal ? "distância horizontal" : "desnível";
             aviso = (aviso == null ? string.Empty : aviso + " ") + string.Format(CultureInfo.InvariantCulture,
-                "Lance {0} → {1}: as {2} medições de {3} discordam entre si (amplitude {4:0.0} mm, acima de 3σ da diferença) " +
+                "Lance {0} → {1}: as {2} medições de {3} discordam entre si mais do que o instrumento explica (amplitude {4:0.0} mm) " +
                 "{5}. Foi adotada a média de todas; recomenda-se reobservar o lance.",
                 de, para, medicoes.Count, nomeGrandeza, amplitude,
-                proposta != null ? "e o usuário manteve a medição que seria excluída" : "sem que se possa apontar uma só como errada");
+                proposta != null ? "e o usuário manteve a medição que seria excluída" : "e nenhuma delas se destaca sozinha como a errada");
         }
 
         return new AvaliacaoGrandezaLanceDto

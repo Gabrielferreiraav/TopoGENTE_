@@ -36,6 +36,12 @@ namespace TopoGente.Core.Entities
         /// <summary>T10: aceites do RT das secundárias sem fechamento angular.</summary>
         public List<AceiteSecundariaDto> AceitesSecundarias { get; set; } = new List<AceiteSecundariaDto>();
 
+        /// <summary>Decisões do usuário sobre as medições discordantes (confirmar ou manter), valem para esta caderneta.</summary>
+        public List<DecisaoExclusaoDto> DecisoesExclusao { get; set; } = new List<DecisaoExclusaoDto>();
+
+        /// <summary>Sequências poligonais configuradas na tela (a principal primeiro). Vazia em projetos antigos.</summary>
+        public List<ConfiguracaoSequenciaDto> Sequencias { get; set; } = new List<ConfiguracaoSequenciaDto>();
+
         public PreferenciasExibicaoDTO? PreferenciasExibicao { get; set; }
 
         /// <summary>Metadados do cenário escolhido pelo usuário.</summary>

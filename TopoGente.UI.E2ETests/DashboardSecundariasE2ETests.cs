@@ -47,6 +47,45 @@ public sealed class DashboardSecundariasE2ETests
     private static PoligonalDetectadaItemViewModel Item(DashboardViewModel vm, string nome) => vm.PoligonaisDetectadas.Single(p => p.Nome == nome);
 
     [Fact]
+    public async Task ProjetoReaberto_MantemExclusoesEAceite_SemPerguntarDeNovo()
+    {
+        // Usuário confirma as exclusões, aceita a PS-1 e salva. Ao reabrir e processar, nada é perguntado de novo:
+        // a PP continua aprovada e o aceite da PS-1 continua valendo (mesma PP, mesmo resultado da PS).
+        var projeto = Path.Combine(Path.GetTempPath(), $"reabrir_{Guid.NewGuid():N}.topogente");
+        try
+        {
+            var (vm, builder) = await PpAprovada(projeto);
+            int perguntasNaPrimeira = builder.MessageSpy.Perguntas.Count;
+            Assert.True(perguntasNaPrimeira > 0);
+            await vm.CalcularSecundariaCommand.ExecuteAsync(Item(vm, "PS-1"));
+            builder.DialogStub.Aceite = Aceite;
+            await vm.RegistrarAceiteSecundariaCommand.ExecuteAsync(Item(vm, "PS-1"));
+            Assert.Equal(1259, vm.TotalPontos);
+            await ((AsyncRelayCommand)vm.SalvarProjetoCommand).ExecuteAsync(null);
+            Assert.True(File.Exists(projeto));
+            Assert.Contains("\"Decisao\": \"Confirmada\"", File.ReadAllText(projeto));
+
+            var reaberto = new DashboardViewModelTestBuilder();
+            reaberto.ComCadernetaEmMemoria(projeto, Array.Empty<string>()); // o diálogo "Abrir" devolve o .topogente salvo
+            var vm2 = reaberto.Build();
+            reaberto.MessageSpy.RespostaPadrao = null; // se perguntar, fica pendente (e o teste falha)
+            await ((AsyncRelayCommand)vm2.AbrirProjetoCommand).ExecuteAsync(null);
+            await ((AsyncRelayCommand)vm2.ProcessarCommand).ExecuteAsync(null);
+
+            Assert.Empty(reaberto.MessageSpy.Perguntas);
+            Assert.Equal(EstadoPoligonalEnum.Aprovada, vm2.CalculoRede.EstadoPrincipal);
+            Assert.Equal("AZ da caderneta (linha 3)", vm2.Poligonais[0].OrigemAzimuteTexto);
+            Assert.Equal(new[] { "M01", "M02", "M03", "M00", "M01" }, vm2.Poligonais[0].Estacoes);
+            Assert.StartsWith("Aceita pelo responsável técnico (Eng. Fulano de Tal", Item(vm2, "PS-1").Situacao);
+            Assert.Equal(1259, vm2.TotalPontos);
+        }
+        finally
+        {
+            if (File.Exists(projeto)) File.Delete(projeto);
+        }
+    }
+
+    [Fact]
     public async Task FluxoPpPs1Ps2_CalculaAceitaEJuntaOsPontos()
     {
         var relatorioPp = Path.Combine(Path.GetTempPath(), $"t10_pp_{Guid.NewGuid():N}.txt");

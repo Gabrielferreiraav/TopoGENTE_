@@ -277,6 +277,11 @@ namespace TopoGente.Test
 
             Assert.Contains("5 de 10 grandezas repetidas têm o pior par acima de 3σ", texto);
             Assert.Contains("4 delas vêm de medição discordante que o programa excluiria e o usuário manteve (M01 ocupação 1)", texto);
+            // Conferência da ré feita com a medição mantida: o relatório atribui a diferença a ela, não à coordenada de M00.
+            Assert.Contains("Essa é a medição da linha 7, apontada como discordante e mantida pelo usuário: a diferença", texto);
+            Assert.DoesNotContain("Verifique a coordenada de 'M00'", texto);
+            Assert.Contains("discordam entre si mais do que o instrumento explica", texto);
+            Assert.DoesNotContain("3σ da diferença", texto);
             Assert.Contains("Fora isso, são casos isolados", texto);
         }
 

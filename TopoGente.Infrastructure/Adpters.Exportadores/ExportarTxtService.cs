@@ -60,7 +60,7 @@ namespace TopoGente.Infrastructure.Adapters.Exportadores
                     Core.Services.DecisaoExclusaoEnum.Revertida => $"mantida por {g.DecisaoUsuario?.Usuario} em {g.DecisaoUsuario?.Data.ToString("dd/MM/yyyy HH:mm", ic)} (media de todas)",
                     _ => "excluida, PENDENTE DE CONFIRMACAO"
                 };
-                writer.WriteLine($"{l.De} -> {l.Para} ({g.NomeGrandeza}) : {g.ExclusaoProposta!.Rotulo}, desvio {Math.Abs(g.DesvioPropostaMm).ToString("F1", ic)} mm > 3s {g.LimiteMm.ToString("F1", ic)} mm; {situacao}; adotado {g.ValorAdotado.ToString("F4", ic)} m");
+                writer.WriteLine($"{l.De} -> {l.Para} ({g.NomeGrandeza}) : {g.ExclusaoProposta!.Rotulo}, desvio {Math.Abs(g.DesvioPropostaMm).ToString("F1", ic)} mm > limite 3σ {g.LimiteMm.ToString("F1", ic)} mm; {situacao}; adotado {g.ValorAdotado.ToString("F4", ic)} m");
             }
             int suspeitas = resultado.Irradiacoes.Count(p => p.CotaSobSuspeita);
             if (suspeitas > 0)

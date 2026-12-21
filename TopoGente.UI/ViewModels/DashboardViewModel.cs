@@ -351,7 +351,7 @@ public string TextoStatusBar => EstadoAtualMotor switch
 
 
 
-    EstadoMotor.Compensado => "Compensado (NBR 13.133 Atendida)",
+    EstadoMotor.Compensado => "Compensado: fechamentos dentro das tolerâncias",
 
 
 
@@ -4870,11 +4870,15 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
                     AvisosDiagnostico.Add(observacao);
                 }
 
+                // Aprovado pelos fechamentos; as observações (ex.: medições discordantes mantidas) não mudam a aprovação,
+                // mas o título não pode dizer "Sucesso" sem ressalva quando há lance a reobservar.
+                const string concluida = "Compensação concluída: os fechamentos estão dentro das tolerâncias.";
                 _messageService.MostrarSucesso(
                     observacoes.Count == 0
-                        ? "Compensação concluída. NBR 13.133 atendida com sucesso."
-                        : "Compensação concluída. NBR 13.133 atendida com sucesso.\n\nObservações:\n" + string.Join("\n", observacoes),
-                    "Sucesso");
+                        ? concluida
+                        : $"{concluida}\n\n{observacoes.Count} observação(ões) para conferir (não mudam a aprovação):\n\n" +
+                          string.Join("\n\n", observacoes.Select(o => "• " + o)),
+                    observacoes.Count == 0 ? "Sucesso" : "Concluído, com observações");
 
 
 
@@ -4941,6 +4945,30 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
 // === ETAPA 4 - Projeto ===
 
 
+
+        /// <summary>
+        /// Sequências gravadas no projeto: a principal volta para o item existente (que já avisa o botão Processar)
+        /// e as demais são recriadas. Projeto antigo, sem sequências, deixa a tela como está.
+        /// </summary>
+        private void RestaurarSequencias(List<ConfiguracaoSequenciaDto>? sequencias)
+        {
+            if (sequencias == null || sequencias.Count == 0) return;
+            var principal = Poligonais.First(p => p.EhPrincipal);
+            foreach (var extra in Poligonais.Where(p => !ReferenceEquals(p, principal)).ToList()) Poligonais.Remove(extra);
+            var gravadaPrincipal = sequencias.FirstOrDefault(s => s.EhPrincipal) ?? sequencias[0];
+            principal.CarregarDoProjeto(gravadaPrincipal);
+            principal.EhPrincipal = true;
+            foreach (var c in sequencias.Where(s => !ReferenceEquals(s, gravadaPrincipal)))
+            {
+                var sec = new SequenciaPoligonalViewModel();
+                sec.CarregarDoProjeto(c);
+                sec.EhPrincipal = false;
+                sec.PropertyChanged += (_, _) => ((AsyncRelayCommand)ProcessarCommand).NotifyCanExecuteChanged();
+                Poligonais.Add(sec);
+            }
+            PoligonalSelecionada = principal;
+            ((AsyncRelayCommand)ProcessarCommand).NotifyCanExecuteChanged();
+        }
 
         private async Task AbrirProjetoAsync()
 
@@ -5031,6 +5059,16 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
                     }
                     catch (ArgumentException) { /* aceite gravado incompleto: não vale */ }
                 }
+                _decisoesExclusao.Clear();
+                foreach (var d in projeto.DecisoesExclusao ?? new List<DecisaoExclusaoDto>())
+                {
+                    // Só confirmar ou manter são decisões; texto desconhecido ou chave vazia não vale (a exclusão volta a ser perguntada).
+                    if (string.IsNullOrWhiteSpace(d.Chave)) continue;
+                    if (!Enum.TryParse<DecisaoExclusaoEnum>(d.Decisao, ignoreCase: true, out var decisao) ||
+                        decisao == DecisaoExclusaoEnum.Pendente) continue;
+                    _decisoesExclusao.Add(new DecisaoExclusaoMedicao(d.Chave, decisao, d.Usuario ?? string.Empty, d.Data));
+                }
+                RestaurarSequencias(projeto.Sequencias);
                 OnPropertyChanged(nameof(FinalidadeSelecionada));
                 OnPropertyChanged(nameof(FinalidadeAviso));
                 InvalidarResultado(); AtualizarListaEstacoes();
@@ -5173,6 +5211,14 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
                         VersaoPrincipal = a.VersaoPrincipal,
                         AssinaturaSecundaria = a.AssinaturaSecundaria
                     }).ToList(),
+                    DecisoesExclusao = _decisoesExclusao.Select(d => new DecisaoExclusaoDto
+                    {
+                        Chave = d.Chave,
+                        Decisao = d.Decisao.ToString(),
+                        Usuario = d.Usuario,
+                        Data = d.Data
+                    }).ToList(),
+                    Sequencias = Poligonais.Select(p => p.ParaProjeto()).ToList(),
                     PreferenciasExibicao = new PreferenciasExibicaoDTO
                     {
                         UnidadeLinear = UnidadeLinearSelecionada.ToString(),
