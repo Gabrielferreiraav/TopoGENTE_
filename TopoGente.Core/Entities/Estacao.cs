@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Text.Json.Serialization;
 using TopoGente.Core.Interfaces;
 
 namespace TopoGente.Core.Entities
@@ -31,7 +32,25 @@ namespace TopoGente.Core.Entities
         public PontoCoordenada? CoordenadaConhecida { get; set; } = null;
         
         private readonly List<LeituraEstacaoTotal> _leituras = new();
+
+        [JsonIgnore]
         public IReadOnlyCollection<LeituraEstacaoTotal> Leituras => _leituras.AsReadOnly();
+
+        /// <summary>
+        /// Só para o arquivo de projeto: <see cref="Leituras"/> é somente leitura e o JSON a gravava, mas não a lia de
+        /// volta — o projeto reaberto vinha sem caderneta. Mesmo nome no arquivo, então projetos antigos também abrem.
+        /// </summary>
+        [JsonInclude]
+        [JsonPropertyName("Leituras")]
+        private List<LeituraEstacaoTotal> LeiturasDoArquivo
+        {
+            get => _leituras;
+            set
+            {
+                _leituras.Clear();
+                if (value != null) _leituras.AddRange(value);
+            }
+        }
 
         public void AdicionarVisada(LeituraEstacaoTotal leitura)
         {

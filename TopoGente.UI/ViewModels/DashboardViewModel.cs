@@ -299,9 +299,7 @@ public EstadoMotor EstadoAtualMotor
 
 
             OnPropertyChanged(nameof(TextoStatusBar));
-
-
-
+            OnPropertyChanged(nameof(TextoSituacaoCalculo));
             NotifyCommandStates(); // Invalida o CanExecute de exportações e cálculos
 
 
@@ -321,6 +319,17 @@ public EstadoMotor EstadoAtualMotor
 
 
 
+
+/// <summary>Situação do cálculo em palavras (canto direito da barra de status), sem o nome interno do estado.</summary>
+public string TextoSituacaoCalculo => EstadoAtualMotor switch
+{
+    EstadoMotor.Bruto => "Situação: não calculado",
+    EstadoMotor.Calculando => "Situação: calculando",
+    EstadoMotor.Compensado => "Situação: compensado",
+    EstadoMotor.ReprovadoNorma => "Situação: fora da tolerância",
+    EstadoMotor.PendenteConfirmacao => "Situação: aguardando confirmação",
+    _ => string.Empty
+};
 
 // Texto reativo consumido pelo TextBlock da StatusBar no WPF
 
@@ -342,11 +351,12 @@ public string TextoStatusBar => EstadoAtualMotor switch
 
 
 
-    EstadoMotor.Compensado => "Compensado (NBR 13.133 Atendida)",
+    EstadoMotor.Compensado => "Compensado: fechamentos dentro das tolerâncias",
 
 
 
     EstadoMotor.ReprovadoNorma => "Erro de Tolerância (NBR Reprovada)",
+    EstadoMotor.PendenteConfirmacao => "Pendente de confirmação (exclusão de medição discordante)",
 
 
 
@@ -403,6 +413,22 @@ public Geometry StaticDraftGeometry
 
 
 private Geometry _staticPoligonalCompensadaGeometry = Geometry.Empty;
+
+private Geometry _staticPoligonaisSecundariasGeometry = Geometry.Empty;
+/// <summary>Traço das secundárias aprovadas ou aceitas pelo responsável técnico (as mesmas cujos pontos entram no levantamento).</summary>
+public Geometry StaticPoligonaisSecundariasGeometry
+{
+    get => _staticPoligonaisSecundariasGeometry;
+    private set => SetProperty(ref _staticPoligonaisSecundariasGeometry, value);
+}
+
+/// <summary>Vértices compensados, na ordem do caminhamento, de cada secundária que serve de apoio.</summary>
+public IReadOnlyList<IReadOnlyList<PontoCoordenada>> SecundariasDeApoioParaDesenho() =>
+    _secundariasCalculadas.Values
+        .Where(c => _calculoRede.SecundariaServeDeApoio(c.Detectada.Nome) && c.Resultado.PontosCompensados.Count >= 2)
+        .OrderBy(c => c.Detectada.Nome, StringComparer.OrdinalIgnoreCase)
+        .Select(c => c.Resultado.PontosCompensados)
+        .ToList();
 
 
 
@@ -1232,6 +1258,50 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
         public IReadOnlyList<ModoAvaliacaoLinearEnum> ModosAvaliacaoLinearDisponiveis { get; } =
             Enum.GetValues<ModoAvaliacaoLinearEnum>();
 
+        /// <summary>Decisões do usuário sobre as exclusões de medições redundantes (D9), válidas para a caderneta atual.</summary>
+        private readonly List<DecisaoExclusaoMedicao> _decisoesExclusao = new();
+
+        /// <summary>
+        /// D9: pergunta ao usuário, uma a uma, as exclusões pendentes. Sim = confirma (a medição fica fora da média);
+        /// Não = mantém a medição (média de todas); Cancelar = decide depois (a poligonal fica sem aprovação).
+        /// Retorna true se alguma decisão foi tomada (é preciso recalcular).
+        /// </summary>
+        private bool PerguntarExclusoesPendentes(ResultadoLevantamento resultado)
+        {
+            bool decidiu = false;
+            foreach (var lance in resultado.LancesRedundantes)
+            {
+                foreach (var g in lance.Grandezas.Where(g => g.ExclusaoEmVigor && g.Decisao == DecisaoExclusaoEnum.Pendente))
+                {
+                    var excluida = g.ExclusaoProposta!;
+                    string valores = string.Join("\n", g.Medicoes.Select(m =>
+                        $"   {(ReferenceEquals(m, excluida) ? "→ " : "   ")}{m.Rotulo}: {m.Valor:F4} m ({m.DesvioDaMedianaMm:+0.0;-0.0} mm da mediana)"));
+                    string mensagem =
+                        $"Lance {lance.De} → {lance.Para}, {g.NomeGrandeza}:\n{valores}\n\n" +
+                        $"A medição marcada (→) se afasta {Math.Abs(g.DesvioPropostaMm):0.0} mm da média das demais. O limite é " +
+                        $"{g.LimiteMm:0.0} mm: 3 vezes o desvio-padrão que o instrumento informado explica. As demais concordam entre si.\n" +
+                        "A exclusão é só estatística: o programa não sabe a causa. A mais comum é altura do instrumento " +
+                        "ou do prisma anotada errada; confira a caderneta antes de decidir.\n\n" +
+                        "Excluir esta medição?\n  Sim (Yes) = excluir (vale a média das demais)\n  Não (No) = manter (vale a média de todas)\n  Cancelar (Cancel) = decidir depois";
+                    bool? resposta = _messageService.Perguntar(mensagem, "Medição discordante");
+                    if (resposta == null) continue;
+
+                    _decisoesExclusao.RemoveAll(d => string.Equals(d.Chave, g.ChaveExclusao, StringComparison.OrdinalIgnoreCase));
+                    _decisoesExclusao.Add(new DecisaoExclusaoMedicao(
+                        g.ChaveExclusao!,
+                        resposta.Value ? DecisaoExclusaoEnum.Confirmada : DecisaoExclusaoEnum.Revertida,
+                        Environment.UserName,
+                        DateTime.Now));
+                    decidiu = true;
+                }
+            }
+            if (decidiu) ProjetoModificado = true;
+            return decidiu;
+        }
+
+        /// <summary>Instrumento usado em campo (D12): presets da Tabela 2 ou ficha técnica.</summary>
+        public PerfilInstrumentoViewModel PerfilInstrumento { get; }
+
         public ParametrosTolerancia ToleranciasAtuais => new()
         {
             EdicaoNorma = _edicaoNormaSelecionada,
@@ -1611,7 +1681,32 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
 
 
-        public Matrix CameraMatrix { get => _cameraMatrix; set => SetProperty(ref _cameraMatrix, value); }
+        public Matrix CameraMatrix
+        {
+            get => _cameraMatrix;
+            set
+            {
+                if (!SetProperty(ref _cameraMatrix, value)) return;
+                OnPropertyChanged(nameof(EspessuraPoligonalPrincipal));
+                OnPropertyChanged(nameof(EspessuraPoligonalSecundaria));
+                OnPropertyChanged(nameof(EspessuraPoligonalBruta));
+            }
+        }
+
+        /// <summary>
+        /// O desenho inteiro passa pela <see cref="CameraMatrix"/>, então a espessura de um traço está em metros do terreno:
+        /// um valor fixo some com o levantamento inteiro na tela e engorda demais com zoom. Estas espessuras valem sempre
+        /// os mesmos pixels na tela (o tracejado acompanha, porque é medido em espessuras).
+        /// </summary>
+        public static double EspessuraNaTela(Matrix camera, double pixels)
+        {
+            double escala = Math.Sqrt(Math.Abs(camera.M11 * camera.M22 - camera.M12 * camera.M21));
+            return escala > 1e-12 && double.IsFinite(escala) ? pixels / escala : pixels;
+        }
+
+        public double EspessuraPoligonalPrincipal => EspessuraNaTela(_cameraMatrix, 2.5);
+        public double EspessuraPoligonalSecundaria => EspessuraNaTela(_cameraMatrix, 2.0);
+        public double EspessuraPoligonalBruta => EspessuraNaTela(_cameraMatrix, 1.5);
 
 
 
@@ -2276,6 +2371,255 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
         public ObservableCollection<SequenciaPoligonalViewModel> Poligonais { get; } = [];
 
+        /// <summary>T5: rede achada pelo detector topológico (T4) na caderneta carregada; null antes de importar.</summary>
+        public RedePoligonal? RedeDetectada { get; private set; }
+
+        /// <summary>T5: poligonais detectadas, como aparecem na aba Poligonal.</summary>
+        public ObservableCollection<PoligonalDetectadaItemViewModel> PoligonaisDetectadas { get; } = [];
+
+        /// <summary>T5: avisos do detector (vantes com descritor fora do padrão, vértice visado fora dos lances, órfãs).</summary>
+        public ObservableCollection<string> AvisosRedeDetectada { get; } = [];
+
+        public bool PossuiPoligonaisDetectadas => PoligonaisDetectadas.Count > 0;
+
+        /// <summary>D13: opções de finalidade do levantamento, como aparecem na tela.</summary>
+        public IReadOnlyList<KeyValuePair<FinalidadeLevantamentoEnum, string>> FinalidadesDisponiveis { get; } =
+        [
+            new(FinalidadeLevantamentoEnum.LevantamentoNbr13133, "Levantamento topográfico (NBR 13133)"),
+            new(FinalidadeLevantamentoEnum.GeorreferenciamentoIncra, "Georreferenciamento de imóvel rural (INCRA)")
+        ];
+
+        private FinalidadeLevantamentoEnum _finalidade = FinalidadeLevantamentoEnum.LevantamentoNbr13133;
+
+        /// <summary>
+        /// D13/T19: finalidade do levantamento, gravada no projeto. Com INCRA, a PS sem fechamento angular fica
+        /// "Não conforme (MTGIR)" mesmo com aceite do RT e não sai como conforme.
+        /// </summary>
+        public FinalidadeLevantamentoEnum FinalidadeSelecionada
+        {
+            get => _finalidade;
+            set
+            {
+                if (SetProperty(ref _finalidade, value))
+                {
+                    ProjetoModificado = true;
+                    OnPropertyChanged(nameof(FinalidadeAviso));
+                }
+            }
+        }
+
+        public string FinalidadeAviso => _finalidade == FinalidadeLevantamentoEnum.GeorreferenciamentoIncra
+            ? "INCRA: secundária sem visada de orientação na chegada não sai como conforme (MTGIR 2ª ed., p. 41), nem com aceite do responsável técnico."
+            : "NBR 13133: secundária sem visada de orientação na chegada só vale com aceite do responsável técnico (5.6.5 a)).";
+
+        /// <summary>T6: estado da rede (PP aprovada → PS liberadas; PP alterada → PS invalidadas).</summary>
+        private readonly CalculoRedePoligonal _calculoRede = new();
+        public CalculoRedePoligonal CalculoRede => _calculoRede;
+
+        private void AtualizarSituacaoPoligonaisDetectadas()
+        {
+            foreach (var item in PoligonaisDetectadas)
+                item.AtualizarSituacao(_calculoRede, _secundariasCalculadas.TryGetValue(item.Nome, out var calc) ? calc : null);
+        }
+
+        /// <summary>T10: secundárias que o usuário mandou calcular; recalculadas a cada processamento, depois da PP.</summary>
+        private readonly HashSet<string> _secundariasSolicitadas = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>T10: aceites do RT gravados (presos à versão da PP e ao resultado da PS).</summary>
+        private readonly List<AceiteRegistrado> _aceitesSecundarias = new();
+
+        private readonly Dictionary<string, SecundariaCalculada> _secundariasCalculadas = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>T10: PS calculadas no último processamento.</summary>
+        public IReadOnlyDictionary<string, SecundariaCalculada> SecundariasCalculadas => _secundariasCalculadas;
+
+        public IAsyncRelayCommand<PoligonalDetectadaItemViewModel?> CalcularSecundariaCommand { get; private set; } = null!;
+        public IAsyncRelayCommand<PoligonalDetectadaItemViewModel?> RegistrarAceiteSecundariaCommand { get; private set; } = null!;
+        public IRelayCommand<PoligonalDetectadaItemViewModel?> ExportarRelatorioSecundariaCommand { get; private set; } = null!;
+
+        /// <summary>
+        /// T10: calcula as PS pedidas sobre a PP recém-registrada e junta vértices e irradiações das que servem de
+        /// apoio ao resultado (antes do QA, desenho, MDT e exportações). Devolve null se nenhuma foi pedida.
+        /// </summary>
+        private ResultadoSecundarias? ProcessarSecundarias(ResultadoLevantamento resultado)
+        {
+            _secundariasCalculadas.Clear();
+            if (_secundariasSolicitadas.Count == 0 || RedeDetectada == null || string.IsNullOrWhiteSpace(resultado.VersaoPrincipal))
+                return null;
+
+            var sec = ProcessadorSecundarias.Processar(_calculoRede, RedeDetectada, _secundariasSolicitadas.ToList(), _estacoesEmMemoria,
+                resultado.Poligonal, PerfilInstrumento.PerfilEfetivo, FinalidadeSelecionada, _aceitesSecundarias.ToList(), _decisoesExclusao.ToList());
+            foreach (var c in sec.Calculadas) _secundariasCalculadas[c.Detectada.Nome] = c;
+            if (sec.Vertices.Count + sec.Irradiacoes.Count > 0) resultado.AplicarSecundarias(sec.Vertices, sec.Irradiacoes);
+            foreach (var nome in sec.AceitesDescartados)
+                _aceitesSecundarias.RemoveAll(a => string.Equals(a.Secundaria, nome, StringComparison.OrdinalIgnoreCase));
+            if (sec.AceitesDescartados.Count > 0) ProjetoModificado = true;
+            return sec;
+        }
+
+        private async Task CalcularSecundariaAsync(PoligonalDetectadaItemViewModel? item)
+        {
+            if (item == null || item.EhPrincipal) return;
+            if (!_calculoRede.SecundariaLiberada)
+            {
+                _messageService.MostrarErro(new PoligonalPrincipalNaoAprovadaException(item.Nome, _calculoRede.EstadoPrincipal).Message, "Secundária bloqueada");
+                return;
+            }
+            if (_secundariasSolicitadas.Add(item.Nome)) ProjetoModificado = true;
+            await ProcessarAsync(perguntarExclusoes: false);
+        }
+
+        private async Task RegistrarAceiteSecundariaAsync(PoligonalDetectadaItemViewModel? item)
+        {
+            if (item == null || !_secundariasCalculadas.TryGetValue(item.Nome, out var calc)) return;
+            if (_calculoRede.Secundaria(item.Nome) is not { PendenteAceiteRt: true, Aceite: null })
+            {
+                _messageService.MostrarAviso($"A {item.Nome} não está pendente de aceite: o aceite do responsável técnico só cobre a falta do fechamento angular, com linear e cota dentro da tolerância.", "Aceite do responsável técnico");
+                return;
+            }
+
+            string resumo = $"{item.Nome}: {calc.Conformidade.RequisitoNaoAtendido} {calc.Conformidade.Observacao} {item.Resumo}";
+            if (FinalidadeSelecionada == FinalidadeLevantamentoEnum.GeorreferenciamentoIncra)
+                resumo += " Finalidade INCRA: o aceite fica registrado, mas a PS continua não conforme ao MTGIR.";
+            var aceite = _dialogService.SolicitarAceiteRt(item.Nome, resumo.Trim());
+            if (aceite == null) return;
+
+            _aceitesSecundarias.RemoveAll(a => string.Equals(a.Secundaria, item.Nome, StringComparison.OrdinalIgnoreCase));
+            _aceitesSecundarias.Add(new AceiteRegistrado(item.Nome, aceite, _calculoRede.VersaoPrincipal!, calc.AssinaturaSecundaria));
+            ProjetoModificado = true;
+            await ProcessarAsync(perguntarExclusoes: false);
+        }
+
+        private void ExportarRelatorioSecundaria(PoligonalDetectadaItemViewModel? item)
+        {
+            if (item == null || !_secundariasCalculadas.TryGetValue(item.Nome, out var calc)) return;
+            var caminho = _dialogService.SelecionarArquivoSalvamento("Relatório da secundária (*.txt)|*.txt|Todos (*.*)|*.*",
+                $"Exportar relatório da {item.Nome}", $"Relatorio_{item.Nome}.txt", ".txt");
+            if (string.IsNullOrEmpty(caminho)) return;
+            try
+            {
+                System.IO.File.WriteAllText(caminho, MontarTextoRelatorioSecundaria(calc), System.Text.Encoding.UTF8);
+                _messageService.MostrarSucesso($"Relatório da {item.Nome} exportado:\n{caminho}", "Relatório exportado");
+            }
+            catch (Exception ex)
+            {
+                _messageService.MostrarErro($"Erro ao exportar o relatório da {item.Nome}: {ex.Message}", "Falha na exportação");
+            }
+        }
+
+        /// <summary>T10: uma linha por PS detectada para o relatório da PP.</summary>
+        private IReadOnlyList<ResumoSecundariaRelatorio> ResumirSecundariasParaRelatorio()
+        {
+            var lista = new List<ResumoSecundariaRelatorio>();
+            foreach (var item in PoligonaisDetectadas.Where(p => !p.EhPrincipal))
+            {
+                var pontos = _resultadoAtual?.Irradiacoes.Where(p => string.Equals(p.PoligonalOrigem, item.Nome, StringComparison.OrdinalIgnoreCase)).ToList()
+                             ?? new List<PontoCoordenada>();
+                lista.Add(new ResumoSecundariaRelatorio(item.Nome, item.Sequencia,
+                    item.Calculo?.Conformidade.Rotulo ?? $"não calculada — {item.Situacao}",
+                    item.Calculada ? item.Resumo : null,
+                    pontos.Count(p => p.EhPontoPoligonal), pontos.Count(p => !p.EhPontoPoligonal)));
+            }
+            return lista;
+        }
+
+        /// <summary>
+        /// NBR 13133:2021, 5.6.7: desvios-padrão dos vértices da principal e das secundárias calculadas (Anexos E, F e L).
+        /// Falha inesperada vira aviso no relatório: não pode derrubar o cálculo.
+        /// </summary>
+        /// <summary>Desvios-padrão dos vértices do último cálculo (null antes de calcular).</summary>
+        public ResultadoPrecisaoRede? PrecisaoRede => _resultadoAtual?.PrecisaoRede;
+
+        /// <summary>Desvios-padrão das irradiações do último cálculo (null antes de calcular).</summary>
+        public ResultadoPrecisaoIrradiacoes? PrecisaoIrradiacoes => _resultadoAtual?.PrecisaoIrradiacoes;
+
+        /// <summary>NBR 13133:2021, 5.6.7: σ de cada irradiação (E.1 e F.3) a partir do σ da estação e da ré.</summary>
+        private ResultadoPrecisaoIrradiacoes? CalcularPrecisaoIrradiacoes(ResultadoLevantamento resultado)
+        {
+            if (resultado.PrecisaoRede is not { Principal.Count: > 0 } rede) return null;
+            try
+            {
+                return TopoGente.Core.Services.PrecisaoIrradiacoes.Calcular(resultado, rede, PerfilInstrumento.PerfilEfetivo);
+            }
+            catch (Exception ex)
+            {
+                resultado.PrecisaoRede = rede with { Avisos = rede.Avisos.Append($"Precisão das irradiações não calculada: {ex.Message}").ToList() };
+                return null;
+            }
+        }
+
+        private ResultadoPrecisaoRede? CalcularPrecisaoRede(ResultadoLevantamento resultado)
+        {
+            if (RedeDetectada == null || resultado.Poligonal.Count < 2 || Poligonais.Count == 0) return null;
+            try
+            {
+                return PrecisaoRedePoligonal.Calcular(RedeDetectada, Poligonais[0].Estacoes.ToList(), _estacoesEmMemoria, resultado.Poligonal,
+                    _secundariasCalculadas.Values.Select(c => (c.Detectada, c.Resultado)), PerfilInstrumento.PerfilEfetivo, _decisoesExclusao.ToList());
+            }
+            catch (Exception ex)
+            {
+                return new ResultadoPrecisaoRede { Avisos = new[] { $"Precisão dos vértices não calculada: {ex.Message}" } };
+            }
+        }
+
+        /// <summary>Texto do relatório da PS (T9), montado por <see cref="FormatadorRelatorioSecundaria"/>.</summary>
+        public string MontarTextoRelatorioSecundaria(SecundariaCalculada calc) =>
+            FormatadorRelatorioSecundaria.Formatar(new DadosRelatorioSecundaria
+            {
+                Detectada = calc.Detectada,
+                Resultado = calc.Resultado,
+                Conformidade = calc.Conformidade,
+                Controles = calc.Controles,
+                Tolerancias = ParametrosTolerancia.PoligonalSecundariaPS,
+                Finalidade = FinalidadeSelecionada,
+                Irradiacoes = calc.Irradiacoes,
+                Precisao = _resultadoAtual?.PrecisaoRede?.Secundarias.TryGetValue(calc.Detectada.Nome, out var sigmas) == true
+                    ? sigmas : Array.Empty<SigmaVertice>(),
+                PrecisaoIrradiacoes = _resultadoAtual?.PrecisaoIrradiacoes?.PorEstacao
+                    .Where(e => string.Equals(e.Poligonal, calc.Detectada.Nome, StringComparison.OrdinalIgnoreCase)).ToList()
+                    ?? new List<PrecisaoIrradiacoesEstacao>(),
+                NomeArquivo = NomeArquivoAtual ?? string.Empty,
+                EmitidoEm = DateTime.Now
+            });
+
+        /// <summary>Roda o detector (T4) sobre as ocupações e atualiza a lista da tela.</summary>
+        private void AtualizarRedeDetectada(IReadOnlyList<Estacao> ocupacoes)
+        {
+            PoligonaisDetectadas.Clear();
+            AvisosRedeDetectada.Clear();
+            _calculoRede.Reiniciar(); // nova caderneta: nenhuma poligonal calculada
+            _secundariasSolicitadas.Clear();
+            _aceitesSecundarias.Clear();
+            _secundariasCalculadas.Clear();
+            RedeDetectada = ocupacoes.Count == 0 ? null : DetectorRedePoligonal.Detectar(ocupacoes);
+            if (RedeDetectada != null)
+            {
+                foreach (var p in RedeDetectada.Todas)
+                    PoligonaisDetectadas.Add(new PoligonalDetectadaItemViewModel(p));
+                foreach (var a in RedeDetectada.Avisos)
+                    AvisosRedeDetectada.Add(a);
+                if (RedeDetectada.EstacoesOrfas.Count > 0)
+                    AvisosRedeDetectada.Add("Ocupações fora de qualquer poligonal: " +
+                        string.Join("; ", RedeDetectada.EstacoesOrfas.Select(o => o.Rotulo)) + ".");
+            }
+            OnPropertyChanged(nameof(RedeDetectada));
+            OnPropertyChanged(nameof(PossuiPoligonaisDetectadas));
+        }
+
+        /// <summary>T5: lances das poligonais detectadas que não estão em nenhuma sequência deste cálculo.</summary>
+        private List<string> LancesDetectadosForaDoCalculo(IEnumerable<IReadOnlyList<string>> sequenciasEmCalculo)
+        {
+            if (RedeDetectada == null) return new List<string>();
+            var emCalculo = new HashSet<string>(sequenciasEmCalculo
+                .SelectMany(seq => seq.Zip(seq.Skip(1), (de, para) => ClassificadorGrafo.ChaveLance(de, para))),
+                StringComparer.OrdinalIgnoreCase);
+            return RedeDetectada.Todas.SelectMany(p => p.Lances)
+                .Select(l => ClassificadorGrafo.ChaveLance(l.De, l.Para))
+                .Where(k => !emCalculo.Contains(k))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
 
 
         private SequenciaPoligonalViewModel? _poligonalSelecionada;
@@ -2632,11 +2976,11 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
                     if (_estacoesEmMemoria.Count > 0 && PodeProcessar() && 
 
-                        (EstadoAtualMotor == EstadoMotor.Compensado || EstadoAtualMotor == EstadoMotor.ReprovadoNorma))
+                        (EstadoAtualMotor is EstadoMotor.Compensado or EstadoMotor.ReprovadoNorma or EstadoMotor.PendenteConfirmacao))
 
                     {
 
-                        _ = ProcessarAsync();
+                        _ = ProcessarAsync(perguntarExclusoes: false); // recálculo automático não repete as perguntas D9
 
                     }
 
@@ -2815,6 +3159,20 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
 
 
+            // T14/D12: perfil do instrumento (σ a priori do Anexo E). Não altera tolerâncias.
+            PerfilInstrumento = new PerfilInstrumentoViewModel(() => ToleranciasAtuais);
+            PerfilInstrumento.PerfilAlterado += (_, _) => ProjetoModificado = true;
+            PropertyChanged += (_, e) =>
+            {
+                // A classe da poligonal muda o perfil nominal e o aviso de compatibilidade.
+                if (e.PropertyName != null &&
+                    (e.PropertyName.StartsWith("Tolerancia", StringComparison.Ordinal) ||
+                     e.PropertyName is nameof(PresetToleranciaSelecionado) or nameof(EdicaoNormaSelecionada)))
+                {
+                    PerfilInstrumento.NotificarToleranciasAlteradas();
+                }
+            };
+
             _triangulatorFactory = triangulatorFactory; _analyticsFactory = analyticsFactory; _triangulator = _triangulatorFactory(); _analytics = (_triangulator as ITopographicAnalytics) ?? _analyticsFactory();
 
 
@@ -2926,7 +3284,7 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
 
 
-            ProcessarCommand   = new AsyncRelayCommand(ProcessarAsync, PodeProcessar);
+            ProcessarCommand   = new AsyncRelayCommand(() => ProcessarAsync(), PodeProcessar);
 
 
 
@@ -2948,6 +3306,9 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
 
             ExportarRelatorioQaCommand = new RelayCommand(_ => OnExportarRelatorioQa(), _ => RelatorioQaAtual != null);
+            CalcularSecundariaCommand = new AsyncRelayCommand<PoligonalDetectadaItemViewModel?>(CalcularSecundariaAsync);
+            RegistrarAceiteSecundariaCommand = new AsyncRelayCommand<PoligonalDetectadaItemViewModel?>(RegistrarAceiteSecundariaAsync);
+            ExportarRelatorioSecundariaCommand = new CommunityToolkit.Mvvm.Input.RelayCommand<PoligonalDetectadaItemViewModel?>(ExportarRelatorioSecundaria);
 
 
 
@@ -3134,6 +3495,7 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
 
                 _estacoesEmMemoria = _organizador.UnificarEstacoes(result.Estacoes);
+                AtualizarRedeDetectada(result.Estacoes); // ocupações cruas, uma por STN
                 _ultimasSentinelasDescartadas = result.SentinelasDescartadas;
 
 
@@ -3244,7 +3606,9 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
 
 
-                    var pe = _estacoesEmMemoria[0];
+                    var pe = _estacoesEmMemoria.FirstOrDefault(e => RedeDetectada?.Principal != null
+                                 && string.Equals(e.Nome, RedeDetectada.Principal.Partida, StringComparison.OrdinalIgnoreCase) && e.Leituras.Count > 0)
+                             ?? _estacoesEmMemoria[0];
 
 
 
@@ -3299,10 +3663,19 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
                         }
                     }
 
+                    // Nova caderneta: a orientação da importação anterior não vale para esta (D8).
+                    Poligonais[0].LimparOrientacao();
+                    _decisoesExclusao.Clear(); // decisões D9 valem só para a caderneta em que foram tomadas
+
                     if (!string.IsNullOrWhiteSpace(nomeReIdentificado))
                     {
                         Poligonais[0].NomeRe = nomeReIdentificado;
                     }
+
+                    var azimuteDaCaderneta = AzimuteConhecido.Resolver(result.AzimutesConhecidos, pe.Nome, nomeReIdentificado)
+                        ?? (string.IsNullOrWhiteSpace(nomeReIdentificado)
+                            ? result.AzimutesConhecidos.FirstOrDefault(a => string.Equals(a.De, pe.Nome, StringComparison.OrdinalIgnoreCase))
+                            : null);
 
                     if (pontoRe != null)
                     {
@@ -3317,13 +3690,42 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
                                 pe.CoordenadaConhecida.X, pe.CoordenadaConhecida.Y, pontoRe.X, pontoRe.Y);
                             var azCompacto = TopoGente.Core.Utilities.ConversorAngulos.ParaFormatoCompacto(az);
                             Poligonais[0].Azimute = azCompacto.ToString("F4", System.Globalization.CultureInfo.InvariantCulture);
+
+                            // A3/D11: a coordenada da ré prevalece; o AZ da caderneta só é conferido contra ela.
+                            if (azimuteDaCaderneta != null)
+                            {
+                                string? divergencia = ConferenciaOrientacao.CompararAzimuteComCoordenadas(
+                                    azimuteDaCaderneta,
+                                    pe.CoordenadaConhecida.X, pe.CoordenadaConhecida.Y, pontoRe.X, pontoRe.Y,
+                                    ToleranciasAtuais.CalcularToleranciaAngularSegundos(1));
+                                if (divergencia != null)
+                                {
+                                    _messageService.MostrarAviso(divergencia, "Orientação da partida");
+                                }
+                            }
                         }
                     }
-                    else if (leituraRe != null && leituraRe.AnguloHorizontal != 0)
+                    else if (azimuteDaCaderneta != null)
                     {
-                        Poligonais[0].UsarCoordenadaRe = false;
-                        var azCompacto = TopoGente.Core.Utilities.ConversorAngulos.ParaFormatoCompacto(leituraRe.AnguloHorizontal);
-                        Poligonais[0].Azimute = azCompacto.ToString("F4", System.Globalization.CultureInfo.InvariantCulture);
+                        // Ré sem coordenada, mas a caderneta declara o azimute da direção partida → ré (comando AZ do FBK).
+                        Poligonais[0].NomeRe = azimuteDaCaderneta.Para;
+                        var azCompacto = TopoGente.Core.Utilities.ConversorAngulos.ParaFormatoCompacto(azimuteDaCaderneta.AzimuteGraus);
+                        // F6 no formato GGG.MMSSss preserva o centésimo de segundo declarado na caderneta.
+                        Poligonais[0].DefinirAzimuteDaCaderneta(
+                            azCompacto.ToString("F6", System.Globalization.CultureInfo.InvariantCulture),
+                            azimuteDaCaderneta.LinhaArquivo);
+                    }
+                    else
+                    {
+                        // D8: sem AZ e sem coordenada da ré, a orientação fica em branco e o cálculo, bloqueado.
+                        // A leitura do limbo na ré é só a leitura do círculo horizontal (aqui, em geral, ~0°) e
+                        // nunca é tomada como azimute: foi isso que girou cadernetadecampo.FBK em ~15°25'.
+                        string re = string.IsNullOrWhiteSpace(nomeReIdentificado) ? string.Empty : $" '{nomeReIdentificado}'";
+                        _messageService.MostrarAviso(
+                            $"A caderneta não informa a orientação da partida: não há comando AZ nem coordenada da ré{re}.\n\n" +
+                            "Antes de calcular, informe o azimute de partida (GGG.MMSS) ou as coordenadas da ré. " +
+                            "Para trabalhar em sistema local, digite o azimute 0 explicitamente.",
+                            "Orientação da partida");
                     }
 
 
@@ -3514,6 +3916,13 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
 
             if (_estacoesEmMemoria.Count == 0 || Poligonais.Count == 0) return;
+            // T5: a sequência da PP vem do detector topológico (não depende do descritor "V" da visada).
+            if (RedeDetectada?.Principal is { } pp && pp.Estacoes.Count > 1)
+            {
+                Poligonais[0].Estacoes.Clear();
+                foreach (var n in pp.Estacoes) Poligonais[0].Estacoes.Add(n);
+                return;
+            }
 
 
 
@@ -3734,6 +4143,7 @@ private bool PodeProcessar() =>
 
 
     Poligonais.All(p => p.Estacoes.Count > 0) && 
+    Poligonais.All(p => p.OrientacaoInformada) && 
 
 
 
@@ -3745,7 +4155,7 @@ private bool PodeProcessar() =>
 
 
 
-private async Task ProcessarAsync()
+private async Task ProcessarAsync(bool perguntarExclusoes = true)
 
 
 
@@ -3798,6 +4208,10 @@ private async Task ProcessarAsync()
             if (s.Metadados != null) { 
 
                 s.Metadados.Tolerancias = ToleranciasAtuais;
+                s.Metadados.PerfilInstrumento = PerfilInstrumento.PerfilInformado;
+                s.Metadados.DecisoesExclusao = _decisoesExclusao.ToList();
+                s.Metadados.LancesForaDoCalculo = LancesDetectadosForaDoCalculo(
+                    sequencias.Where(x => x.Metadados != null).Select(x => (IReadOnlyList<string>)x.Metadados!.SequenciaEstacoesSelecionadas));
                 s.Metadados.SentinelasDescartadas = _ultimasSentinelasDescartadas;
             }
 
@@ -3861,35 +4275,48 @@ private async Task ProcessarAsync()
 
 
 
-        var resultado = await Task.Run(() =>
-
-
-
+        ResultadoLevantamento Calcular()
         {
-
-
-
             if (principal != null)
-
-
-
             {
-
-
-
                 _classificadorGrafo.ClassificarArestasGrafo(_estacoesEmMemoria, principal.Metadados);
-
-
-
             }
-
-
-
             return _processador.Processar(sequencias, _estacoesEmMemoria, ptosConhecidos);
+        }
+        var resultado = await Task.Run(Calcular);
 
+        // D9: exclusões de medições redundantes entram pré-aplicadas; o usuário confirma ou reverte cada uma.
+        if (perguntarExclusoes && resultado.PossuiExclusaoPendente && PerguntarExclusoesPendentes(resultado))
+        {
+            foreach (var s in sequencias.Where(s => s.Metadados != null))
+            {
+                s.Metadados!.DecisoesExclusao = _decisoesExclusao.ToList();
+            }
+            resultado = await Task.Run(Calcular);
+        }
 
-
-        });
+        // T6: registra a versão da PP; se as coordenadas compensadas mudaram, as PS calculadas antes ficam invalidadas.
+        if (!string.IsNullOrWhiteSpace(resultado.VersaoPrincipal))
+        {
+            var invalidadas = _calculoRede.RegistrarCalculoPrincipal(resultado.VersaoPrincipal!, resultado.AprovadoNorma);
+            // T10: as PS pedidas são recalculadas sobre a PP em vigor; os pontos delas entram no resultado.
+            var secundarias = ProcessarSecundarias(resultado);
+            resultado.PrecisaoRede = CalcularPrecisaoRede(resultado);
+            resultado.PrecisaoIrradiacoes = CalcularPrecisaoIrradiacoes(resultado);
+            AtualizarSituacaoPoligonaisDetectadas();
+            var recalculadas = invalidadas.Where(n => _secundariasCalculadas.ContainsKey(n)).ToList();
+            var perdidas = invalidadas.Where(n => !_secundariasCalculadas.ContainsKey(n)).ToList();
+            var avisosSecundarias = new List<string>();
+            if (recalculadas.Count > 0)
+                avisosSecundarias.Add($"A poligonal principal mudou: {string.Join(", ", recalculadas)} foram recalculadas sobre a nova PP.");
+            if (perdidas.Count > 0)
+                avisosSecundarias.Add($"A poligonal principal mudou: {string.Join(", ", perdidas)} e as irradiações delas foram invalidadas. Calcule-as de novo.");
+            if (secundarias?.AceitesDescartados.Count > 0)
+                avisosSecundarias.Add($"O aceite do responsável técnico de {string.Join(", ", secundarias.AceitesDescartados)} foi descartado: a poligonal principal ou o resultado da secundária mudou. Registre o aceite de novo.");
+            if (secundarias != null) avisosSecundarias.AddRange(secundarias.Avisos);
+            if (avisosSecundarias.Count > 0)
+                _messageService.MostrarAviso(string.Join("\n", avisosSecundarias), "Secundárias invalidadas");
+        }
 
 
 
@@ -4262,6 +4689,26 @@ private async Task ProcessarAsync()
                 StaticPoligonalCompensadaGeometry = Geometry.Empty;
 
             }
+            var secundariasDesenho = SecundariasDeApoioParaDesenho();
+            if (secundariasDesenho.Count > 0)
+            {
+                var secGeom = new StreamGeometry();
+                using (var ctx = secGeom.Open())
+                {
+                    foreach (var ps in secundariasDesenho)
+                    {
+                        ctx.BeginFigure(new System.Windows.Point(ps[0].X - _originX, ps[0].Y - _originY), false, false);
+                        for (int i = 1; i < ps.Count; i++)
+                            ctx.LineTo(new System.Windows.Point(ps[i].X - _originX, ps[i].Y - _originY), true, false);
+                    }
+                }
+                secGeom.Freeze();
+                StaticPoligonaisSecundariasGeometry = secGeom;
+            }
+            else
+            {
+                StaticPoligonaisSecundariasGeometry = Geometry.Empty;
+            }
 
 
 
@@ -4379,14 +4826,23 @@ private async Task ProcessarAsync()
 
 
 
-        if (!resultado.AprovadoNorma)
-
-
-
+        if (!resultado.AprovadoNorma && resultado.PossuiExclusaoPendente &&
+            resultado.Memorial?.Ajustamento is { AngularAprovado: true, LinearAprovado: true })
         {
-
-
-
+            // D9: os fechamentos passam, mas há exclusão de medição sem decisão do usuário.
+            EstadoAtualMotor = EstadoMotor.PendenteConfirmacao;
+            foreach (var alerta in resultado.Alertas ?? [])
+            {
+                AvisosDiagnostico.Add(alerta);
+            }
+            _messageService.MostrarAviso(
+                "PENDENTE DE CONFIRMAÇÃO\n\nOs fechamentos estão dentro da tolerância, mas há medições excluídas por discordarem " +
+                "das demais que ainda não foram confirmadas. A poligonal só é aprovada depois da sua decisão: calcule de novo e " +
+                "responda a cada exclusão.",
+                "Exclusão pendente");
+        }
+        else if (!resultado.AprovadoNorma)
+        {
             // Transição Reativa II (Reprovado): Acende StatusBar em Vermelho Crítico
 
 
@@ -4521,11 +4977,15 @@ private async Task ProcessarAsync()
                     AvisosDiagnostico.Add(observacao);
                 }
 
+                // Aprovado pelos fechamentos; as observações (ex.: medições discordantes mantidas) não mudam a aprovação,
+                // mas o título não pode dizer "Sucesso" sem ressalva quando há lance a reobservar.
+                const string concluida = "Compensação concluída: os fechamentos estão dentro das tolerâncias.";
                 _messageService.MostrarSucesso(
                     observacoes.Count == 0
-                        ? "Compensação concluída. NBR 13.133 atendida com sucesso."
-                        : "Compensação concluída. NBR 13.133 atendida com sucesso.\n\nObservações:\n" + string.Join("\n", observacoes),
-                    "Sucesso");
+                        ? concluida
+                        : $"{concluida}\n\n{observacoes.Count} observação(ões) para conferir (não mudam a aprovação):\n\n" +
+                          string.Join("\n\n", observacoes.Select(o => "• " + o)),
+                    observacoes.Count == 0 ? "Sucesso" : "Concluído, com observações");
 
 
 
@@ -4538,13 +4998,13 @@ private async Task ProcessarAsync()
 
 
     }
-
-
-
+    catch (PoligonalPrincipalNaoAprovadaException ex)
+    {
+        // T6: secundária pedida antes de a PP estar aprovada.
+        EstadoAtualMotor = EstadoMotor.Bruto;
+        _messageService.MostrarErro(ex.Message, "Secundária bloqueada");
+    }
     catch (DadosInsuficientesException ex)
-
-
-
     {
 
 
@@ -4553,7 +5013,7 @@ private async Task ProcessarAsync()
 
 
 
-        _messageService.MostrarErro($"Ruptura topologica na caderneta de campo:\n\n{ex.Message}", "Falha de Consistancia");
+        _messageService.MostrarErro($"A caderneta de campo tem uma inconsistência:\n\n{ex.Message}", "Caderneta inconsistente");
 
 
 
@@ -4573,7 +5033,7 @@ private async Task ProcessarAsync()
 
 
 
-        _messageService.MostrarErro($"Erro crítico no motor de cálculo:\n\n{ex.Message}", "Falha Física");
+        _messageService.MostrarErro($"Erro interno no cálculo:\n\n{ex.Message}", "Falha Física");
 
 
 
@@ -4592,6 +5052,30 @@ private async Task ProcessarAsync()
 // === ETAPA 4 - Projeto ===
 
 
+
+        /// <summary>
+        /// Sequências gravadas no projeto: a principal volta para o item existente (que já avisa o botão Processar)
+        /// e as demais são recriadas. Projeto antigo, sem sequências, deixa a tela como está.
+        /// </summary>
+        private void RestaurarSequencias(List<ConfiguracaoSequenciaDto>? sequencias)
+        {
+            if (sequencias == null || sequencias.Count == 0) return;
+            var principal = Poligonais.First(p => p.EhPrincipal);
+            foreach (var extra in Poligonais.Where(p => !ReferenceEquals(p, principal)).ToList()) Poligonais.Remove(extra);
+            var gravadaPrincipal = sequencias.FirstOrDefault(s => s.EhPrincipal) ?? sequencias[0];
+            principal.CarregarDoProjeto(gravadaPrincipal);
+            principal.EhPrincipal = true;
+            foreach (var c in sequencias.Where(s => !ReferenceEquals(s, gravadaPrincipal)))
+            {
+                var sec = new SequenciaPoligonalViewModel();
+                sec.CarregarDoProjeto(c);
+                sec.EhPrincipal = false;
+                sec.PropertyChanged += (_, _) => ((AsyncRelayCommand)ProcessarCommand).NotifyCanExecuteChanged();
+                Poligonais.Add(sec);
+            }
+            PoligonalSelecionada = principal;
+            ((AsyncRelayCommand)ProcessarCommand).NotifyCanExecuteChanged();
+        }
 
         private async Task AbrirProjetoAsync()
 
@@ -4622,6 +5106,7 @@ private async Task ProcessarAsync()
 
 
                 _estacoesEmMemoria = projeto.Estacoes ?? [];
+                AtualizarRedeDetectada(_estacoesEmMemoria);
 
                 if (projeto.PreferenciasExibicao != null)
                 {
@@ -4667,6 +5152,32 @@ private async Task ProcessarAsync()
 
 
 
+                PerfilInstrumento.Carregar(projeto.PerfilInstrumento);
+                _finalidade = projeto.Finalidade; // sem marcar o projeto como modificado
+                _secundariasSolicitadas.Clear();
+                foreach (var nome in projeto.SecundariasCalculadas ?? new List<string>()) _secundariasSolicitadas.Add(nome);
+                _aceitesSecundarias.Clear();
+                foreach (var a in projeto.AceitesSecundarias ?? new List<AceiteSecundariaDto>())
+                {
+                    try
+                    {
+                        _aceitesSecundarias.Add(new AceiteRegistrado(a.Secundaria,
+                            new AceiteResponsavelTecnico(a.NomeResponsavel, a.Data, a.Justificativa), a.VersaoPrincipal, a.AssinaturaSecundaria));
+                    }
+                    catch (ArgumentException) { /* aceite gravado incompleto: não vale */ }
+                }
+                _decisoesExclusao.Clear();
+                foreach (var d in projeto.DecisoesExclusao ?? new List<DecisaoExclusaoDto>())
+                {
+                    // Só confirmar ou manter são decisões; texto desconhecido ou chave vazia não vale (a exclusão volta a ser perguntada).
+                    if (string.IsNullOrWhiteSpace(d.Chave)) continue;
+                    if (!Enum.TryParse<DecisaoExclusaoEnum>(d.Decisao, ignoreCase: true, out var decisao) ||
+                        decisao == DecisaoExclusaoEnum.Pendente) continue;
+                    _decisoesExclusao.Add(new DecisaoExclusaoMedicao(d.Chave, decisao, d.Usuario ?? string.Empty, d.Data));
+                }
+                RestaurarSequencias(projeto.Sequencias);
+                OnPropertyChanged(nameof(FinalidadeSelecionada));
+                OnPropertyChanged(nameof(FinalidadeAviso));
                 InvalidarResultado(); AtualizarListaEstacoes();
 
 
@@ -4795,6 +5306,26 @@ private async Task ProcessarAsync()
                 {
                     Estacoes = _estacoesEmMemoria,
                     Tolerancias = ToleranciasAtuais,
+                    PerfilInstrumento = PerfilInstrumento.PerfilInformado,
+                    Finalidade = FinalidadeSelecionada,
+                    SecundariasCalculadas = _secundariasSolicitadas.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList(),
+                    AceitesSecundarias = _aceitesSecundarias.Select(a => new AceiteSecundariaDto
+                    {
+                        Secundaria = a.Secundaria,
+                        NomeResponsavel = a.Aceite.Nome,
+                        Data = a.Aceite.Data,
+                        Justificativa = a.Aceite.Justificativa,
+                        VersaoPrincipal = a.VersaoPrincipal,
+                        AssinaturaSecundaria = a.AssinaturaSecundaria
+                    }).ToList(),
+                    DecisoesExclusao = _decisoesExclusao.Select(d => new DecisaoExclusaoDto
+                    {
+                        Chave = d.Chave,
+                        Decisao = d.Decisao.ToString(),
+                        Usuario = d.Usuario,
+                        Data = d.Data
+                    }).ToList(),
+                    Sequencias = Poligonais.Select(p => p.ParaProjeto()).ToList(),
                     PreferenciasExibicao = new PreferenciasExibicaoDTO
                     {
                         UnidadeLinear = UnidadeLinearSelecionada.ToString(),
@@ -4967,7 +5498,8 @@ private async Task ProcessarAsync()
 
                     FrequenciaCurvaMestra: _majorContourFrequency,
 
-                    AnchorElevation: _anchorElevation
+                    AnchorElevation: _anchorElevation,
+                    PoligonaisSecundarias: SecundariasDeApoioParaDesenho()
 
                 );
 
@@ -5033,7 +5565,15 @@ private async Task ProcessarAsync()
                 CotaMinima = cotaMin,
                 CotaMaxima = cotaMax,
                 UnidadeLinear = UnidadeLinearSelecionada,
-                UnidadeAngular = UnidadeAngularSelecionada
+                UnidadeAngular = UnidadeAngularSelecionada,
+                OrientacaoPartida = _resultadoAtual?.OrientacaoPartida,
+                PerfilInstrumento = PerfilInstrumento.PerfilEfetivo,
+                AngulosCombinados = _resultadoAtual?.AngulosCombinados ?? Array.Empty<AnguloCombinadoDto>(),
+                LancesRedundantes = _resultadoAtual?.LancesRedundantes ?? Array.Empty<LanceRedundanteDto>(),
+                CotasSobSuspeita = _resultadoAtual?.Irradiacoes.Count(p => p.CotaSobSuspeita) ?? 0,
+                Secundarias = ResumirSecundariasParaRelatorio(),
+                Precisao = _resultadoAtual?.PrecisaoRede,
+                PrecisaoIrradiacoes = _resultadoAtual?.PrecisaoIrradiacoes
             });
         }
 
@@ -5567,6 +6107,7 @@ private async Task ProcessarAsync()
     StaticDraftGeometry = Geometry.Empty;
 
     StaticPoligonalCompensadaGeometry = Geometry.Empty;
+    StaticPoligonaisSecundariasGeometry = Geometry.Empty;
 
     StaticPointsGeometry = Geometry.Empty;
 
@@ -6026,7 +6567,11 @@ private async Task OnRowEditEndingAsync(object? args)
 
                     PoligonalBruta = _resultadoAtual.PoligonalBruta != null ? _resultadoAtual.PoligonalBruta.ToList() : new List<PontoCoordenada>(),
 
-                    AzimuteInicial = principal?.Metadados?.AzimutePartida ?? ptPartida.AzimuteChegada,
+                    // O mesmo azimute que orientou a poligonal bruta (D8). Antes, com orientação por coordenada da ré,
+                    // os metadados traziam 0° e a conferência angular comparava contra 0°.
+                    AzimuteInicial = _resultadoAtual.OrientacaoPartida?.AzimuteGraus
+                        ?? principal?.Metadados?.AzimutePartida
+                        ?? ptPartida.AzimuteChegada,
 
                     AzimuteChegada = principal?.Metadados?.AzimuteChegada,
 

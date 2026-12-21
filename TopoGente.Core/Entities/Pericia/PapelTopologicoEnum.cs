@@ -24,6 +24,12 @@ namespace TopoGente.Core.Entities.Pericia
         IrradiacaoCadastral,
 
         /// <summary>Linha de resíduo de formatação ou leitura nula descartada pelo motor.</summary>
-        SentinelaDescartada
+        SentinelaDescartada,
+
+        /// <summary>
+        /// Estação fora da poligonal deste cálculo (vértice de uma secundária): as leituras dela só são calculadas
+        /// com a secundária aprovada (T8).
+        /// </summary>
+        EstacaoForaDoCalculo
     }
 }

@@ -7,6 +7,8 @@ namespace TopoGente.Core.Entities;
 /// DTO de transporte para desacoplar a camada de infraestrutura/exportação CAD (netDxf)
 /// dos modelos de apresentação e telas.
 /// </summary>
+/// <param name="PoligonaisSecundarias">Vértices compensados, na ordem do caminhamento, de cada secundária aprovada ou
+/// aceita pelo responsável técnico (camada própria). Os pontos já vêm em <paramref name="Irradiacoes"/>.</param>
 public record DxfExportPayload(
     IReadOnlyList<PontoCoordenada> Poligonal,
     IReadOnlyList<PontoCoordenada> Irradiacoes,
@@ -16,5 +18,6 @@ public record DxfExportPayload(
     IReadOnlyList<Breakline>? Breaklines = null,
     double EquidistanciaCurva = 1.0,
     int FrequenciaCurvaMestra = 5,
-    double AnchorElevation = 0.0
+    double AnchorElevation = 0.0,
+    IReadOnlyList<IReadOnlyList<PontoCoordenada>>? PoligonaisSecundarias = null
 );

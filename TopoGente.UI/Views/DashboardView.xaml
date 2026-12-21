@@ -271,6 +271,69 @@
 
                             <TextBlock Text="Configuração da Poligonal" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource MahApps.Brushes.ThemeForeground}" Margin="0,0,0,10"/>
 
+                            <!-- T5: poligonais achadas pela topologia da caderneta (T4) -->
+                            <GroupBox x:Name="GrupoPoligonaisDetectadas" Header="Poligonais detectadas na caderneta" Margin="0,0,0,10"
+                                      Visibility="{Binding PossuiPoligonaisDetectadas, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <StackPanel>
+                                    <ItemsControl ItemsSource="{Binding PoligonaisDetectadas}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,0,0,6">
+                                                    <TextBlock TextWrapping="Wrap">
+                                                        <Run Text="{Binding Nome, Mode=OneWay}" FontWeight="Bold"/>
+                                                        <Run Text=": "/>
+                                                        <Run Text="{Binding Sequencia, Mode=OneWay}"/>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding Detalhe}" FontSize="11" TextWrapping="Wrap" Foreground="#9CDCFE"/>
+                                                    <TextBlock Text="{Binding Situacao}" FontSize="11" TextWrapping="Wrap">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="#E6A23C"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding EhPrincipal}" Value="True">
+                                                                        <Setter Property="Foreground" Value="#4EC9B0"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding Liberada}" Value="True">
+                                                                        <Setter Property="Foreground" Value="#9CCC65"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <!-- T10: cálculo, aceite do RT e relatório da secundária -->
+                                                    <TextBlock Text="{Binding Resumo}" FontSize="10" TextWrapping="Wrap" Foreground="#9CDCFE"
+                                                               Visibility="{Binding Calculada, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                    <WrapPanel Margin="0,3,0,0">
+                                                        <Button Content="Calcular secundária" Padding="8,1" Margin="0,0,6,0" FontSize="11"
+                                                                AutomationProperties.Name="Calcular secundária"
+                                                                Command="{Binding DataContext.CalcularSecundariaCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                CommandParameter="{Binding}"
+                                                                Visibility="{Binding PodeCalcular, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                        <Button Content="Aceite do responsável técnico" Padding="8,1" Margin="0,0,6,0" FontSize="11"
+                                                                AutomationProperties.Name="Registrar aceite do responsável técnico"
+                                                                Command="{Binding DataContext.RegistrarAceiteSecundariaCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                CommandParameter="{Binding}"
+                                                                Visibility="{Binding PodeAceitar, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                        <Button Content="Relatório da secundária" Padding="8,1" FontSize="11"
+                                                                AutomationProperties.Name="Exportar relatório da secundária"
+                                                                Command="{Binding DataContext.ExportarRelatorioSecundariaCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                CommandParameter="{Binding}"
+                                                                Visibility="{Binding Calculada, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <ItemsControl ItemsSource="{Binding AvisosRedeDetectada}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding StringFormat='⚠ {0}'}" FontSize="10" TextWrapping="Wrap" Foreground="#E6A23C" Margin="0,2,0,0"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </GroupBox>
+
                             
 
                             <TextBlock Text="Tipo de Fechamento:" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}" Margin="0,0,0,2"/>
@@ -434,6 +497,7 @@
                                                         <StackPanel Visibility="{Binding PoligonalSelecionada.AzimuteInvalido, Converter={StaticResource BooleanToVisibilityConverter}}">
                                                             <TextBlock Text="{Binding PoligonalSelecionada.AzimuteMensagemErro, StringFormat='⚠ {0}'}" FontSize="10" Foreground="#F44336" TextWrapping="Wrap"/>
                                                         </StackPanel>
+                                                        <TextBlock Text="{Binding PoligonalSelecionada.OrigemAzimuteTexto, StringFormat='Origem: {0}'}" FontSize="10" Foreground="#9CDCFE" Margin="0,2,0,0"/>
                                                     </StackPanel>
                                                 </Border>
                                                 <TextBlock Text="💡 Ex: 154.3045 = 154° 30' 45&quot; (Minutos e segundos devem ser &lt; 60)" FontSize="10" Foreground="#858585"/>
@@ -466,9 +530,13 @@
 
                                                 <!-- Live Preview do Azimute Calculado -->
                                                 <Border Background="#1E1E1E" CornerRadius="3" Padding="6,4" Margin="0,2,0,4" BorderBrush="#333337" BorderThickness="1">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="Azimute Calculado (E0 → Ré): " FontSize="10" Foreground="#9CDCFE"/>
-                                                        <TextBlock Text="{Binding PoligonalSelecionada.AzimutePreview}" FontSize="11" FontWeight="Bold" Foreground="#4EC9B0"/>
+                                                    <StackPanel>
+                                                        <StackPanel Orientation="Horizontal" Visibility="{Binding PoligonalSelecionada.OrientacaoInformada, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                            <TextBlock Text="Azimute Calculado (E0 → Ré): " FontSize="10" Foreground="#9CDCFE"/>
+                                                            <TextBlock Text="{Binding PoligonalSelecionada.AzimutePreview}" FontSize="11" FontWeight="Bold" Foreground="#4EC9B0"/>
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding PoligonalSelecionada.MensagemOrientacao, StringFormat='⚠ {0}'}" FontSize="10" Foreground="#F44336" TextWrapping="Wrap"
+                                                                   Visibility="{Binding PoligonalSelecionada.OrientacaoPendente, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                                     </StackPanel>
                                                 </Border>
                                             </StackPanel>
@@ -683,6 +751,14 @@
                                         </StackPanel>
                                     </Border>
 
+                                    <!-- D13/T19: finalidade do levantamento -->
+                                    <TextBlock Text="Finalidade do levantamento:" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}" Margin="0,0,0,2"/>
+                                    <ComboBox x:Name="ComboFinalidade" ItemsSource="{Binding FinalidadesDisponiveis}"
+                                              SelectedValuePath="Key" DisplayMemberPath="Value"
+                                              SelectedValue="{Binding FinalidadeSelecionada, Mode=TwoWay}"
+                                              AutomationProperties.Name="Finalidade do levantamento" Margin="0,0,0,2"/>
+                                    <TextBlock Text="{Binding FinalidadeAviso}" FontSize="10" TextWrapping="Wrap" Foreground="#9CDCFE" Margin="0,0,0,8"/>
+
                                     <TextBlock Text="Preset Normativo:" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}" Margin="0,0,0,2"/>
                                     <ComboBox ItemsSource="{Binding PresetsToleranciaDisponiveis}" 
                                               SelectedItem="{Binding PresetToleranciaSelecionado, Mode=TwoWay}" 
@@ -771,13 +847,13 @@
 
                                             <!-- Precisão Nominal p e Constante Angular Ca -->
                                             <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,4,4">
-                                                <TextBlock Text="Precisão Instrum. p ('') [NBR 2021]:" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                <TextBlock Text="Precisão exigida p ('') [5.6.6]:" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
                                                 <TextBox Text="{Binding ToleranciaPrecisaoP, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
                                                     <TextBox.ToolTip>
                                                         <ToolTip MaxWidth="320">
                                                             <StackPanel>
-                                                                <TextBlock Text="Precisão Nominal do Instrumento (p)" FontWeight="Bold" Margin="0,0,0,4"/>
-                                                                <TextBlock Text="Precisão angular nominal da estação total (NBR 13133:2021 Tabela 4):" TextWrapping="Wrap" Margin="0,0,0,2"/>
+                                                                <TextBlock Text="Precisão exigida para a poligonal (p)" FontWeight="Bold" Margin="0,0,0,4"/>
+                                                                <TextBlock Text="Precisão angular exigida para a finalidade do trabalho (NBR 13133:2021 5.6.6). Não é a precisão do instrumento usado: essa fica em &quot;Instrumento usado em campo&quot;." TextWrapping="Wrap" Margin="0,0,0,2"/>
                                                                 <TextBlock Text="• PP: p ≤ 2'' ou 5''" TextWrapping="Wrap"/>
                                                                 <TextBlock Text="• PS: p ≤ 10''" TextWrapping="Wrap"/>
                                                                 <TextBlock Text="Fórmula: Tα = (3 · p · √n) + 10''" TextWrapping="Wrap" FontWeight="SemiBold"/>
@@ -966,6 +1042,80 @@
                                             </StackPanel>
                                         </Grid>
                                     </StackPanel>
+
+                                    <!-- INSTRUMENTO USADO EM CAMPO (D12): σ a priori do Anexo E; não altera tolerâncias -->
+                                    <Border BorderBrush="#555" BorderThickness="0,1,0,0" Margin="0,6,0,0" Padding="0,6,0,0" DataContext="{Binding PerfilInstrumento}">
+                                        <StackPanel>
+                                            <TextBlock Text="Instrumento usado em campo" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                            <ComboBox ItemsSource="{Binding Presets}" SelectedIndex="{Binding PresetIndex, Mode=TwoWay}" Margin="0,0,0,4"
+                                                      AutomationProperties.Name="Instrumento usado em campo"
+                                                      ToolTip="Classe da Tabela 2 da NBR 13133:2021 ou valores da ficha técnica. Não muda as tolerâncias: serve para os desvios-padrão a priori (Anexo E)."/>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+                                                <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,4,4">
+                                                    <TextBlock Text="Direção ('')" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                    <TextBox Text="{Binding DirecaoSegundos, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CamposDoInstrumentoEditaveis}"
+                                                             ToolTip="Desvio-padrão da direção (ISO 17123-3), como na ficha técnica."/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Row="0" Grid.Column="1" Margin="4,0,4,4">
+                                                    <TextBlock Text="Distância (mm)" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                    <TextBox Text="{Binding LinearConstanteMm, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CamposDoInstrumentoEditaveis}"
+                                                             ToolTip="Parte constante do desvio-padrão da distância (a em a + b ppm)."/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Row="0" Grid.Column="2" Margin="4,0,0,4">
+                                                    <TextBlock Text="+ ppm" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                    <TextBox Text="{Binding LinearPpm, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CamposDoInstrumentoEditaveis}"
+                                                             ToolTip="Parte proporcional do desvio-padrão da distância (b, em mm/km)."/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,4,4">
+                                                    <TextBlock Text="Compensador ('')" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                    <TextBox Text="{Binding CompensadorSegundos, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CamposDoInstrumentoEditaveis}"
+                                                             ToolTip="Precisão do compensador vertical. Sem ficha técnica, use o mesmo valor da direção."/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Row="1" Grid.Column="1" Margin="4,0,4,4">
+                                                    <TextBlock Text="Centragem estação (mm)" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                    <TextBox Text="{Binding CentragemInstrumentoMm, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CamposDoInstrumentoEditaveis}"
+                                                             ToolTip="Tripé com base nivelante e prumo óptico: 1,5 mm (NBR, exemplo E.2: 1 mm/m × 1,5 m)."/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Row="1" Grid.Column="2" Margin="4,0,0,4">
+                                                    <TextBlock Text="Centragem prisma (mm)" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}"/>
+                                                    <TextBox Text="{Binding CentragemRefletorMm, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CamposDoInstrumentoEditaveis}"
+                                                             ToolTip="Prisma em tripé com base nivelante: 1,5 mm. Prisma em bastão com bolha circular: 3,7 mm (NBR, exemplo E.2: 2,3 mm/m × 1,6 m)."/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <TextBlock Text="{Binding MensagemErro, StringFormat='⚠ {0}'}" FontSize="10" Foreground="#E57373" TextWrapping="Wrap">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding MensagemErro}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding AvisoCompatibilidade, StringFormat='⚠ {0}'}" FontSize="10" Foreground="#FFB74D" TextWrapping="Wrap">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding AvisoCompatibilidade}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Resumo, StringFormat='No relatório: {0}'}" FontSize="10" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </Border>
 
                                     <!-- CRITÉRIOS DO PROJETO: valem para qualquer norma; não são parâmetros da NBR -->
                                     <Border BorderBrush="#555" BorderThickness="0,1,0,0" Margin="0,6,0,0" Padding="0,6,0,0">
@@ -2958,15 +3108,6 @@
 
 
 
-                            <!-- Poligonal Bruta de Referência (Opacidade Suave para Comparação - Âmbar Escuro) -->
-
-                            <Path Data="{Binding StaticDraftGeometry}" Stroke="#E65100" StrokeThickness="0.20" StrokeDashArray="3 2" Opacity="0.45" Visibility="{Binding MostrarEsbocoBruto, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-
-
-
-                            <!-- Poligonal Compensada Oficial NBR 13.133 (Azul Cobalto) -->
-
-                            <Path Data="{Binding StaticPoligonalCompensadaGeometry}" Stroke="#1565C0" StrokeThickness="0.25" Visibility="{Binding MostrarPoligonalCompensada, Converter={StaticResource BooleanToVisibilityConverter}}"/>
 
 
 
@@ -2989,6 +3130,13 @@
                             <!-- Nuvem de Pontos (Verde Floresta Técnico) -->
 
                             <Path Data="{Binding StaticPointsGeometry}"        Stroke="#2E7D32" StrokeThickness="1.5" Visibility="{Binding MostrarPontos, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <!-- Poligonais por cima da nuvem de pontos, com espessura fixa em pixels (não somem entre os pontos) -->
+                            <!-- Poligonal Bruta de Referência (Opacidade Suave para Comparação - Âmbar Escuro) -->
+                            <Path Data="{Binding StaticDraftGeometry}" Stroke="#E65100" StrokeThickness="{Binding EspessuraPoligonalBruta}" StrokeDashArray="4 3" Opacity="0.8" Visibility="{Binding MostrarEsbocoBruto, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <!-- Poligonal Compensada Oficial NBR 13.133 (Azul Cobalto) -->
+                            <Path Data="{Binding StaticPoligonalCompensadaGeometry}" Stroke="#0D47A1" StrokeThickness="{Binding EspessuraPoligonalPrincipal}" Visibility="{Binding MostrarPoligonalCompensada, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <!-- Secundárias aprovadas ou aceitas: tracejado para não confundir com a principal -->
+                            <Path Data="{Binding StaticPoligonaisSecundariasGeometry}" Stroke="#00838F" StrokeThickness="{Binding EspessuraPoligonalSecundaria}" StrokeDashArray="5 2.5" Visibility="{Binding MostrarPoligonalCompensada, Converter={StaticResource BooleanToVisibilityConverter}}"/>
 
                         </Grid>
 
@@ -3020,13 +3168,12 @@
 
                             
 
-                            <!-- Poligonal Bruta de Campo (Âmbar Escuro) -->
-
-                            <Path Data="{Binding StaticDraftGeometry}" Stroke="#E65100" StrokeThickness="0.20" StrokeDashArray="3 2" Visibility="{Binding MostrarEsbocoBruto, Converter={StaticResource BooleanToVisibilityConverter}}"/>
 
                             <!-- Pontos de Campo (Verde Floresta Técnico - Camada Nuvem de Pontos) -->
 
                             <Path Data="{Binding StaticPointsGeometry}" Stroke="#2E7D32" StrokeThickness="1.5" Visibility="{Binding MostrarPontos, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <!-- Poligonal Bruta de Campo (Âmbar Escuro) -->
+                            <Path Data="{Binding StaticDraftGeometry}" Stroke="#E65100" StrokeThickness="{Binding EspessuraPoligonalBruta}" StrokeDashArray="4 3" Visibility="{Binding MostrarEsbocoBruto, Converter={StaticResource BooleanToVisibilityConverter}}"/>
 
                             <Path Data="{Binding StaticErrorVectorGeometry}" Stroke="#D32F2F" StrokeThickness="0.4" StrokeDashArray="2 2"/>
 

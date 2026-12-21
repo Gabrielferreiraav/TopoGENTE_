@@ -35,6 +35,30 @@ namespace TopoGente.Core.Entities
         public int OcorrenciaNomeRepetido { get; set; }
 
         /// <summary>
+        /// D9: a cota deste ponto vem de uma ocupação cujo desnível foi excluído dos lances (provável erro de altura
+        /// do instrumento ou do sinal). A posição não é afetada; a cota deve ser conferida antes do uso.
+        /// </summary>
+        public bool CotaSobSuspeita { get; set; }
+
+        /// <summary>
+        /// T8: poligonal de cuja estação o ponto foi irradiado ("PS-1", "PS-2"…). Null = irradiado de vértice da
+        /// poligonal principal (ou ponto de poligonal).
+        /// </summary>
+        public string? PoligonalOrigem { get; set; }
+
+        /// <summary>
+        /// Visada de ré que orientou a irradiação (a estação é <see cref="LeituraEstacaoTotal.EstacaoOcupada"/> da
+        /// <see cref="LeituraOrigem"/>). Null quando a irradiação não teve orientação por ré (sem desvio-padrão).
+        /// </summary>
+        public LeituraEstacaoTotal? LeituraReOrigem { get; set; }
+
+        /// <summary>A orientação da irradiação foi o azimute de partida do levantamento (referência, sem erro).</summary>
+        public bool OrientadaPelaPartida { get; set; }
+
+        /// <summary>NBR 13133:2021, 5.6.7: desvios-padrão das coordenadas deste ponto (mm); null = não calculados.</summary>
+        public Services.SigmaPonto? Precisao { get; set; }
+
+        /// <summary>
         /// Nome mostrado no desenho e nas exportações: o nome da caderneta, com "(2)", "(3)"… quando é outro ponto
         /// com o mesmo nome. O nome original (<see cref="Nome"/>) nunca é alterado.
         /// </summary>
@@ -44,8 +68,9 @@ namespace TopoGente.Core.Entities
         {
             get
             {
-                if (EhPontoPoligonal) return "Poligonal (Vante)";
-                return "Irradiação";
+                if (EhPontoPoligonal) return PoligonalOrigem != null ? $"Vértice da {PoligonalOrigem}" : "Poligonal (Vante)";
+                string origem = PoligonalOrigem != null ? $" da {PoligonalOrigem}" : string.Empty;
+                return CotaSobSuspeita ? $"Irradiação{origem} (cota sob suspeita)" : $"Irradiação{origem}";
             }
         }
         public override string ToString()

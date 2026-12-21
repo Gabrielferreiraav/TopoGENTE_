@@ -126,6 +126,37 @@ public class ExportadorDxfTests
     }
 
     [Fact]
+    public void ExportarDxf_Secundaria_TracoNaCamadaPropriaSemDuplicarPontos()
+    {
+        // Laço como a PS-1: M00 → A00 → A01 → M00. Os vértices da secundária já vêm entre os pontos (irradiações).
+        var m00 = new PontoCoordenada { Nome = "M00", X = 1000, Y = 2000, Z = 100, EhPontoPoligonal = true };
+        var m01 = new PontoCoordenada { Nome = "M01", X = 1050, Y = 2000, Z = 101, EhPontoPoligonal = true };
+        var a00 = new PontoCoordenada { Nome = "A00", X = 990, Y = 2040, Z = 99 };
+        var a01 = new PontoCoordenada { Nome = "A01", X = 960, Y = 2010, Z = 98 };
+        var payload = new DxfExportPayload(
+            new List<PontoCoordenada> { m00, m01 },
+            new List<PontoCoordenada> { a00, a01 },
+            PoligonaisSecundarias: new List<IReadOnlyList<PontoCoordenada>> { new List<PontoCoordenada> { m00, a00, a01, m00 } });
+        string tempPath = Path.Combine(Path.GetTempPath(), $"teste_dxf_ps_{Guid.NewGuid():N}.dxf");
+        try
+        {
+            new ExportadorDxfService().SalvarDxf(payload, tempPath);
+            var dxf = DxfDocument.Load(tempPath);
+
+            Assert.True(dxf.Layers.Contains("TOPO_POLIGONAL_SECUNDARIA"));
+            var linhasPs = dxf.Entities.Lines.Where(l => l.Layer.Name == "TOPO_POLIGONAL_SECUNDARIA").ToList();
+            Assert.Equal(3, linhasPs.Count);
+            Assert.Contains(linhasPs, l => l.StartPoint.X == 960 && l.EndPoint.X == 1000); // fecha o laço em M00
+            Assert.Single(dxf.Entities.Lines, l => l.Layer.Name == "TOPO_POLIGONAL");
+            Assert.Equal(4, dxf.Entities.Points.Count()); // M00 não é repetido por estar na secundária
+        }
+        finally
+        {
+            if (File.Exists(tempPath)) File.Delete(tempPath);
+        }
+    }
+
+    [Fact]
     public void ExportarDxf_PoligonalEIrradiacoes_DeveGerarArquivoDxfValidoComTodasEntidadesERoseta()
     {
         var p1 = new PontoCoordenada { Nome = "P1", X = 1000.000, Y = 2000.000, Z = 100.500, EhPontoPoligonal = true };

@@ -20,6 +20,11 @@ public class ResultadoLeituraArquivo
     /// Registros e linhas sentinela descartadas pelo motor durante o parsing da caderneta de campo.
     /// </summary>
     public IReadOnlyList<RegistroSentinelaDescartadaDto> SentinelasDescartadas { get; init; } = Array.Empty<RegistroSentinelaDescartadaDto>();
+
+    /// <summary>
+    /// Azimutes declarados na caderneta (comando AZ do FBK). Orientam a partida quando a ré não tem coordenada.
+    /// </summary>
+    public IReadOnlyList<AzimuteConhecido> AzimutesConhecidos { get; init; } = Array.Empty<AzimuteConhecido>();
 }
 
 /// <summary>

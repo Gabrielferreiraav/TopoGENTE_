@@ -142,11 +142,20 @@ namespace TopoGente.Core.Services
             }
 
             var secundarias = sequencias.Where(s => s != principal).ToList();
+
+            // T6: a secundária se apoia nos vértices compensados da principal; sem principal aprovada, não calcula.
+            var rede = new CalculoRedePoligonal();
+            rede.RegistrarCalculoPrincipal(resultadoPrincipal.Poligonal, resultadoPrincipal.AprovadoNorma);
+            foreach (var sec in secundarias)
+            {
+                rede.ExigirPrincipalAprovada(string.IsNullOrWhiteSpace(sec.Nome) ? "secundária" : sec.Nome);
+            }
+
             foreach (var sec in secundarias)
             {
                 if (string.IsNullOrWhiteSpace(sec.EstacaoAncoragemNome) || !pontosConhecidos.ContainsKey(sec.EstacaoAncoragemNome))
                 {
-                    throw new DadosInsuficientesException($"Ruptura Topológica: A estação de ancoragem '{sec.EstacaoAncoragemNome}' para a poligonal secundária '{sec.Nome}' não existe ou não foi compensada na poligonal principal.");
+                    throw new DadosInsuficientesException($"Caderneta inconsistente: a estação de ancoragem '{sec.EstacaoAncoragemNome}' para a poligonal secundária '{sec.Nome}' não existe ou não foi compensada na poligonal principal.");
                 }
 
                 var ancoragem = pontosConhecidos[sec.EstacaoAncoragemNome];
@@ -164,11 +173,8 @@ namespace TopoGente.Core.Services
                 }
             }
 
-            double azimuteInicialPrincipal = principal.Metadados.UsarCoordenadaRe
-                ? GeometriaTopograficaHelper.CalcularAzimutePorCoordenadas(
-                    principal.Metadados.PartidaX, principal.Metadados.PartidaY,
-                    principal.Metadados.ReX, principal.Metadados.ReY)
-                : principal.Metadados.AzimutePartida;
+            double azimuteInicialPrincipal = resultadoPrincipal.OrientacaoPartida?.AzimuteGraus
+                ?? principal.Metadados.ResolverOrientacaoPartida().AzimuteGraus;
 
             foreach (var seq in sequencias)
             {
@@ -188,6 +194,7 @@ namespace TopoGente.Core.Services
             }
 
             var irradiacoes = OrquestrarCalculoIrradiacoes(poligonaisCompensadas, todasEstacoes, pontosConhecidos, azimuteInicialPrincipal);
+            MarcarCotasSobSuspeita(irradiacoes, resultadoPrincipal.LancesRedundantes);
             ClassificadorNomesRepetidos.ClassificarEAplicar(irradiacoes, (principal.Metadados.Tolerancias ?? ParametrosTolerancia.Padrao).LimiteNomeRepetidoEfetivoMetros);
 
             return new ResultadoLevantamento
@@ -195,6 +202,10 @@ namespace TopoGente.Core.Services
                 PoligonalBruta = poligonaisBrutas,
                 Poligonal = poligonaisCompensadas,
                 Irradiacoes = irradiacoes,
+                OrientacaoPartida = resultadoPrincipal.OrientacaoPartida,
+                VersaoPrincipal = rede.VersaoPrincipal,
+                AngulosCombinados = resultadoPrincipal.AngulosCombinados,
+                LancesRedundantes = resultadoPrincipal.LancesRedundantes,
                 Alertas = resultadoPrincipal.Alertas,
                 AvisosNaoBloqueantes = resultadoPrincipal.AvisosNaoBloqueantes,
                 AprovadoNorma = resultadoPrincipal.AprovadoNorma,
@@ -246,9 +257,9 @@ namespace TopoGente.Core.Services
 
             var sequenciaEstacoes = ValidarSequenciaEstacoes(metadadosAtuais, todasEstacoes);
 
-            double azimuteInicial = metadadosAtuais.UsarCoordenadaRe
-                ? GeometriaTopograficaHelper.CalcularAzimutePorCoordenadas(metadadosAtuais.PartidaX, metadadosAtuais.PartidaY, metadadosAtuais.ReX, metadadosAtuais.ReY)
-                : metadadosAtuais.AzimutePartida;
+            // D8: sem orientação informada o cálculo é recusado aqui, para qualquer chamador (não só a tela).
+            var orientacaoPartida = metadadosAtuais.ResolverOrientacaoPartida();
+            double azimuteInicial = orientacaoPartida.AzimuteGraus;
 
             string nomePontoIncial = sequenciaEstacoes.Count > 0
                 ? sequenciaEstacoes[0]
@@ -289,12 +300,40 @@ namespace TopoGente.Core.Services
                 }
                 else
                 {
-                    throw new DadosInsuficientesException($"Ruptura Topológica: Não há visada registrada de '{estacaoDe}' para '{estacaoPara}'. Verifique a caderneta.");
+                    throw new DadosInsuficientesException($"Caderneta inconsistente: não há visada registrada de '{estacaoDe}' para '{estacaoPara}'. Verifique a caderneta.");
                 }
             }
 
             var reducoesPoligonal = CalcularReducoesPoligonal(leiturasPoligonal, todasEstacoes);
-            var poligonalBrutaLocal = CalcularMalhaBruta(pontoPartida, leiturasPoligonal, estacoesOrigem, todasEstacoes, reducoesPoligonal);
+
+            // D7/D9 (NBR 13133:2021, 3.42 e 5.2.11): ângulo medido em mais de uma série → média das séries aceitas.
+            var perfilInstrumento = metadadosAtuais.PerfilInstrumentoEfetivo;
+            var angulosCombinados = new List<AnguloCombinadoDto>();
+            var angulosAdotados = new double?[leiturasPoligonal.Count];
+            for (int i = 0; i < leiturasPoligonal.Count; i++)
+            {
+                var leitura = leiturasPoligonal[i];
+                string? nomeRe = ObterLeituraReAtiva(estacoesOrigem[i], leitura, todasEstacoes)?.PontoVisado;
+                var combinado = CombinadorSeriesAngulares.Combinar(
+                    todasEstacoes, sequenciaEstacoes[i], nomeRe ?? string.Empty, sequenciaEstacoes[i + 1], perfilInstrumento);
+                if (combinado == null) continue;
+                angulosCombinados.Add(combinado);
+                angulosAdotados[i] = combinado.AnguloAdotadoGraus;
+            }
+
+            // D9: lance medido mais de uma vez (ida, volta, séries) → distância e desnível adotados pelas medições
+            // redundantes, com a exclusão proposta pré-aplicada até o usuário decidir.
+            var lancesRedundantes = new List<LanceRedundanteDto>();
+            for (int i = 0; i < leiturasPoligonal.Count; i++)
+            {
+                var lance = AvaliadorMedicoesLance.Avaliar(
+                    todasEstacoes, sequenciaEstacoes[i], sequenciaEstacoes[i + 1], perfilInstrumento, metadadosAtuais.DecisoesExclusao);
+                if (lance == null) continue;
+                lancesRedundantes.Add(lance);
+                reducoesPoligonal[i] = (lance.DistanciaHorizontal.ValorAdotado, lance.Desnivel.ValorAdotado);
+            }
+
+            var poligonalBrutaLocal = CalcularMalhaBruta(pontoPartida, leiturasPoligonal, estacoesOrigem, todasEstacoes, reducoesPoligonal, angulosAdotados);
 
             double minX = poligonalBrutaLocal.Min(p => p.X);
             double maxX = poligonalBrutaLocal.Max(p => p.X);
@@ -406,6 +445,9 @@ namespace TopoGente.Core.Services
                 return new ResultadoLevantamento
                 {
                     PoligonalBruta = poligonalBrutaLocal,
+                    OrientacaoPartida = orientacaoPartida,
+                    AngulosCombinados = angulosCombinados,
+                    LancesRedundantes = lancesRedundantes,
                     Tolerancias = metadadosAtuais.Tolerancias ?? ParametrosTolerancia.Padrao,
                     Poligonal = poligonalBrutaLocal,
                     TipoCenario = TipoCenarioPoligonal.AbertaOrientada,
@@ -491,7 +533,22 @@ namespace TopoGente.Core.Services
                     ObterLeituraReReciproca(leitura, todasEstacoes) != null));
             }
             var avisosNaoBloqueantes = CondicoesNivelamentoTrigonometrico.Avaliar(
-                lancesNivelamento, metadadosAtuais.Tolerancias ?? ParametrosTolerancia.Padrao);
+                lancesNivelamento, metadadosAtuais.Tolerancias ?? ParametrosTolerancia.Padrao).ToList();
+            avisosNaoBloqueantes.AddRange(angulosCombinados.Where(a => a.Aviso != null).Select(a => a.Aviso!));
+            avisosNaoBloqueantes.AddRange(lancesRedundantes.SelectMany(l => l.Grandezas).Where(g => g.Aviso != null).Select(g => g.Aviso!));
+
+            // D9: a exclusão entra no cálculo já aplicada, mas a poligonal só é aprovada depois da confirmação.
+            var pendentes = lancesRedundantes
+                .SelectMany(l => l.Grandezas.Where(g => g.ExclusaoEmVigor && g.Decisao == DecisaoExclusaoEnum.Pendente)
+                    .Select(g => $"{l.De} → {l.Para} ({g.NomeGrandeza}): {g.ExclusaoProposta!.Rotulo}"))
+                .ToList();
+            bool aprovadoNorma = compensacao.AprovadoNorma && pendentes.Count == 0;
+            if (compensacao.AprovadoNorma && pendentes.Count > 0)
+            {
+                alertasLocal.Add(
+                    $"PENDENTE DE CONFIRMAÇÃO: {pendentes.Count} medição(ões) repetida(s) foram excluídas por discordarem das demais. " +
+                    "A poligonal só é aprovada depois que o usuário confirmar ou reverter cada exclusão: " + string.Join("; ", pendentes) + ".");
+            }
             alertasLocal.AddRange(avisosNaoBloqueantes);
 
             var trilha = _organizador.ConstruirTrilhaTopologica(
@@ -511,12 +568,15 @@ namespace TopoGente.Core.Services
             return new ResultadoLevantamento
             {
                 PoligonalBruta = poligonalBrutaLocal,
+                OrientacaoPartida = orientacaoPartida,
+                AngulosCombinados = angulosCombinados,
                 Tolerancias = metadadosAtuais.Tolerancias ?? ParametrosTolerancia.Padrao,
                 Poligonal = poligonalCompensadaLocal,
                 PoligonalFechada = metadadosAtuais.TipoCenario == TipoCenarioPoligonal.Fechada,
                 Alertas = alertasLocal,
                 AvisosNaoBloqueantes = avisosNaoBloqueantes,
-                AprovadoNorma = compensacao.AprovadoNorma,
+                AprovadoNorma = aprovadoNorma,
+                LancesRedundantes = lancesRedundantes,
                 ErroAngular = compensacao.ErroAngular,
                 NumeroEstacoesAngulares = compensacao.NumeroEstacoesAngulares > 0 ? compensacao.NumeroEstacoesAngulares : nEstacoesAngulares,
                 ErroLinear = compensacao.ErroLinearTotal,
@@ -567,6 +627,26 @@ namespace TopoGente.Core.Services
             }
 
             return visitante.IrradiacoesCalculadas;
+        }
+
+        /// <summary>
+        /// D9: irradiações feitas numa ocupação cujo desnível foi excluído de um lance (pendente ou confirmado) ficam
+        /// com a cota sob suspeita — a causa provável é a altura do instrumento daquela ocupação.
+        /// </summary>
+        private static void MarcarCotasSobSuspeita(IReadOnlyList<PontoCoordenada> irradiacoes, IReadOnlyList<LanceRedundanteDto> lances)
+        {
+            var leiturasSuspeitas = lances
+                .Select(l => l.Desnivel)
+                .Where(g => g.ExclusaoEmVigor && g.ExclusaoProposta?.Ocupacao != null)
+                .SelectMany(g => g.ExclusaoProposta!.Ocupacao!.Leituras)
+                .ToHashSet();
+            if (leiturasSuspeitas.Count == 0) return;
+
+            foreach (var p in irradiacoes)
+            {
+                if (p.LeituraOrigem != null && leiturasSuspeitas.Contains(p.LeituraOrigem))
+                    p.CotaSobSuspeita = true;
+            }
         }
 
         private static List<Estacao?> VincularEstacoesDeOrigem(List<Estacao> todasEstacoes, IReadOnlyList<string> sequencia)
@@ -633,11 +713,7 @@ namespace TopoGente.Core.Services
                     .Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()).ToList();
 
                 var nomePartida = seqEstacoesPrincipal.FirstOrDefault() ?? "E1";
-                double azimuteInicialPrincipal = principal.Metadados.UsarCoordenadaRe
-                    ? GeometriaTopograficaHelper.CalcularAzimutePorCoordenadas(
-                        principal.Metadados.PartidaX, principal.Metadados.PartidaY,
-                        principal.Metadados.ReX, principal.Metadados.ReY)
-                    : principal.Metadados.AzimutePartida;
+                double azimuteInicialPrincipal = principal.Metadados.ResolverOrientacaoPartida().AzimuteGraus;
 
                 var pontoPartida = new PontoCoordenada
                 {
@@ -705,11 +781,7 @@ namespace TopoGente.Core.Services
 
                     var ancoragemBruta = dicionarioBruto[sec.EstacaoAncoragemNome];
                     
-                    double azimuteInicialSec = sec.Metadados.UsarCoordenadaRe
-                        ? GeometriaTopograficaHelper.CalcularAzimutePorCoordenadas(
-                            ancoragemBruta.X, ancoragemBruta.Y,
-                            sec.Metadados.ReX, sec.Metadados.ReY)
-                        : sec.Metadados.AzimutePartida;
+                    double azimuteInicialSec = sec.Metadados.ResolverOrientacaoPartida(ancoragemBruta.X, ancoragemBruta.Y).AzimuteGraus;
 
                     var pontoPartidaSec = new PontoCoordenada
                     {
@@ -883,7 +955,8 @@ namespace TopoGente.Core.Services
             List<LeituraEstacaoTotal> leiturasPoligonal,
             IReadOnlyList<Estacao?>? estacoesOrigem = null,
             IReadOnlyList<Estacao>? todasEstacoes = null,
-            IReadOnlyList<(double DistanciaHorizontal, double Desnivel)>? reducoes = null)
+            IReadOnlyList<(double DistanciaHorizontal, double Desnivel)>? reducoes = null,
+            IReadOnlyList<double?>? angulosAdotados = null)
         {
             var poligonalBruta = new List<PontoCoordenada>
             {
@@ -906,7 +979,9 @@ namespace TopoGente.Core.Services
                 var estacaoOrigem = estacoesOrigem != null && i < estacoesOrigem.Count ? estacoesOrigem[i] : null;
                 var leituraRe = ObterLeituraReAtiva(estacaoOrigem, leitura, todasEstacoes);
                 double hzRe = leituraRe?.AnguloHorizontal ?? 0.0;
-                double anguloHorizontalLiquido = GeometriaTopograficaHelper.Normalizar360(leitura.AnguloHorizontal - hzRe);
+                double anguloHorizontalLiquido = angulosAdotados != null && i < angulosAdotados.Count && angulosAdotados[i] is double adotado
+                    ? adotado
+                    : GeometriaTopograficaHelper.Normalizar360(leitura.AnguloHorizontal - hzRe);
 
                 var (dh, dn) = reducoes != null && i < reducoes.Count
                     ? reducoes[i]

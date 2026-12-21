@@ -15,6 +15,8 @@ namespace TopoGente.Core.Interfaces
         IReadOnlyList<string> UltimosAvisos => Array.Empty<string>();
         IReadOnlyList<PontoCoordenada> UltimosPontosImportados => Array.Empty<PontoCoordenada>();
         IReadOnlyList<RegistroSentinelaDescartadaDto> UltimasSentinelasDescartadas => Array.Empty<RegistroSentinelaDescartadaDto>();
+        /// <summary>Azimutes declarados na caderneta (ex.: comando AZ do FBK), na ordem do arquivo.</summary>
+        IReadOnlyList<AzimuteConhecido> UltimosAzimutesConhecidos => Array.Empty<AzimuteConhecido>();
     }
 
     public interface ILeituraArquivoFactory

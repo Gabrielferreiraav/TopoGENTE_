@@ -31,6 +31,9 @@
                 <DataTrigger Binding="{Binding EstadoAtualMotor}" Value="{x:Static domain:EstadoMotor.ReprovadoNorma}">
                     <Setter Property="Background" Value="#B71C1C"/>
                 </DataTrigger>
+                <DataTrigger Binding="{Binding EstadoAtualMotor}" Value="{x:Static domain:EstadoMotor.PendenteConfirmacao}">
+                    <Setter Property="Background" Value="#E65100"/>
+                </DataTrigger>
             </Style.Triggers>
         </Style>
 
@@ -392,7 +395,7 @@
                 <TextBlock Text="{Binding TextoStatusBar}" FontWeight="SemiBold"/>
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
-                <TextBlock Text="{Binding EstadoAtualMotor, StringFormat='Status Geométrico: {0}'}" Margin="0,0,10,0"/>
+                <TextBlock Text="{Binding TextoSituacaoCalculo}" Margin="0,0,10,0"/>
             </StatusBarItem>
         </StatusBar>
     </Grid>

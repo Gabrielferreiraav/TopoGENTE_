@@ -1,0 +1,21 @@
+                  RAW   TRAVERSE             No RULE
+       Point        Coordinates            Coordinates             Delta
+       M01       N   7704292.0670       N   7704292.0670          0.0000
+                 E    725366.9420       E    725366.9420
+S 25.2640 W  Dist:58.5395
+       B00       N   7704239.1267       N   7704239.1267          0.0000
+                 E    725341.9580       E    725341.9580
+S 11.8599 E  Dist:106.2955
+       B01       N   7704135.1003       N   7704135.1003          0.0000
+                 E    725363.8038       E    725363.8038
+N 84.7051 E  Dist:158.5876
+       M02       N   7704149.7352       N   7704149.7352          0.0000
+                 E    725521.7147       E    725521.7147
+Elevation error : 0.0063
+Error North     : -0.0174
+Error East      : -0.0056
+Absolute error  : 0.0183
+Error Direction : S 17.6855 W
+Perimeter       : 323.4226
+Precision       : 1 in 17671.4524
+Number of sides : 3   

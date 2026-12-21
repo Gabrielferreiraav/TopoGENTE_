@@ -111,6 +111,9 @@ internal sealed class DashboardViewModelTestBuilder
 
     public SpyMessageService MessageSpy { get; } = new();
 
+    /// <summary>Diálogos da última construção (ex.: aceite do RT a devolver).</summary>
+    internal StubDialogService DialogStub { get; private set; } = null!;
+
     public DashboardViewModelTestBuilder ComCadernetaComErrosFechamento()
     {
         _nomeVirtualArquivo = "poligonal_erros_sintetica.fbk";
@@ -167,7 +170,7 @@ internal sealed class DashboardViewModelTestBuilder
             new ArquivoProjetoService(),
             new ExportarTxtService(),
             new ExportadorDxfService(),
-            new StubDialogService(_nomeVirtualArquivo, _caminhoSalvamento),
+            DialogStub = new StubDialogService(_nomeVirtualArquivo, _caminhoSalvamento),
             new InMemoryFileService(_nomeVirtualArquivo, _linhasEmMemoria),
             MessageSpy);
 
@@ -230,6 +233,16 @@ internal sealed class DashboardViewModelTestBuilder
 
         public string? SelecionarArquivoAbertura(string filtro, string titulo) => _arquivoParaAbrir;
 
+        /// <summary>Aceite que o "usuário" registra no diálogo; null = cancela.</summary>
+        public AceiteResponsavelTecnico? Aceite { get; set; }
+        public List<string> PedidosDeAceite { get; } = new();
+
+        public AceiteResponsavelTecnico? SolicitarAceiteRt(string secundaria, string resumo)
+        {
+            PedidosDeAceite.Add(secundaria);
+            return Aceite;
+        }
+
         public string? SelecionarArquivoSalvamento(string filtro, string titulo, string nomePadrao, string extensaoPadrao) =>
             _arquivoParaSalvar;
 
@@ -247,6 +260,15 @@ internal sealed class DashboardViewModelTestBuilder
         public void MostrarErro(string mensagem, string titulo) => Erros.Add((titulo, mensagem));
         public void MostrarAviso(string mensagem, string titulo) => Avisos.Add((titulo, mensagem));
         public void MostrarSucesso(string mensagem, string titulo) => Sucessos.Add((titulo, mensagem));
+
+        /// <summary>Perguntas feitas (D9) e a resposta dada a cada uma: true = Sim, false = Não, null = Cancelar.</summary>
+        public List<(string Titulo, string Mensagem)> Perguntas { get; } = new();
+        public bool? RespostaPadrao { get; set; }
+        public bool? Perguntar(string mensagem, string titulo)
+        {
+            Perguntas.Add((titulo, mensagem));
+            return RespostaPadrao;
+        }
 
         public void AssertSemErros()
         {

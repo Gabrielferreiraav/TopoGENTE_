@@ -599,7 +599,7 @@ public sealed class RichFeatureTinfourAdapter : ITerrainTriangulator, ITopograph
             int s = bl.StartVertexId, t = bl.EndVertexId;
             if (!restritas.Contains(s < t ? (s, t) : (t, s)))
                 throw new BreaklineConflictException(
-                    $"O motor de triangulação não preservou a breakline ({s} → {t}) como aresta única. " +
+                    $"A triangulação do MDT não preservou a linha de quebra ({s} → {t}) como aresta única. " +
                     "Verifique vértices coincidentes ou quase coincidentes ao longo dela.");
         }
     }

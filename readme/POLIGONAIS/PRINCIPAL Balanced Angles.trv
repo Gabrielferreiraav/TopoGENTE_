@@ -1,0 +1,27 @@
+                  RAW   TRAVERSE       No RULE - Balanced Angles
+       Point        Coordinates            Coordinates             Delta
+       M01       N   7704292.0670       N   7704292.0670          0.0000
+                 E    725366.9420       E    725366.9420
+S 47.3934 E  Dist:210.2794
+       M02       N   7704149.7135       N   7704149.7160          0.0034
+                 E    725521.7092       E    725521.7115
+N 07.1693 W  Dist:354.3388
+       M03       N   7704501.2835       N   7704501.2845          0.0091
+                 E    725477.4986       E    725477.4896
+S 48.7512 W  Dist:180.1853
+       M00       N   7704382.4884       N   7704382.4830          0.0064
+                 E    725342.0199       E    725342.0167
+S 15.4166 E  Dist:93.7979
+       M01       N   7704292.0640       N   7704292.0601          0.0046
+                 E    725366.9490       E    725366.9515
+Angular error      = -0.0000
+Angular error/set  = -0.0000 Under
+Elevation error : -0.0104
+Error North     : 0.0069
+Error East      : -0.0095
+Absolute error  : 0.0117
+Error Direction : N 53.9690 W
+Perimeter       : 838.6014
+Precision       : 1 in 71552.6741
+Number of sides : 4   
+Area            : 31663.2 sq. meters , 3.1663 Hectares

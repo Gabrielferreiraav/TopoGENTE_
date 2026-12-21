@@ -180,6 +180,7 @@ namespace TopoGente.Core.Services
                 TargetPoint = re.PontoVisado,
                 TimeStamp = re.TimeStamp,
                 EstacaoOcupada = estPartida.Nome,
+                LinhaCaderneta = re.OrdemArquivo,
                 DeltaXY = deltaXY,
                 DeltaZ = deltaZ,
                 ExcedeuDeltaXY = deltaXY > rel.ToleranciaCheckDeltaXY,

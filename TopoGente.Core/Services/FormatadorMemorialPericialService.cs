@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using TopoGente.Core.Utilities;
 using TopoGente.Core.Entities.Pericia;
 using TopoGente.Core.Interfaces;
 
@@ -137,13 +138,25 @@ namespace TopoGente.Core.Services
             sb.AppendLine("| N° | De → Para      | Ré      | AH           | Z            | DI (m)   | AI (m) | AP (m) | DH (m)   | DN (m)   | Az (vante)   |");
             sb.AppendLine(borda1);
 
+            bool algumAdotado = false;
             foreach (var l in lances.Lances)
             {
                 string dePara = Truncar($"{l.EstacaoOrigem} → {l.EstacaoVante}", 14);
-                sb.AppendLine($"| {l.OrdemLance,2} | {dePara,-14} | {Truncar(l.PontoRe, 7),-7} | {FormatarGms(l.AnguloHzGraus),12} | {FormatarGms(l.AnguloVGraus),12} | {F(l.DistanciaInclinada, 4),8} | {F(l.AlturaInstrumento, 3),6} | {F(l.AlturaAlvo, 3),6} | {F(l.DistanciaHorizontal, 4),8} | {FS(l.DeltaZ, 4),8} | {FormatarGms(l.AzimuteVanteGraus),12} |");
+                // DH/DN adotados (média de séries/medições, D9) não saem de DI e Z desta linha: marca a linha.
+                bool adotado = Math.Abs(l.DistanciaHorizontal - GeometriaTopograficaHelper.CalcularDistanciaHorizontal(l.DistanciaInclinada, l.AnguloVGraus)) > 0.0005 ||
+                               Math.Abs(l.DeltaZ - GeometriaTopograficaHelper.CalcularDesnivel(l.DistanciaInclinada, l.AnguloVGraus, l.AlturaInstrumento, l.AlturaAlvo)) > 0.0005;
+                algumAdotado |= adotado;
+                string numero = adotado ? $"{l.OrdemLance}*" : l.OrdemLance.ToString(CultureInfo.InvariantCulture);
+                sb.AppendLine($"| {numero,2} | {dePara,-14} | {Truncar(l.PontoRe, 7),-7} | {FormatarGms(l.AnguloHzGraus),12} | {FormatarGms(l.AnguloVGraus),12} | {F(l.DistanciaInclinada, 4),8} | {F(l.AlturaInstrumento, 3),6} | {F(l.AlturaAlvo, 3),6} | {F(l.DistanciaHorizontal, 4),8} | {FS(l.DeltaZ, 4),8} | {FormatarGms(l.AzimuteVanteGraus),12} |");
             }
 
             sb.AppendLine(borda1);
+            if (algumAdotado)
+            {
+                sb.AppendLine("* Lance com medições repetidas: DH e DN são os valores adotados (média das medições do lance — ver");
+                sb.AppendLine("  MEDIÇÕES REDUNDANTES DOS LANCES); AH, Z e DI mostram a 1ª medição de campo, por isso DH ≠ DI · sen Z");
+                sb.AppendLine("  nessa linha. O Az (vante) usa o ângulo adotado (média das séries — ver SÉRIES REPETIDAS), não o AH mostrado.");
+            }
             sb.AppendLine($"Perímetro (soma das DH): {F(lances.PerimetroTotal, 3)} m");
             sb.AppendLine();
 
@@ -297,6 +310,7 @@ namespace TopoGente.Core.Services
             PapelTopologicoEnum.PontoHomologoCheck => "Ponto de controle",
             PapelTopologicoEnum.IrradiacaoCadastral => "Irradiação",
             PapelTopologicoEnum.SentinelaDescartada => "Linha ignorada",
+            PapelTopologicoEnum.EstacaoForaDoCalculo => "Estação de secundária",
             _ => papel.ToString()
         };
 

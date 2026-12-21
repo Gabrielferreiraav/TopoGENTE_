@@ -168,6 +168,7 @@ namespace TopoGente.Test
             var metadados = new MetadadosCenario
             {
                 TipoCenario = TipoCenarioPoligonal.Fechada,
+                AzimutePartida = 0.0, // sistema local declarado: sem orientação o motor recusa o cálculo (D8)
                 SequenciaEstacoesSelecionadas = new List<string> { "E1", "P1", "P2", "E1" }
             };
 
