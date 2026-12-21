@@ -414,6 +414,22 @@ public Geometry StaticDraftGeometry
 
 private Geometry _staticPoligonalCompensadaGeometry = Geometry.Empty;
 
+private Geometry _staticPoligonaisSecundariasGeometry = Geometry.Empty;
+/// <summary>Traço das secundárias aprovadas ou aceitas pelo responsável técnico (as mesmas cujos pontos entram no levantamento).</summary>
+public Geometry StaticPoligonaisSecundariasGeometry
+{
+    get => _staticPoligonaisSecundariasGeometry;
+    private set => SetProperty(ref _staticPoligonaisSecundariasGeometry, value);
+}
+
+/// <summary>Vértices compensados, na ordem do caminhamento, de cada secundária que serve de apoio.</summary>
+public IReadOnlyList<IReadOnlyList<PontoCoordenada>> SecundariasDeApoioParaDesenho() =>
+    _secundariasCalculadas.Values
+        .Where(c => _calculoRede.SecundariaServeDeApoio(c.Detectada.Nome) && c.Resultado.PontosCompensados.Count >= 2)
+        .OrderBy(c => c.Detectada.Nome, StringComparer.OrdinalIgnoreCase)
+        .Select(c => c.Resultado.PontosCompensados)
+        .ToList();
+
 
 
 public Geometry StaticPoligonalCompensadaGeometry
@@ -1665,7 +1681,32 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
 
 
-        public Matrix CameraMatrix { get => _cameraMatrix; set => SetProperty(ref _cameraMatrix, value); }
+        public Matrix CameraMatrix
+        {
+            get => _cameraMatrix;
+            set
+            {
+                if (!SetProperty(ref _cameraMatrix, value)) return;
+                OnPropertyChanged(nameof(EspessuraPoligonalPrincipal));
+                OnPropertyChanged(nameof(EspessuraPoligonalSecundaria));
+                OnPropertyChanged(nameof(EspessuraPoligonalBruta));
+            }
+        }
+
+        /// <summary>
+        /// O desenho inteiro passa pela <see cref="CameraMatrix"/>, então a espessura de um traço está em metros do terreno:
+        /// um valor fixo some com o levantamento inteiro na tela e engorda demais com zoom. Estas espessuras valem sempre
+        /// os mesmos pixels na tela (o tracejado acompanha, porque é medido em espessuras).
+        /// </summary>
+        public static double EspessuraNaTela(Matrix camera, double pixels)
+        {
+            double escala = Math.Sqrt(Math.Abs(camera.M11 * camera.M22 - camera.M12 * camera.M21));
+            return escala > 1e-12 && double.IsFinite(escala) ? pixels / escala : pixels;
+        }
+
+        public double EspessuraPoligonalPrincipal => EspessuraNaTela(_cameraMatrix, 2.5);
+        public double EspessuraPoligonalSecundaria => EspessuraNaTela(_cameraMatrix, 2.0);
+        public double EspessuraPoligonalBruta => EspessuraNaTela(_cameraMatrix, 1.5);
 
 
 
@@ -4602,6 +4643,26 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
                 StaticPoligonalCompensadaGeometry = Geometry.Empty;
 
             }
+            var secundariasDesenho = SecundariasDeApoioParaDesenho();
+            if (secundariasDesenho.Count > 0)
+            {
+                var secGeom = new StreamGeometry();
+                using (var ctx = secGeom.Open())
+                {
+                    foreach (var ps in secundariasDesenho)
+                    {
+                        ctx.BeginFigure(new System.Windows.Point(ps[0].X - _originX, ps[0].Y - _originY), false, false);
+                        for (int i = 1; i < ps.Count; i++)
+                            ctx.LineTo(new System.Windows.Point(ps[i].X - _originX, ps[i].Y - _originY), true, false);
+                    }
+                }
+                secGeom.Freeze();
+                StaticPoligonaisSecundariasGeometry = secGeom;
+            }
+            else
+            {
+                StaticPoligonaisSecundariasGeometry = Geometry.Empty;
+            }
 
 
 
@@ -5391,7 +5452,8 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
 
                     FrequenciaCurvaMestra: _majorContourFrequency,
 
-                    AnchorElevation: _anchorElevation
+                    AnchorElevation: _anchorElevation,
+                    PoligonaisSecundarias: SecundariasDeApoioParaDesenho()
 
                 );
 
@@ -5997,6 +6059,7 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
     StaticDraftGeometry = Geometry.Empty;
 
     StaticPoligonalCompensadaGeometry = Geometry.Empty;
+    StaticPoligonaisSecundariasGeometry = Geometry.Empty;
 
     StaticPointsGeometry = Geometry.Empty;
 

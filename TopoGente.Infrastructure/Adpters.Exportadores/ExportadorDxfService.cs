@@ -68,6 +68,24 @@ public class ExportadorDxfService : IExportadorDxfService
             }
         }
 
+        // 2b. Poligonais secundárias aprovadas ou aceitas: só o traço; os vértices já estão entre os pontos.
+        if (payload.PoligonaisSecundarias is { Count: > 0 } secundarias)
+        {
+            var layerSec = ObterOuCriarCamada(doc, "TOPO_POLIGONAL_SECUNDARIA", AciColor.Blue);
+            foreach (var ps in secundarias)
+            {
+                for (int i = 0; i + 1 < ps.Count; i++)
+                {
+                    doc.Entities.Add(new Line(
+                        new Vector3(ps[i].X, ps[i].Y, ps[i].Z),
+                        new Vector3(ps[i + 1].X, ps[i + 1].Y, ps[i + 1].Z))
+                    {
+                        Layer = layerSec
+                    });
+                }
+            }
+        }
+
         // 3. Pontos e Rótulos Radiais (Roseta Divergente)
         var todosPontos = new List<PontoCoordenada>();
         if (temPoligonal) todosPontos.AddRange(payload.Poligonal!);

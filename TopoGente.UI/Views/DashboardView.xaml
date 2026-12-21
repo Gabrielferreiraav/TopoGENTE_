@@ -3108,15 +3108,6 @@
 
 
 
-                            <!-- Poligonal Bruta de Referência (Opacidade Suave para Comparação - Âmbar Escuro) -->
-
-                            <Path Data="{Binding StaticDraftGeometry}" Stroke="#E65100" StrokeThickness="0.20" StrokeDashArray="3 2" Opacity="0.45" Visibility="{Binding MostrarEsbocoBruto, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-
-
-
-                            <!-- Poligonal Compensada Oficial NBR 13.133 (Azul Cobalto) -->
-
-                            <Path Data="{Binding StaticPoligonalCompensadaGeometry}" Stroke="#1565C0" StrokeThickness="0.25" Visibility="{Binding MostrarPoligonalCompensada, Converter={StaticResource BooleanToVisibilityConverter}}"/>
 
 
 
@@ -3139,6 +3130,13 @@
                             <!-- Nuvem de Pontos (Verde Floresta Técnico) -->
 
                             <Path Data="{Binding StaticPointsGeometry}"        Stroke="#2E7D32" StrokeThickness="1.5" Visibility="{Binding MostrarPontos, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <!-- Poligonais por cima da nuvem de pontos, com espessura fixa em pixels (não somem entre os pontos) -->
+                            <!-- Poligonal Bruta de Referência (Opacidade Suave para Comparação - Âmbar Escuro) -->
+                            <Path Data="{Binding StaticDraftGeometry}" Stroke="#E65100" StrokeThickness="{Binding EspessuraPoligonalBruta}" StrokeDashArray="4 3" Opacity="0.8" Visibility="{Binding MostrarEsbocoBruto, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <!-- Poligonal Compensada Oficial NBR 13.133 (Azul Cobalto) -->
+                            <Path Data="{Binding StaticPoligonalCompensadaGeometry}" Stroke="#0D47A1" StrokeThickness="{Binding EspessuraPoligonalPrincipal}" Visibility="{Binding MostrarPoligonalCompensada, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <!-- Secundárias aprovadas ou aceitas: tracejado para não confundir com a principal -->
+                            <Path Data="{Binding StaticPoligonaisSecundariasGeometry}" Stroke="#00838F" StrokeThickness="{Binding EspessuraPoligonalSecundaria}" StrokeDashArray="5 2.5" Visibility="{Binding MostrarPoligonalCompensada, Converter={StaticResource BooleanToVisibilityConverter}}"/>
 
                         </Grid>
 
@@ -3170,13 +3168,12 @@
 
                             
 
-                            <!-- Poligonal Bruta de Campo (Âmbar Escuro) -->
-
-                            <Path Data="{Binding StaticDraftGeometry}" Stroke="#E65100" StrokeThickness="0.20" StrokeDashArray="3 2" Visibility="{Binding MostrarEsbocoBruto, Converter={StaticResource BooleanToVisibilityConverter}}"/>
 
                             <!-- Pontos de Campo (Verde Floresta Técnico - Camada Nuvem de Pontos) -->
 
                             <Path Data="{Binding StaticPointsGeometry}" Stroke="#2E7D32" StrokeThickness="1.5" Visibility="{Binding MostrarPontos, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <!-- Poligonal Bruta de Campo (Âmbar Escuro) -->
+                            <Path Data="{Binding StaticDraftGeometry}" Stroke="#E65100" StrokeThickness="{Binding EspessuraPoligonalBruta}" StrokeDashArray="4 3" Visibility="{Binding MostrarEsbocoBruto, Converter={StaticResource BooleanToVisibilityConverter}}"/>
 
                             <Path Data="{Binding StaticErrorVectorGeometry}" Stroke="#D32F2F" StrokeThickness="0.4" StrokeDashArray="2 2"/>
 

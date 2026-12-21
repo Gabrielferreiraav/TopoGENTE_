@@ -102,6 +102,8 @@ public sealed class DashboardSecundariasE2ETests
         Assert.True(ps1.PodeAceitar);
         Assert.Contains("irradiações não calculadas", ps1.Resumo);
         Assert.Equal(905, vm.TotalPontos);
+        Assert.Empty(vm.SecundariasDeApoioParaDesenho()); // pendente: sem traço no desenho
+        Assert.True(vm.StaticPoligonaisSecundariasGeometry.IsEmpty());
 
         // Aceite do RT: a PS-1 vira apoio; A00 provisório sai, entram A00/A01/A02 compensados e 352 irradiações.
         builder.DialogStub.Aceite = Aceite;
@@ -112,12 +114,17 @@ public sealed class DashboardSecundariasE2ETests
         Assert.False(ps1.PodeAceitar);
         Assert.Contains("352 irradiações calculadas", ps1.Resumo);
         Assert.Equal(905 - 1 + 3 + 352, vm.TotalPontos);
+        // Aceita: o traço da PS-1 aparece (laço M00 → A00 → A01 → A02 → M00), tracejado, ao lado da principal.
+        var tracoPs1 = Assert.Single(vm.SecundariasDeApoioParaDesenho());
+        Assert.Equal(new[] { "M00", "A00", "A01", "A02", "M00" }, tracoPs1.Select(p => p.Nome));
+        Assert.False(vm.StaticPoligonaisSecundariasGeometry.IsEmpty());
 
         // PS-2: mesmo caminho; B00 provisório sai, entram B00/B01 e 198 irradiações (550 no total das PS).
         await vm.CalcularSecundariaCommand.ExecuteAsync(Item(vm, "PS-2"));
         await vm.RegistrarAceiteSecundariaCommand.ExecuteAsync(Item(vm, "PS-2"));
         Assert.StartsWith("Aceita pelo responsável técnico", Item(vm, "PS-2").Situacao);
         Assert.Equal(905 - 2 + 5 + 550, vm.TotalPontos);
+        Assert.Equal(new[] { "M01", "B00", "B01", "M02" }, vm.SecundariasDeApoioParaDesenho()[1].Select(p => p.Nome));
         builder.MessageSpy.AssertSemErros();
 
         // Relatório da PS (T9) com o que a tela calculou.
