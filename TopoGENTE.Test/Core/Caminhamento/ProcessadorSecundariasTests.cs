@@ -115,6 +115,31 @@ namespace TopoGente.Test
         }
 
         [Fact]
+        public void Memoria_ListaAsSecundariasAplicadas()
+        {
+            var resultado = new ResultadoLevantamento
+            {
+                Poligonal = new[] { new PontoCoordenada { Nome = "M00", EhPontoPoligonal = true } },
+                Irradiacoes = new[] { new PontoCoordenada { Nome = "A00" } }
+            };
+            resultado.AplicarSecundarias(
+                new[] { new PontoCoordenada { Nome = "A00", EhPontoPoligonal = true, PoligonalOrigem = "PS-1" } },
+                new[] { new PontoCoordenada { Nome = "500", PoligonalOrigem = "PS-1" }, new PontoCoordenada { Nome = "501", PoligonalOrigem = "PS-1" } });
+            var caminho = Path.Combine(Path.GetTempPath(), $"t10_mem_{Guid.NewGuid():N}.txt");
+            try
+            {
+                new TopoGente.Infrastructure.Adapters.Exportadores.ExportarTxtService().ExportarMemoriaCalculo(resultado, caminho);
+                var texto = File.ReadAllText(caminho);
+                Assert.Contains("POLIGONAIS SECUNDARIAS (vertices e irradiacoes na lista de pontos; relatorio proprio de cada uma) :", texto);
+                Assert.Contains("PS-1 : 1 vertices compensados, 2 irradiacoes", texto);
+            }
+            finally
+            {
+                if (File.Exists(caminho)) File.Delete(caminho);
+            }
+        }
+
+        [Fact]
         public void Projeto_GravaEReleSecundariasEAceites()
         {
             var caminho = Path.Combine(Path.GetTempPath(), $"t10_{Guid.NewGuid():N}.topogente");

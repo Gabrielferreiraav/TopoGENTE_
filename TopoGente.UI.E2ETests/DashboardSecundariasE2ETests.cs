@@ -31,9 +31,11 @@ public sealed class DashboardSecundariasE2ETests
         throw new FileNotFoundException(nome);
     }
 
-    private static async Task<(DashboardViewModel Vm, DashboardViewModelTestBuilder Builder)> PpAprovada()
+    private static async Task<(DashboardViewModel Vm, DashboardViewModelTestBuilder Builder)> PpAprovada(string? salvarEm = null)
     {
-        var builder = new DashboardViewModelTestBuilder().ComCadernetaEmMemoria("cadernetadecampo.FBK", File.ReadAllLines(ResolverReadme("cadernetadecampo.FBK")));
+        var builder = new DashboardViewModelTestBuilder();
+        if (salvarEm != null) builder.ComArquivoSalvamento(salvarEm);
+        builder.ComCadernetaEmMemoria("cadernetadecampo.FBK", File.ReadAllLines(ResolverReadme("cadernetadecampo.FBK")));
         var vm = builder.Build();
         await ((AsyncRelayCommand)vm.ImportarCadernetaCommand).ExecuteAsync(null);
         builder.MessageSpy.RespostaPadrao = true; // confirma as exclusões D9: PP aprovada
@@ -47,7 +49,8 @@ public sealed class DashboardSecundariasE2ETests
     [Fact]
     public async Task FluxoPpPs1Ps2_CalculaAceitaEJuntaOsPontos()
     {
-        var (vm, builder) = await PpAprovada();
+        var relatorioPp = Path.Combine(Path.GetTempPath(), $"t10_pp_{Guid.NewGuid():N}.txt");
+        var (vm, builder) = await PpAprovada(relatorioPp);
         Assert.Equal(905, vm.TotalPontos);
         Assert.True(Item(vm, "PS-1").PodeCalcular);
 
@@ -88,6 +91,25 @@ public sealed class DashboardSecundariasE2ETests
         Assert.StartsWith("Aceita pelo responsável técnico", Item(vm, "PS-1").Situacao);
         Assert.Equal(905 - 2 + 5 + 550, vm.TotalPontos);
         Assert.Single(builder.DialogStub.PedidosDeAceite, n => n == "PS-1");
+
+        // Relatório da PP: bloco das secundárias com o estado e os pontos de cada uma.
+        try
+        {
+            vm.ExportarRelatorioQaCommand.Execute(null);
+            var pp = File.ReadAllText(relatorioPp);
+            Assert.Contains("POLIGONAIS SECUNDÁRIAS (apoiadas nesta poligonal; cada uma tem relatório próprio)", pp);
+            Assert.Contains("  PS-1 (M00 → A00 → A01 → A02 → M00): Aceita pelo responsável técnico (Eng. Fulano de Tal", pp);
+            Assert.Contains("    No levantamento: 3 vértice(s) compensado(s) e 352 irradiação(ões) das estações dela.", pp);
+            Assert.Contains("    No levantamento: 2 vértice(s) compensado(s) e 198 irradiação(ões) das estações dela.", pp);
+            // 905 − A00 e B00 provisórios = 903 da PP; 5 vértices + 550 irradiações das PS = 555; total 1458.
+            Assert.Contains("  Pontos do levantamento: 903 da principal e 555 das secundárias; os vértices delas", pp);
+            Assert.Contains("aceita pelo RT (ver POLIGONAIS SECUNDÁRIAS).", pp); // tabela 1.1, texto quebrado na célula
+            Assert.DoesNotContain("só são calculadas com a secundária aprovada", pp);
+        }
+        finally
+        {
+            if (File.Exists(relatorioPp)) File.Delete(relatorioPp);
+        }
     }
 
     [Fact]
@@ -101,6 +123,29 @@ public sealed class DashboardSecundariasE2ETests
 
         Assert.Equal("Não conforme ao 5.6.5 a) — pendente de aceite do RT", Item(vm, "PS-2").Situacao);
         Assert.Equal(905, vm.TotalPontos);
+    }
+
+    [Fact]
+    public async Task RelatorioPp_PsNaoCalculadaEPendente()
+    {
+        var relatorioPp = Path.Combine(Path.GetTempPath(), $"t10_pp_{Guid.NewGuid():N}.txt");
+        try
+        {
+            var (vm, _) = await PpAprovada(relatorioPp);
+            await vm.CalcularSecundariaCommand.ExecuteAsync(Item(vm, "PS-1"));
+
+            vm.ExportarRelatorioQaCommand.Execute(null);
+            var pp = File.ReadAllText(relatorioPp);
+
+            Assert.Contains("  PS-1 (M00 → A00 → A01 → A02 → M00): Não conforme ao 5.6.5 a) — pendente de aceite do RT", pp);
+            Assert.Contains("  PS-2 (M01 → B00 → B01 → M02): não calculada — Secundária apoiada na PP: liberada (PP aprovada).", pp);
+            Assert.Contains("    Nenhum ponto dela no levantamento: as irradiações das estações dela não foram calculadas.", pp);
+            Assert.DoesNotContain("da principal e", pp);
+        }
+        finally
+        {
+            if (File.Exists(relatorioPp)) File.Delete(relatorioPp);
+        }
     }
 
     [Fact]

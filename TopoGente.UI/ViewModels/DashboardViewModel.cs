@@ -2456,6 +2456,22 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
             }
         }
 
+        /// <summary>T10: uma linha por PS detectada para o relatório da PP.</summary>
+        private IReadOnlyList<ResumoSecundariaRelatorio> ResumirSecundariasParaRelatorio()
+        {
+            var lista = new List<ResumoSecundariaRelatorio>();
+            foreach (var item in PoligonaisDetectadas.Where(p => !p.EhPrincipal))
+            {
+                var pontos = _resultadoAtual?.Irradiacoes.Where(p => string.Equals(p.PoligonalOrigem, item.Nome, StringComparison.OrdinalIgnoreCase)).ToList()
+                             ?? new List<PontoCoordenada>();
+                lista.Add(new ResumoSecundariaRelatorio(item.Nome, item.Sequencia,
+                    item.Calculo?.Conformidade.Rotulo ?? $"não calculada — {item.Situacao}",
+                    item.Calculada ? item.Resumo : null,
+                    pontos.Count(p => p.EhPontoPoligonal), pontos.Count(p => !p.EhPontoPoligonal)));
+            }
+            return lista;
+        }
+
         /// <summary>Texto do relatório da PS (T9), montado por <see cref="FormatadorRelatorioSecundaria"/>.</summary>
         public string MontarTextoRelatorioSecundaria(SecundariaCalculada calc) =>
             FormatadorRelatorioSecundaria.Formatar(new DadosRelatorioSecundaria
@@ -5390,7 +5406,8 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
                 PerfilInstrumento = PerfilInstrumento.PerfilEfetivo,
                 AngulosCombinados = _resultadoAtual?.AngulosCombinados ?? Array.Empty<AnguloCombinadoDto>(),
                 LancesRedundantes = _resultadoAtual?.LancesRedundantes ?? Array.Empty<LanceRedundanteDto>(),
-                CotasSobSuspeita = _resultadoAtual?.Irradiacoes.Count(p => p.CotaSobSuspeita) ?? 0
+                CotasSobSuspeita = _resultadoAtual?.Irradiacoes.Count(p => p.CotaSobSuspeita) ?? 0,
+                Secundarias = ResumirSecundariasParaRelatorio()
             });
         }
 

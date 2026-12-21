@@ -55,7 +55,15 @@ public sealed record DadosRelatorioPoligonal
 
     /// <summary>Instrumento usado em campo (D12); null = não informado (o relatório mostra o nominal da classe).</summary>
     public PerfilInstrumento? PerfilInstrumento { get; init; }
+
+    /// <summary>T10: situação de cada PS detectada (calculada ou não) e quantos pontos dela entraram no levantamento.</summary>
+    public IReadOnlyList<ResumoSecundariaRelatorio> Secundarias { get; init; } = Array.Empty<ResumoSecundariaRelatorio>();
 }
+
+/// <summary>Uma linha do bloco POLIGONAIS SECUNDÁRIAS do relatório da PP.</summary>
+/// <param name="Situacao">Rótulo de conformidade (calculada) ou o motivo de não estar calculada.</param>
+/// <param name="Fechamento">Erros de fechamento da PS calculada; null se não calculada.</param>
+public sealed record ResumoSecundariaRelatorio(string Nome, string Sequencia, string Situacao, string? Fechamento, int Vertices, int Irradiacoes);
 
 /// <summary>Falha ao gerar o MDT. <paramref name="ErroInterno"/>: exceção inesperada do programa, não uma regra do terreno.</summary>
 public sealed record FalhaGeracaoMdt(bool ErroInterno, string Mensagem);
@@ -240,6 +248,27 @@ public sealed class FormatadorRelatorioPoligonal
                 : $"n = {rel.NumeroEstacoesAngulares} ângulos medidos");
         }
         if (partes.Count > 0) sb.AppendLine($"  ({string.Join("; ", partes)})");
+        sb.AppendLine();
+        FormatarSecundarias(sb, dados);
+    }
+
+    /// <summary>T10: o que aconteceu com cada PS e quantos pontos dela estão no levantamento (cada PS tem relatório próprio).</summary>
+    private static void FormatarSecundarias(StringBuilder sb, DadosRelatorioPoligonal dados)
+    {
+        if (dados.Secundarias.Count == 0) return;
+        sb.AppendLine("POLIGONAIS SECUNDÁRIAS (apoiadas nesta poligonal; cada uma tem relatório próprio)");
+        foreach (var ps in dados.Secundarias)
+        {
+            sb.AppendLine($"  {ps.Nome} ({ps.Sequencia}): {ps.Situacao}");
+            if (ps.Fechamento != null) sb.AppendLine($"    {ps.Fechamento}");
+            sb.AppendLine(ps.Vertices + ps.Irradiacoes > 0
+                ? $"    No levantamento: {ps.Vertices} vértice(s) compensado(s) e {ps.Irradiacoes} irradiação(ões) das estações dela."
+                : "    Nenhum ponto dela no levantamento: as irradiações das estações dela não foram calculadas.");
+        }
+        int pontosPs = dados.Secundarias.Sum(p => p.Vertices + p.Irradiacoes);
+        if (pontosPs > 0)
+            sb.AppendLine($"  Pontos do levantamento: {dados.TotalPontos - pontosPs} da principal e {pontosPs} das secundárias; os vértices delas");
+            sb.AppendLine("  substituem os mesmos pontos irradiados da principal como provisórios.");
         sb.AppendLine();
     }
 

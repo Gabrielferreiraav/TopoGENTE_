@@ -70,6 +70,19 @@ namespace TopoGente.Infrastructure.Adapters.Exportadores
             writer.WriteLine();
         }
 
+        /// <summary>T10: PS cujos vértices e irradiações estão na lista de pontos (cada PS tem relatório próprio).</summary>
+        internal static void EscreverSecundarias(TextWriter writer, ResultadoLevantamento resultado)
+        {
+            if (resultado.SecundariasAplicadas.Count == 0) return;
+            writer.WriteLine("POLIGONAIS SECUNDARIAS (vertices e irradiacoes na lista de pontos; relatorio proprio de cada uma) : ");
+            foreach (var ps in resultado.SecundariasAplicadas)
+            {
+                var pontos = resultado.Irradiacoes.Where(p => string.Equals(p.PoligonalOrigem, ps, StringComparison.OrdinalIgnoreCase)).ToList();
+                writer.WriteLine($"{ps} : {pontos.Count(p => p.EhPontoPoligonal)} vertices compensados, {pontos.Count(p => !p.EhPontoPoligonal)} irradiacoes");
+            }
+            writer.WriteLine();
+        }
+
         public void ExportarMemoriaCalculo(ResultadoLevantamento resultado, string caminhoArquivo)
         {
             var ic = CultureInfo.InvariantCulture;
@@ -97,6 +110,7 @@ namespace TopoGente.Infrastructure.Adapters.Exportadores
             writer.WriteLine($"Precisao Relativa : 1:{precisao}\n");
 
             EscreverMedicoesExcluidas(writer, resultado, ic);
+            EscreverSecundarias(writer, resultado);
 
             writer.WriteLine("COORDENADAS FINAIS (POLIGONAL )  :  ");
             writer.WriteLine("Nome Ponto;X (E) ;Y (N) ;Z (Cota);Azimute Chegada");
