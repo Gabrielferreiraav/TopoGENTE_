@@ -8,8 +8,16 @@ namespace TopoGente.Core.Services;
 
 /// <summary>Observações de um lance da poligonal apoiada: ângulo na estação De (ré → vante), DH e DN.</summary>
 /// <param name="AnguloHorizontalGraus">Ângulo horário medido em De, da ré (estação anterior) para Para.</param>
-/// <param name="Origem">De onde veio o valor (ex.: "média de 2 séries", "média de 2 medições (D9)", "vante única").</param>
-public sealed record ObservacaoLance(string De, string Para, double AnguloHorizontalGraus, double DistanciaHorizontalM, double DesnivelM, string Origem);
+/// <param name="Origem">De onde veio o valor (ex.: "média de 2 séries", "média de 2 medições", "vante única").</param>
+/// <param name="Precisao">Desvios-padrão a priori dos valores adotados (Anexo E); null quando não calculados.</param>
+public sealed record ObservacaoLance(string De, string Para, double AnguloHorizontalGraus, double DistanciaHorizontalM, double DesnivelM, string Origem,
+    PrecisaoObservacao? Precisao = null);
+
+/// <summary>
+/// Desvios-padrão a priori (NBR 13133:2021, Anexo E) dos valores adotados de um lance: ângulo na estação De, DH e DN.
+/// Média de m medições independentes (ocupações diferentes): σ = √(Σσᵢ²)/m.
+/// </summary>
+public sealed record PrecisaoObservacao(double SigmaAnguloSegundos, double SigmaDistanciaHorizontalMm, double SigmaDesnivelMm);
 
 /// <summary>Ângulo medido na chegada, da última estação para um ponto conhecido: dá o fechamento angular.</summary>
 public sealed record OrientacaoNaChegada(double AnguloHorizontalGraus, PontoCoordenada PontoOrientacao);

@@ -2523,6 +2523,27 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
             return lista;
         }
 
+        /// <summary>
+        /// NBR 13133:2021, 5.6.7: desvios-padrão dos vértices da principal e das secundárias calculadas (Anexos E, F e L).
+        /// Falha inesperada vira aviso no relatório: não pode derrubar o cálculo.
+        /// </summary>
+        /// <summary>Desvios-padrão dos vértices do último cálculo (null antes de calcular).</summary>
+        public ResultadoPrecisaoRede? PrecisaoRede => _resultadoAtual?.PrecisaoRede;
+
+        private ResultadoPrecisaoRede? CalcularPrecisaoRede(ResultadoLevantamento resultado)
+        {
+            if (RedeDetectada == null || resultado.Poligonal.Count < 2 || Poligonais.Count == 0) return null;
+            try
+            {
+                return PrecisaoRedePoligonal.Calcular(RedeDetectada, Poligonais[0].Estacoes.ToList(), _estacoesEmMemoria, resultado.Poligonal,
+                    _secundariasCalculadas.Values.Select(c => (c.Detectada, c.Resultado)), PerfilInstrumento.PerfilEfetivo, _decisoesExclusao.ToList());
+            }
+            catch (Exception ex)
+            {
+                return new ResultadoPrecisaoRede { Avisos = new[] { $"Precisão dos vértices não calculada: {ex.Message}" } };
+            }
+        }
+
         /// <summary>Texto do relatório da PS (T9), montado por <see cref="FormatadorRelatorioSecundaria"/>.</summary>
         public string MontarTextoRelatorioSecundaria(SecundariaCalculada calc) =>
             FormatadorRelatorioSecundaria.Formatar(new DadosRelatorioSecundaria
@@ -2534,6 +2555,8 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
                 Tolerancias = ParametrosTolerancia.PoligonalSecundariaPS,
                 Finalidade = FinalidadeSelecionada,
                 Irradiacoes = calc.Irradiacoes,
+                Precisao = _resultadoAtual?.PrecisaoRede?.Secundarias.TryGetValue(calc.Detectada.Nome, out var sigmas) == true
+                    ? sigmas : Array.Empty<SigmaVertice>(),
                 NomeArquivo = NomeArquivoAtual ?? string.Empty,
                 EmitidoEm = DateTime.Now
             });
@@ -4257,6 +4280,7 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
             var invalidadas = _calculoRede.RegistrarCalculoPrincipal(resultado.VersaoPrincipal!, resultado.AprovadoNorma);
             // T10: as PS pedidas são recalculadas sobre a PP em vigor; os pontos delas entram no resultado.
             var secundarias = ProcessarSecundarias(resultado);
+            resultado.PrecisaoRede = CalcularPrecisaoRede(resultado);
             AtualizarSituacaoPoligonaisDetectadas();
             var recalculadas = invalidadas.Where(n => _secundariasCalculadas.ContainsKey(n)).ToList();
             var perdidas = invalidadas.Where(n => !_secundariasCalculadas.ContainsKey(n)).ToList();
@@ -5525,7 +5549,8 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
                 AngulosCombinados = _resultadoAtual?.AngulosCombinados ?? Array.Empty<AnguloCombinadoDto>(),
                 LancesRedundantes = _resultadoAtual?.LancesRedundantes ?? Array.Empty<LanceRedundanteDto>(),
                 CotasSobSuspeita = _resultadoAtual?.Irradiacoes.Count(p => p.CotaSobSuspeita) ?? 0,
-                Secundarias = ResumirSecundariasParaRelatorio()
+                Secundarias = ResumirSecundariasParaRelatorio(),
+                Precisao = _resultadoAtual?.PrecisaoRede
             });
         }
 

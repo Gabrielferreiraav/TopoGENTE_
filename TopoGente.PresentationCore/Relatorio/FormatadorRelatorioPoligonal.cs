@@ -56,6 +56,9 @@ public sealed record DadosRelatorioPoligonal
     /// <summary>Instrumento usado em campo (D12); null = não informado (o relatório mostra o nominal da classe).</summary>
     public PerfilInstrumento? PerfilInstrumento { get; init; }
 
+    /// <summary>Desvios-padrão dos vértices da rede (5.6.7); null = não calculados.</summary>
+    public ResultadoPrecisaoRede? Precisao { get; init; }
+
     /// <summary>T10: situação de cada PS detectada (calculada ou não) e quantos pontos dela entraram no levantamento.</summary>
     public IReadOnlyList<ResumoSecundariaRelatorio> Secundarias { get; init; } = Array.Empty<ResumoSecundariaRelatorio>();
 }
@@ -442,6 +445,7 @@ public sealed class FormatadorRelatorioPoligonal
         sb.AppendLine($"  Pontos de nomes diferentes a menos de {Mm(ClassificadorNomesRepetidos.DistanciaPontoDuplicadoMetros)} (critério fixo do programa): aviso de possível ponto repetido");
         sb.AppendLine();
         FormatarInstrumento(sb, dados.PerfilInstrumento ?? PerfilInstrumento.NominalPara(tol), tol);
+        FormatarPrecisao(sb, dados);
     }
 
     private static string RazaoTexto(double razao) => $"{razao.ToString("0.0", Inv)}σ";
@@ -593,6 +597,25 @@ public sealed class FormatadorRelatorioPoligonal
         {
             sb.AppendLine($"  ATENÇÃO: {aviso}");
         }
+        sb.AppendLine();
+    }
+
+    /// <summary>NBR 13133:2021, 5.6.7: σ das coordenadas de cada vértice da principal e das secundárias calculadas.</summary>
+    private static void FormatarPrecisao(StringBuilder sb, DadosRelatorioPoligonal dados)
+    {
+        var p = dados.Precisao;
+        if (p == null || (p.Principal.Count == 0 && p.Avisos.Count == 0)) return;
+        sb.AppendLine("PRECISÃO DAS COORDENADAS DOS VÉRTICES (NBR 13133:2021, 5.6.7; propagação simplificada dos Anexos E, F e L)");
+        if (p.Principal.Count > 0)
+        {
+            sb.AppendLine($"  Referência: {string.Join(" e ", p.Referencia)} sem erro (partida e orientação do levantamento). Cada vértice é propagado");
+            sb.AppendLine("  a partir da partida e, quando há orientação, da chegada; vale o menor σ (L.1.5). As secundárias partem dos");
+            sb.AppendLine("  vértices da principal com o σ deles (5.3.2). Sem covariâncias: valores conservadores.");
+            var linhas = p.Principal.Select(v => ((string?)"principal", v))
+                .Concat(p.Secundarias.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase).SelectMany(kv => kv.Value.Select(v => ((string?)kv.Key, v))));
+            FormatadorPrecisaoVertices.Tabela(sb, linhas);
+        }
+        foreach (var a in p.Avisos) sb.AppendLine($"  ATENÇÃO: {a}");
         sb.AppendLine();
     }
 

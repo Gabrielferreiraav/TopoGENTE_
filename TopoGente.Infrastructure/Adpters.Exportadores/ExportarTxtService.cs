@@ -83,6 +83,24 @@ namespace TopoGente.Infrastructure.Adapters.Exportadores
             writer.WriteLine();
         }
 
+        /// <summary>NBR 13133:2021, 5.6.7: desvios-padrão dos vértices (mm), principal e secundárias.</summary>
+        internal static void EscreverPrecisao(TextWriter writer, ResultadoLevantamento resultado, IFormatProvider ic)
+        {
+            var p = resultado.PrecisaoRede;
+            if (p == null || (p.Principal.Count == 0 && p.Avisos.Count == 0)) return;
+            writer.WriteLine($"PRECISAO DOS VERTICES (NBR 13133:2021, 5.6.7 e Anexo L; referencia: {string.Join(" e ", p.Referencia)} sem erro) : ");
+            if (p.Principal.Count > 0)
+            {
+                writer.WriteLine("Poligonal;Vertice;sigma E (mm);sigma N (mm);sigma horizontal (mm);sigma cota (mm)");
+                var linhas = p.Principal.Select(v => ("principal", v))
+                    .Concat(p.Secundarias.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase).SelectMany(kv => kv.Value.Select(v => (kv.Key, v))));
+                foreach (var (pol, v) in linhas)
+                    writer.WriteLine($"{pol};{v.Nome};{v.SigmaEMm.ToString("F1", ic)};{v.SigmaNMm.ToString("F1", ic)};{v.Sigma2DMm.ToString("F1", ic)};{v.SigmaZMm.ToString("F1", ic)}");
+            }
+            foreach (var a in p.Avisos) writer.WriteLine($"Atencao : {a}");
+            writer.WriteLine();
+        }
+
         public void ExportarMemoriaCalculo(ResultadoLevantamento resultado, string caminhoArquivo)
         {
             var ic = CultureInfo.InvariantCulture;
@@ -111,6 +129,7 @@ namespace TopoGente.Infrastructure.Adapters.Exportadores
 
             EscreverMedicoesExcluidas(writer, resultado, ic);
             EscreverSecundarias(writer, resultado);
+            EscreverPrecisao(writer, resultado, ic);
 
             writer.WriteLine("COORDENADAS FINAIS (POLIGONAL )  :  ");
             writer.WriteLine("Nome Ponto;X (E) ;Y (N) ;Z (Cota);Azimute Chegada");

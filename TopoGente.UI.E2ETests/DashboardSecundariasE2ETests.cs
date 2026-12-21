@@ -129,6 +129,16 @@ public sealed class DashboardSecundariasE2ETests
 
         // Relatório da PS (T9) com o que a tela calculou.
         var texto = vm.MontarTextoRelatorioSecundaria(vm.SecundariasCalculadas["PS-1"]);
+        // NBR 13133:2021, 5.6.7: σ dos vértices da PS-1, a partir da principal.
+        Assert.Contains("Precisão das coordenadas (NBR 13133:2021, 5.6.7; Anexos E, F e L)", texto);
+        Assert.Matches(@"\nA02\s+\d+\.\d\s+\d+\.\d", texto);
+        var precisao = vm.PrecisaoRede!;
+        Assert.Empty(precisao.Avisos);
+        Assert.Equal(new[] { "M02", "M03", "M00" }, precisao.Principal.Select(v => v.Nome));
+        Assert.Equal(new[] { "PS-1", "PS-2" }, precisao.Secundarias.Keys.OrderBy(k => k));
+        // Uma secundária nunca é mais precisa que o vértice da principal de onde parte (5.3.2).
+        var m00 = precisao.Principal.Single(v => v.Nome == "M00");
+        Assert.All(precisao.Secundarias["PS-1"], v => Assert.True(v.Sigma2DMm > m00.Sigma2DMm));
         Assert.Contains("RESULTADO: Aceita pelo responsável técnico (Eng. Fulano de Tal, 17/12/2026 10:30)", texto);
         Assert.Contains("    A00: 249 ponto(s)", texto);
 
@@ -144,6 +154,9 @@ public sealed class DashboardSecundariasE2ETests
             vm.ExportarRelatorioQaCommand.Execute(null);
             var pp = File.ReadAllText(relatorioPp);
             Assert.Contains("POLIGONAIS SECUNDÁRIAS (apoiadas nesta poligonal; cada uma tem relatório próprio)", pp);
+            Assert.Contains("PRECISÃO DAS COORDENADAS DOS VÉRTICES (NBR 13133:2021, 5.6.7", pp);
+            Assert.Matches(@"\n  M02\s+principal\s+\d", pp);
+            Assert.Matches(@"\n  B01\s+PS-2\s+\d", pp);
             Assert.Contains("  PS-1 (M00 → A00 → A01 → A02 → M00): Aceita pelo responsável técnico (Eng. Fulano de Tal", pp);
             Assert.Contains("    No levantamento: 3 vértice(s) compensado(s) e 352 irradiação(ões) das estações dela.", pp);
             Assert.Contains("    No levantamento: 2 vértice(s) compensado(s) e 198 irradiação(ões) das estações dela.", pp);

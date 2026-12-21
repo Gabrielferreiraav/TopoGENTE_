@@ -23,6 +23,9 @@ namespace TopoGente.Core.Entities
         /// <summary>PS cujos pontos entraram no levantamento (T10).</summary>
         public IReadOnlyList<string> SecundariasAplicadas { get; private set; } = System.Array.Empty<string>();
 
+        /// <summary>Desvios-padrão dos vértices da principal e das secundárias (NBR 13133:2021, 5.6.7); null se não calculados.</summary>
+        public Services.ResultadoPrecisaoRede? PrecisaoRede { get; set; }
+
         /// <summary>
         /// T10: junta os vértices compensados e as irradiações das PS. Um ponto da PP com o nome de um vértice da PS
         /// (A00, B00 irradiados como provisórios) sai: vale o vértice compensado. Pode ser chamado de novo; parte

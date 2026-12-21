@@ -43,6 +43,23 @@ public static class CalculoPoligonalSecundariaService
         return resultado;
     }
 
+    /// <summary>
+    /// Observações adotadas (com os desvios-padrão a priori) dos lances de qualquer poligonal detectada, inclusive
+    /// a principal: lance k tem a ré na estação anterior (a ré da partida no primeiro).
+    /// </summary>
+    public static IReadOnlyList<ObservacaoLance> Observacoes(
+        PoligonalDetectada p, IReadOnlyList<Estacao> todasEstacoes, PerfilInstrumento perfil,
+        IReadOnlyCollection<DecisaoExclusaoMedicao>? decisoes)
+    {
+        ArgumentNullException.ThrowIfNull(p);
+        if (string.IsNullOrWhiteSpace(p.Re))
+            throw new DadosInsuficientesException($"A poligonal '{p.Nome}' não tem ré na partida.");
+        var lances = new List<ObservacaoLance>();
+        for (int k = 0; k < p.Lances.Count; k++)
+            lances.Add(ObservarLance(p.Lances[k], k == 0 ? p.Re! : p.Lances[k - 1].De, todasEstacoes, perfil, decisoes, ModoObservacoesLanceEnum.Redundantes));
+        return lances;
+    }
+
     /// <summary>Monta a entrada do cálculo (sem verificar o estado da rede).</summary>
     /// <param name="azimutePartidaReGraus">Para reproduzir outra orientação (ex.: a do Civil); null = pelas coordenadas da PP (D3).</param>
     public static EntradaPoligonalApoiada Preparar(
@@ -125,6 +142,20 @@ public static class CalculoPoligonalSecundariaService
         double dn = GeometriaTopograficaHelper.CalcularDesnivel(vante.DistanciaInclinada, vante.AnguloVertical, hi, vante.AlturaPrisma);
         string origemDistancia = "vante única";
 
+        // σ de uma só medição (Anexo E): ângulo com a centragem da geometria ré/vante, DH e DN da visada.
+        // Ré sem distância ou zenital medidos (só a direção): a DH da vante aproxima a da ré no termo de centragem.
+        bool reMedida = leituraRe.DistanciaInclinada > 0 && leituraRe.AnguloVertical > 0 && leituraRe.AnguloVertical < 180;
+        double dhRe = reMedida
+            ? GeometriaTopograficaHelper.CalcularDistanciaHorizontal(leituraRe.DistanciaInclinada, leituraRe.AnguloVertical)
+            : dh;
+        double sigmaAngulo = dh > 0
+            ? ModeloErroAPriori.SigmaAnguloHorizontalSegundos(perfil, 1, dhRe, dh, angulo,
+                reMedida ? leituraRe.AnguloVertical : null, reMedida ? vante.AnguloVertical : null)
+            : ModeloErroAPriori.SigmaAnguloHorizontalSegundos(perfil, 1, 0.0, 0.0);
+        double sigmaDh = ModeloErroAPriori.SigmaDistanciaHorizontalMm(vante.DistanciaInclinada, vante.AnguloVertical,
+            ModeloErroAPriori.SigmaDistanciaInclinadaMm(perfil, vante.DistanciaInclinada, 1), ModeloErroAPriori.SigmaZenitalSegundos(perfil, 1));
+        double sigmaDn = ModeloErroAPriori.SigmaDesnivelMm(perfil, vante.DistanciaInclinada, vante.AnguloVertical, 1);
+
         if (modo == ModoObservacoesLanceEnum.Redundantes)
         {
             var combinado = CombinadorSeriesAngulares.Combinar(todasEstacoes, lance.De, nomeRe, lance.Para, perfil);
@@ -132,6 +163,7 @@ public static class CalculoPoligonalSecundariaService
             {
                 angulo = combinado.AnguloAdotadoGraus;
                 origemAngulo = $"média de {combinado.SeriesAceitas} séries";
+                sigmaAngulo = SigmaDaMedia(combinado.Series.Where(x => !x.Rejeitada).Select(x => x.SigmaSegundos)) ?? sigmaAngulo;
             }
             var redundante = AvaliadorMedicoesLance.Avaliar(todasEstacoes, lance.De, lance.Para, perfil, decisoes);
             if (redundante != null)
@@ -139,10 +171,24 @@ public static class CalculoPoligonalSecundariaService
                 dh = redundante.DistanciaHorizontal.ValorAdotado;
                 dn = redundante.Desnivel.ValorAdotado;
                 origemDistancia = $"média de {redundante.DistanciaHorizontal.Medicoes.Count} medições";
+                sigmaDh = SigmaDaMedia(EmUso(redundante.DistanciaHorizontal)) ?? sigmaDh;
+                sigmaDn = SigmaDaMedia(EmUso(redundante.Desnivel)) ?? sigmaDn;
             }
         }
 
-        return new ObservacaoLance(lance.De, lance.Para, angulo, dh, dn, $"ângulo: {origemAngulo}; DH/DN: {origemDistancia}");
+        return new ObservacaoLance(lance.De, lance.Para, angulo, dh, dn, $"ângulo: {origemAngulo}; DH/DN: {origemDistancia}",
+            new PrecisaoObservacao(sigmaAngulo, sigmaDh, sigmaDn));
+    }
+
+    /// <summary>Medições que entram no valor adotado (sem a excluída, quando a exclusão vale).</summary>
+    private static IEnumerable<double> EmUso(AvaliacaoGrandezaLanceDto g) =>
+        g.Medicoes.Where(m => !(g.ExclusaoEmVigor && ReferenceEquals(m, g.ExclusaoProposta))).Select(m => m.SigmaMm);
+
+    /// <summary>σ da média de medições independentes: √(Σσᵢ²)/m.</summary>
+    private static double? SigmaDaMedia(IEnumerable<double> sigmas)
+    {
+        var l = sigmas.Where(x => x > 0 && double.IsFinite(x)).ToList();
+        return l.Count == 0 ? null : Math.Sqrt(l.Sum(x => x * x)) / l.Count;
     }
 
     /// <summary>Ângulo medido na reocupação da chegada: da última estação (ré) para o ponto de orientação.</summary>

@@ -18,6 +18,9 @@ public sealed record DadosRelatorioSecundaria
     /// <summary>Irradiações das estações da PS (T8); null enquanto a PS não serve de apoio.</summary>
     public ResultadoIrradiacoesSecundaria? Irradiacoes { get; init; }
 
+    /// <summary>Desvios-padrão dos vértices desta secundária (5.6.7); vazio = não calculados.</summary>
+    public IReadOnlyList<SigmaVertice> Precisao { get; init; } = Array.Empty<SigmaVertice>();
+
     public string NomeArquivo { get; init; } = string.Empty;
     public DateTime EmitidoEm { get; init; } = DateTime.Now;
 }
@@ -158,6 +161,12 @@ public static class FormatadorRelatorioSecundaria
         }
         sb.AppendLine(borda2);
         sb.AppendLine("Calc. = calculado sem compensação (na chegada, a diferença para o fixo é o erro de fechamento). Comp. = compensado.");
+        if (d.Precisao.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("Precisão das coordenadas (NBR 13133:2021, 5.6.7; Anexos E, F e L), a partir dos vértices da principal com o σ deles:");
+            FormatadorPrecisaoVertices.Tabela(sb, d.Precisao.Select(v => ((string?)null, v)), string.Empty);
+        }
 
         sb.AppendLine();
         sb.AppendLine(Regua);

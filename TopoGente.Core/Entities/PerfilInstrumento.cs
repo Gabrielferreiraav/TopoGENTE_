@@ -134,7 +134,10 @@ public sealed record PerfilInstrumento
         }
     }
 
-    /// <summary>Precisão nominal linear de uma distância, PNlin = a + b·D (mm), como no exemplo E.2 (soma direta).</summary>
+    /// <summary>
+    /// Precisão nominal linear de uma distância, PNlin = a + b·D (mm), soma direta como no exemplo E.2 da NBR 13133:2021.
+    /// O exemplo C.2 da mesma norma soma em quadratura (√(a² + (b·D)²)); a soma direta dá σ igual ou maior (lado seguro).
+    /// </summary>
     public double PrecisaoNominalLinearMm(double distanciaMetros) =>
         LinearConstanteMm + LinearPpm * distanciaMetros / 1000.0;
 
