@@ -13,11 +13,12 @@ namespace TopoGente.Infrastructure.Adapters.Exportadores
             var ic = CultureInfo.InvariantCulture;
             using var writer = new StreamWriter(caminhoArquivo, append: false, encoding: new UTF8Encoding(false));
 
-            writer.WriteLine("Nome Ponto;X (E) ;Y (N) ;Z (Cota);Descricao");
+            // NBR 13133:2021, 5.6.7: o desvio-padrão acompanha as coordenadas (colunas no fim; vazias se não calculado).
+            writer.WriteLine("Nome Ponto;X (E) ;Y (N) ;Z (Cota);Descricao;Sigma Horizontal (mm);Sigma Cota (mm)");
 
             foreach (var ponto in resultado.TodosOsPontos)
             {
-                var linha = $"{ponto.NomeExibicao};{ponto.X.ToString("F3", ic)};{ponto.Y.ToString("F3", ic)};{ponto.Z.ToString("F3", ic)};{ponto.TipoDescricao}";
+                var linha = $"{ponto.NomeExibicao};{ponto.X.ToString("F3", ic)};{ponto.Y.ToString("F3", ic)};{ponto.Z.ToString("F3", ic)};{ponto.TipoDescricao};{ponto.Precisao?.Sigma2DMm.ToString("F1", ic)};{ponto.Precisao?.SigmaZMm.ToString("F1", ic)}";
                 writer.WriteLine(linha);
             }
         }
@@ -98,6 +99,15 @@ namespace TopoGente.Infrastructure.Adapters.Exportadores
                     writer.WriteLine($"{pol};{v.Nome};{v.SigmaEMm.ToString("F1", ic)};{v.SigmaNMm.ToString("F1", ic)};{v.Sigma2DMm.ToString("F1", ic)};{v.SigmaZMm.ToString("F1", ic)}");
             }
             foreach (var a in p.Avisos) writer.WriteLine($"Atencao : {a}");
+            writer.WriteLine();
+
+            if (resultado.PrecisaoIrradiacoes is not { } irr || irr.ComPrecisao + irr.SemPrecisao == 0) return;
+            writer.WriteLine("PRECISAO DAS IRRADIACOES (NBR 13133:2021, 5.6.7; Anexo E.1 e F.3, com o sigma da estacao; sigma de cada ponto na lista de pontos) : ");
+            writer.WriteLine("Estacao;Poligonal;Pontos;sigma horizontal da estacao (mm);maior sigma horizontal (mm);maior sigma cota (mm)");
+            foreach (var e in irr.PorEstacao)
+                writer.WriteLine($"{e.Estacao};{e.Poligonal ?? "principal"};{e.Pontos};{e.SigmaEstacao2DMm.ToString("F1", ic)};{e.MaiorSigma2DMm.ToString("F1", ic)};{e.MaiorSigmaZMm.ToString("F1", ic)}");
+            if (irr.SemPrecisao > 0)
+                writer.WriteLine($"Sem desvio-padrao : {irr.SemPrecisao} irradiacoes sem visada de re que as orientasse");
             writer.WriteLine();
         }
 

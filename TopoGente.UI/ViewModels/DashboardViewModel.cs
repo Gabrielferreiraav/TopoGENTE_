@@ -2530,6 +2530,24 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
         /// <summary>Desvios-padrão dos vértices do último cálculo (null antes de calcular).</summary>
         public ResultadoPrecisaoRede? PrecisaoRede => _resultadoAtual?.PrecisaoRede;
 
+        /// <summary>Desvios-padrão das irradiações do último cálculo (null antes de calcular).</summary>
+        public ResultadoPrecisaoIrradiacoes? PrecisaoIrradiacoes => _resultadoAtual?.PrecisaoIrradiacoes;
+
+        /// <summary>NBR 13133:2021, 5.6.7: σ de cada irradiação (E.1 e F.3) a partir do σ da estação e da ré.</summary>
+        private ResultadoPrecisaoIrradiacoes? CalcularPrecisaoIrradiacoes(ResultadoLevantamento resultado)
+        {
+            if (resultado.PrecisaoRede is not { Principal.Count: > 0 } rede) return null;
+            try
+            {
+                return TopoGente.Core.Services.PrecisaoIrradiacoes.Calcular(resultado, rede, PerfilInstrumento.PerfilEfetivo);
+            }
+            catch (Exception ex)
+            {
+                resultado.PrecisaoRede = rede with { Avisos = rede.Avisos.Append($"Precisão das irradiações não calculada: {ex.Message}").ToList() };
+                return null;
+            }
+        }
+
         private ResultadoPrecisaoRede? CalcularPrecisaoRede(ResultadoLevantamento resultado)
         {
             if (RedeDetectada == null || resultado.Poligonal.Count < 2 || Poligonais.Count == 0) return null;
@@ -2557,6 +2575,9 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
                 Irradiacoes = calc.Irradiacoes,
                 Precisao = _resultadoAtual?.PrecisaoRede?.Secundarias.TryGetValue(calc.Detectada.Nome, out var sigmas) == true
                     ? sigmas : Array.Empty<SigmaVertice>(),
+                PrecisaoIrradiacoes = _resultadoAtual?.PrecisaoIrradiacoes?.PorEstacao
+                    .Where(e => string.Equals(e.Poligonal, calc.Detectada.Nome, StringComparison.OrdinalIgnoreCase)).ToList()
+                    ?? new List<PrecisaoIrradiacoesEstacao>(),
                 NomeArquivo = NomeArquivoAtual ?? string.Empty,
                 EmitidoEm = DateTime.Now
             });
@@ -4281,6 +4302,7 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
             // T10: as PS pedidas são recalculadas sobre a PP em vigor; os pontos delas entram no resultado.
             var secundarias = ProcessarSecundarias(resultado);
             resultado.PrecisaoRede = CalcularPrecisaoRede(resultado);
+            resultado.PrecisaoIrradiacoes = CalcularPrecisaoIrradiacoes(resultado);
             AtualizarSituacaoPoligonaisDetectadas();
             var recalculadas = invalidadas.Where(n => _secundariasCalculadas.ContainsKey(n)).ToList();
             var perdidas = invalidadas.Where(n => !_secundariasCalculadas.ContainsKey(n)).ToList();
@@ -5550,7 +5572,8 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
                 LancesRedundantes = _resultadoAtual?.LancesRedundantes ?? Array.Empty<LanceRedundanteDto>(),
                 CotasSobSuspeita = _resultadoAtual?.Irradiacoes.Count(p => p.CotaSobSuspeita) ?? 0,
                 Secundarias = ResumirSecundariasParaRelatorio(),
-                Precisao = _resultadoAtual?.PrecisaoRede
+                Precisao = _resultadoAtual?.PrecisaoRede,
+                PrecisaoIrradiacoes = _resultadoAtual?.PrecisaoIrradiacoes
             });
         }
 

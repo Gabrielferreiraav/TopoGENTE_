@@ -26,6 +26,17 @@ public static class FormatadorPrecisaoVertices
         }
     }
 
+    /// <summary>
+    /// Irradiações por estação: σ horizontal da estação e o maior σ (horizontal e de cota) entre os pontos dela.
+    /// O σ de cada ponto vai na lista de pontos exportada.
+    /// </summary>
+    public static void TabelaIrradiacoes(StringBuilder sb, IEnumerable<PrecisaoIrradiacoesEstacao> estacoes, string recuo = "  ")
+    {
+        sb.AppendLine($"{recuo}Estação  Pontos  σ horiz. da estação (mm)  maior σ horiz. (mm)  maior σ cota (mm)");
+        foreach (var e in estacoes)
+            sb.AppendLine($"{recuo}{e.Estacao,-8} {e.Pontos,6} {Mm(e.SigmaEstacao2DMm),25} {Mm(e.MaiorSigma2DMm),19} {Mm(e.MaiorSigmaZMm),17}");
+    }
+
     private static string Sentido(SigmaVertice s) => s.SentidoPlanimetria == s.SentidoAltimetria
         ? Nome(s.SentidoPlanimetria)
         : $"{Nome(s.SentidoPlanimetria)} (cota: {Nome(s.SentidoAltimetria)})";

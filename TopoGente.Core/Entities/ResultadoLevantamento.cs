@@ -26,6 +26,9 @@ namespace TopoGente.Core.Entities
         /// <summary>Desvios-padrão dos vértices da principal e das secundárias (NBR 13133:2021, 5.6.7); null se não calculados.</summary>
         public Services.ResultadoPrecisaoRede? PrecisaoRede { get; set; }
 
+        /// <summary>Resumo dos desvios-padrão das irradiações (o σ de cada ponto fica no próprio ponto); null se não calculados.</summary>
+        public Services.ResultadoPrecisaoIrradiacoes? PrecisaoIrradiacoes { get; set; }
+
         /// <summary>
         /// T10: junta os vértices compensados e as irradiações das PS. Um ponto da PP com o nome de um vértice da PS
         /// (A00, B00 irradiados como provisórios) sai: vale o vértice compensado. Pode ser chamado de novo; parte

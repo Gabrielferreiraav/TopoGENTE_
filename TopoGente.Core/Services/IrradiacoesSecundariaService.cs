@@ -87,6 +87,7 @@ public static class IrradiacoesSecundariaService
                 p.ZBruto = p.Z;
                 p.Descricao = leitura.Observacao ?? string.Empty;
                 p.LeituraOrigem = leitura;
+                p.LeituraReOrigem = re;
                 p.PoligonalOrigem = ps.Nome;
                 pontos.Add(p);
             }

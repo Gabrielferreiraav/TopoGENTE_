@@ -47,6 +47,18 @@ namespace TopoGente.Core.Entities
         public string? PoligonalOrigem { get; set; }
 
         /// <summary>
+        /// Visada de ré que orientou a irradiação (a estação é <see cref="LeituraEstacaoTotal.EstacaoOcupada"/> da
+        /// <see cref="LeituraOrigem"/>). Null quando a irradiação não teve orientação por ré (sem desvio-padrão).
+        /// </summary>
+        public LeituraEstacaoTotal? LeituraReOrigem { get; set; }
+
+        /// <summary>A orientação da irradiação foi o azimute de partida do levantamento (referência, sem erro).</summary>
+        public bool OrientadaPelaPartida { get; set; }
+
+        /// <summary>NBR 13133:2021, 5.6.7: desvios-padrão das coordenadas deste ponto (mm); null = não calculados.</summary>
+        public Services.SigmaPonto? Precisao { get; set; }
+
+        /// <summary>
         /// Nome mostrado no desenho e nas exportações: o nome da caderneta, com "(2)", "(3)"… quando é outro ponto
         /// com o mesmo nome. O nome original (<see cref="Nome"/>) nunca é alterado.
         /// </summary>

@@ -18,6 +18,8 @@ namespace TopoGente.Core.Services
         private string? _setupIdVigente;
         private double? _azimuteReVigente;
         private double? _anguloHorizontalReVigente;
+        private LeituraEstacaoTotal? _leituraReVigente;
+        private bool _orientacaoPelaPartida;
         private readonly double _azimuteInicial;
 
         private readonly Dictionary<string, PontoCoordenada> _pontosCompensados;
@@ -59,6 +61,8 @@ namespace TopoGente.Core.Services
             {
                 _azimuteReVigente = null;
                 _anguloHorizontalReVigente = null;
+                _leituraReVigente = null;
+                _orientacaoPelaPartida = false;
                 _setupIdVigente = null;
             }
         }
@@ -74,6 +78,8 @@ namespace TopoGente.Core.Services
                 {
                     _azimuteReVigente = null;
                     _anguloHorizontalReVigente = null;
+                    _leituraReVigente = null;
+                    _orientacaoPelaPartida = false;
                 }
 
                 _setupIdVigente = leitura.SetupId;
@@ -103,6 +109,8 @@ namespace TopoGente.Core.Services
             {
                 _azimuteReVigente = _azimuteInicial;
                 _anguloHorizontalReVigente = leitura.AnguloHorizontal;
+                _leituraReVigente = leitura;
+                _orientacaoPelaPartida = true;
                 return;
             }
 
@@ -115,11 +123,15 @@ namespace TopoGente.Core.Services
             {
                 _azimuteReVigente = GeometriaTopograficaHelper.CalcularAzimutePorCoordenadas(
                     _estacaoAtual!.X, _estacaoAtual.Y, pontoRe.X, pontoRe.Y);
+                _leituraReVigente = leitura;
+                _orientacaoPelaPartida = false;
             }
             else if (_pontosCompensados.Count > 0 &&
                      (_estacaoAtual?.Nome ?? leitura.EstacaoOcupada).Equals(_pontosCompensados.Values.First().Nome, StringComparison.OrdinalIgnoreCase))
             {
                 _azimuteReVigente = _azimuteInicial;
+                _leituraReVigente = leitura;
+                _orientacaoPelaPartida = true;
             }
 
             _anguloHorizontalReVigente = leitura.AnguloHorizontal;
@@ -151,6 +163,11 @@ namespace TopoGente.Core.Services
             pontoIrradiado.ZBruto = pontoIrradiado.Z;
             pontoIrradiado.Descricao = leitura.Observacao ?? string.Empty; // <-- O transporte semântico vital
             pontoIrradiado.LeituraOrigem = leitura;
+            if (_azimuteReVigente.HasValue)
+            {
+                pontoIrradiado.LeituraReOrigem = _leituraReVigente;
+                pontoIrradiado.OrientadaPelaPartida = _orientacaoPelaPartida;
+            }
             IrradiacoesCalculadas.Add(pontoIrradiado);
             _estacaoBase?.AdicionarPontoCalculado(pontoIrradiado);
         }

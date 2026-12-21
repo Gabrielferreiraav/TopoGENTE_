@@ -21,6 +21,9 @@ public sealed record DadosRelatorioSecundaria
     /// <summary>Desvios-padrão dos vértices desta secundária (5.6.7); vazio = não calculados.</summary>
     public IReadOnlyList<SigmaVertice> Precisao { get; init; } = Array.Empty<SigmaVertice>();
 
+    /// <summary>Desvios-padrão das irradiações das estações desta secundária (5.6.7); vazio = não calculados.</summary>
+    public IReadOnlyList<PrecisaoIrradiacoesEstacao> PrecisaoIrradiacoes { get; init; } = Array.Empty<PrecisaoIrradiacoesEstacao>();
+
     public string NomeArquivo { get; init; } = string.Empty;
     public DateTime EmitidoEm { get; init; } = DateTime.Now;
 }
@@ -186,6 +189,12 @@ public static class FormatadorRelatorioSecundaria
                 sb.AppendLine($"    {estacao}: {i.Pontos.Count(p => string.Equals(p.LeituraOrigem?.EstacaoOcupada, estacao, StringComparison.OrdinalIgnoreCase))} ponto(s)");
             sb.AppendLine($"  Visadas a vértices da rede (não viram irradiação): {i.VisadasAVertices}.");
             foreach (var a in i.Avisos) Paragrafo(sb, "ATENÇÃO: " + a, "  ");
+            if (d.PrecisaoIrradiacoes.Count > 0)
+            {
+                sb.AppendLine("  Precisão (NBR 13133:2021, 5.6.7; Anexo E.1 e F.3, uma medição por ponto, somado o σ da estação):");
+                FormatadorPrecisaoVertices.TabelaIrradiacoes(sb, d.PrecisaoIrradiacoes, "    ");
+                sb.AppendLine("  O σ de cada ponto está na lista de pontos exportada.");
+            }
         }
         sb.AppendLine(Regua);
         return sb.ToString().TrimEnd();

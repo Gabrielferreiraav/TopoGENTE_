@@ -213,7 +213,7 @@ namespace TopoGente.Test
                 Assert.Contains("M01 -> M02 (desnível) : M01 ocupação 1 (linha 8)", m);
                 Assert.Contains("excluida, PENDENTE DE CONFIRMACAO", m);
                 Assert.Contains("Cotas sob suspeita : 297 irradiacoes", m);
-                Assert.Equal(297, linhas.Count(l => l.EndsWith(";Irradiação (cota sob suspeita)")));
+                Assert.Equal(297, linhas.Count(l => l.Contains(";Irradiação (cota sob suspeita);")));
             }
             finally
             {

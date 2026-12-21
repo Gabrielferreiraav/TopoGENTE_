@@ -59,6 +59,9 @@ public sealed record DadosRelatorioPoligonal
     /// <summary>Desvios-padrão dos vértices da rede (5.6.7); null = não calculados.</summary>
     public ResultadoPrecisaoRede? Precisao { get; init; }
 
+    /// <summary>Desvios-padrão das irradiações (5.6.7); null = não calculados.</summary>
+    public ResultadoPrecisaoIrradiacoes? PrecisaoIrradiacoes { get; init; }
+
     /// <summary>T10: situação de cada PS detectada (calculada ou não) e quantos pontos dela entraram no levantamento.</summary>
     public IReadOnlyList<ResumoSecundariaRelatorio> Secundarias { get; init; } = Array.Empty<ResumoSecundariaRelatorio>();
 }
@@ -616,6 +619,23 @@ public sealed class FormatadorRelatorioPoligonal
             FormatadorPrecisaoVertices.Tabela(sb, linhas);
         }
         foreach (var a in p.Avisos) sb.AppendLine($"  ATENÇÃO: {a}");
+        sb.AppendLine();
+        FormatarPrecisaoIrradiacoes(sb, dados.PrecisaoIrradiacoes);
+    }
+
+    /// <summary>5.6.7 nas irradiações da principal (as das secundárias estão no relatório de cada uma).</summary>
+    private static void FormatarPrecisaoIrradiacoes(StringBuilder sb, ResultadoPrecisaoIrradiacoes? irr)
+    {
+        if (irr == null || irr.ComPrecisao + irr.SemPrecisao == 0) return;
+        var daPrincipal = irr.PorEstacao.Where(e => e.Poligonal == null).ToList();
+        sb.AppendLine("PRECISÃO DAS IRRADIAÇÕES (NBR 13133:2021, 5.6.7; Anexo E.1 e F.3, uma medição por ponto, somado o σ da estação)");
+        if (daPrincipal.Count > 0) FormatadorPrecisaoVertices.TabelaIrradiacoes(sb, daPrincipal);
+        if (irr.MaiorSigma2D?.Precisao is { } m2)
+            sb.AppendLine($"  Maior σ horizontal do levantamento: {irr.MaiorSigma2D.NomeExibicao}, {m2.Sigma2DMm.ToString("0.0", CultureInfo.InvariantCulture)} mm" +
+                (irr.MaiorSigmaZ?.Precisao is { } mz ? $"; maior σ de cota: {irr.MaiorSigmaZ.NomeExibicao}, {mz.SigmaZMm.ToString("0.0", CultureInfo.InvariantCulture)} mm." : "."));
+        if (irr.SemPrecisao > 0)
+            sb.AppendLine($"  {irr.SemPrecisao} irradiação(ões) sem desvio-padrão: não há visada de ré que as oriente.");
+        sb.AppendLine("  O σ de cada ponto está na lista de pontos exportada (colunas Sigma Horizontal e Sigma Cota).");
         sb.AppendLine();
     }
 

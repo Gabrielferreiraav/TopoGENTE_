@@ -139,6 +139,15 @@ public sealed class DashboardSecundariasE2ETests
         // Uma secundária nunca é mais precisa que o vértice da principal de onde parte (5.3.2).
         var m00 = precisao.Principal.Single(v => v.Nome == "M00");
         Assert.All(precisao.Secundarias["PS-1"], v => Assert.True(v.Sigma2DMm > m00.Sigma2DMm));
+
+        // σ de cada irradiação (5.6.7): toda irradiação desta caderneta tem ré e recebe σ, maior que o da estação.
+        var irr = vm.PrecisaoIrradiacoes!;
+        Assert.Equal(0, irr.SemPrecisao);
+        Assert.Equal(352 + 198, irr.PorEstacao.Where(e => e.Poligonal != null).Sum(e => e.Pontos)); // as irradiações das duas PS
+        Assert.Contains(irr.PorEstacao, e => e.Estacao == "A02" && e.Poligonal == "PS-1" && e.Pontos == 103);
+        Assert.All(irr.PorEstacao, e => Assert.True(e.MaiorSigma2DMm > e.SigmaEstacao2DMm));
+        Assert.InRange(irr.MaiorSigma2D!.Precisao!.Sigma2DMm, 5, 100);
+        Assert.Contains("  Precisão (NBR 13133:2021, 5.6.7; Anexo E.1 e F.3", texto);
         Assert.Contains("RESULTADO: Aceita pelo responsável técnico (Eng. Fulano de Tal, 17/12/2026 10:30)", texto);
         Assert.Contains("    A00: 249 ponto(s)", texto);
 
@@ -155,6 +164,8 @@ public sealed class DashboardSecundariasE2ETests
             var pp = File.ReadAllText(relatorioPp);
             Assert.Contains("POLIGONAIS SECUNDÁRIAS (apoiadas nesta poligonal; cada uma tem relatório próprio)", pp);
             Assert.Contains("PRECISÃO DAS COORDENADAS DOS VÉRTICES (NBR 13133:2021, 5.6.7", pp);
+            Assert.Contains("PRECISÃO DAS IRRADIAÇÕES (NBR 13133:2021, 5.6.7", pp);
+            Assert.Contains("Maior σ horizontal do levantamento:", pp);
             // O sem erro é a direção M01 → M00 (AZ), não o ponto M00, que tem σ próprio na tabela.
             Assert.Contains("Referência: M01 e a orientação M01 → M00 sem erro", pp);
             Assert.DoesNotContain("M01 e M00 sem erro", pp);
