@@ -12,8 +12,18 @@ public sealed record ResultadoPrecisaoRede
     public IReadOnlyDictionary<string, IReadOnlyList<SigmaVertice>> Secundarias { get; init; } =
         new Dictionary<string, IReadOnlyList<SigmaVertice>>(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Pontos de partida tomados como sem erro (referência das precisões).</summary>
-    public IReadOnlyList<string> Referencia { get; init; } = Array.Empty<string>();
+    /// <summary>Partida da principal, tomada como sem erro (referência das precisões).</summary>
+    public string? Partida { get; init; }
+
+    /// <summary>Ré da partida: a direção partida → ré (orientação) é sem erro; o ponto, como vértice, tem σ próprio.</summary>
+    public string? RePartida { get; init; }
+
+    /// <summary>Frase da referência para os relatórios: o ponto e a direção sem erro.</summary>
+    public string TextoReferencia => Partida == null
+        ? string.Empty
+        : RePartida == null || string.Equals(Partida, RePartida, StringComparison.OrdinalIgnoreCase)
+            ? $"{Partida} sem erro"
+            : $"{Partida} e a orientação {Partida} → {RePartida} sem erro";
 
     /// <summary>Por que alguma poligonal ficou sem precisão calculada.</summary>
     public IReadOnlyList<string> Avisos { get; init; } = Array.Empty<string>();
@@ -125,7 +135,8 @@ public static class PrecisaoRedePoligonal
         {
             Principal = sigmasPp,
             Secundarias = porPs,
-            Referencia = new[] { pp.Partida, pp.Re! }.Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+            Partida = pp.Partida,
+            RePartida = pp.Re,
             Avisos = avisos
         };
     }

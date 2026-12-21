@@ -27,6 +27,29 @@ namespace TopoGente.Test
             CentragemRefletorMm = PerfilInstrumento.CentragemBastaoMm
         }.Validar();
 
+        /// <summary>
+        /// A norma usa duas contas diferentes para a precisão nominal linear: o E.2 soma direto (2 mm + 2 ppm × 0,05 km =
+        /// 2,1 mm) e o C.2 soma em quadratura (√(3² + (3 × 0,750)²) = 3,75 mm a 750 m). O programa adota a soma direta,
+        /// como no E.2: dá σ igual ou maior (lado seguro) e a diferença só pesa em visadas longas (5,25 × 3,75 mm a 750 m).
+        /// Se a escolha mudar, este teste é o que deve mudar junto.
+        /// </summary>
+        [Fact]
+        public void PrecisaoLinear_SomaDiretaComoNoE2_NaoQuadraturaComoNoC2()
+        {
+            var c2 = new PerfilInstrumento
+            {
+                Origem = OrigemPerfilInstrumentoEnum.Personalizado,
+                DesvioDirecaoSegundos = 5.0, LinearConstanteMm = 3.0, LinearPpm = 3.0, CompensadorSegundos = 1.0,
+                CentragemInstrumentoMm = PerfilInstrumento.CentragemBaseNivelanteMm, CentragemRefletorMm = PerfilInstrumento.CentragemBastaoMm
+            }.Validar();
+
+            Assert.Equal(2.1, PerfilExemploE2.PrecisaoNominalLinearMm(50.324), 1);   // E.2: confere
+            Assert.Equal(5.25, c2.PrecisaoNominalLinearMm(750.0), 2);                 // C.2 daria 3,75 mm
+            double quadraturaC2 = Math.Sqrt(3.0 * 3.0 + Math.Pow(3.0 * 0.750, 2));
+            Assert.Equal(3.75, quadraturaC2, 2);
+            Assert.True(c2.PrecisaoNominalLinearMm(750.0) >= quadraturaC2);           // a soma direta nunca dá menos
+        }
+
         [Fact]
         public void ExemploE2_DistanciaInclinadaZenitalEHorizontal()
         {

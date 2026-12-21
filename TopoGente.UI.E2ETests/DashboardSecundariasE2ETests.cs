@@ -155,6 +155,9 @@ public sealed class DashboardSecundariasE2ETests
             var pp = File.ReadAllText(relatorioPp);
             Assert.Contains("POLIGONAIS SECUNDÁRIAS (apoiadas nesta poligonal; cada uma tem relatório próprio)", pp);
             Assert.Contains("PRECISÃO DAS COORDENADAS DOS VÉRTICES (NBR 13133:2021, 5.6.7", pp);
+            // O sem erro é a direção M01 → M00 (AZ), não o ponto M00, que tem σ próprio na tabela.
+            Assert.Contains("Referência: M01 e a orientação M01 → M00 sem erro", pp);
+            Assert.DoesNotContain("M01 e M00 sem erro", pp);
             Assert.Matches(@"\n  M02\s+principal\s+\d", pp);
             Assert.Matches(@"\n  B01\s+PS-2\s+\d", pp);
             Assert.Contains("  PS-1 (M00 → A00 → A01 → A02 → M00): Aceita pelo responsável técnico (Eng. Fulano de Tal", pp);

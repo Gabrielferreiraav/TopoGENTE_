@@ -88,7 +88,7 @@ namespace TopoGente.Infrastructure.Adapters.Exportadores
         {
             var p = resultado.PrecisaoRede;
             if (p == null || (p.Principal.Count == 0 && p.Avisos.Count == 0)) return;
-            writer.WriteLine($"PRECISAO DOS VERTICES (NBR 13133:2021, 5.6.7 e Anexo L; referencia: {string.Join(" e ", p.Referencia)} sem erro) : ");
+            writer.WriteLine($"PRECISAO DOS VERTICES (NBR 13133:2021, 5.6.7 e Anexo L; referencia: {p.TextoReferencia}) : ");
             if (p.Principal.Count > 0)
             {
                 writer.WriteLine("Poligonal;Vertice;sigma E (mm);sigma N (mm);sigma horizontal (mm);sigma cota (mm)");

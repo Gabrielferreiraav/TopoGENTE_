@@ -608,7 +608,7 @@ public sealed class FormatadorRelatorioPoligonal
         sb.AppendLine("PRECISÃO DAS COORDENADAS DOS VÉRTICES (NBR 13133:2021, 5.6.7; propagação simplificada dos Anexos E, F e L)");
         if (p.Principal.Count > 0)
         {
-            sb.AppendLine($"  Referência: {string.Join(" e ", p.Referencia)} sem erro (partida e orientação do levantamento). Cada vértice é propagado");
+            sb.AppendLine($"  Referência: {p.TextoReferencia} (partida e orientação do levantamento). Cada vértice é propagado");
             sb.AppendLine("  a partir da partida e, quando há orientação, da chegada; vale o menor σ (L.1.5). As secundárias partem dos");
             sb.AppendLine("  vértices da principal com o σ deles (5.3.2). Sem covariâncias: valores conservadores.");
             var linhas = p.Principal.Select(v => ((string?)"principal", v))
