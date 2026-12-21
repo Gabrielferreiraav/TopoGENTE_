@@ -395,7 +395,7 @@
                 <TextBlock Text="{Binding TextoStatusBar}" FontWeight="SemiBold"/>
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
-                <TextBlock Text="{Binding EstadoAtualMotor, StringFormat='Status Geométrico: {0}'}" Margin="0,0,10,0"/>
+                <TextBlock Text="{Binding TextoSituacaoCalculo}" Margin="0,0,10,0"/>
             </StatusBarItem>
         </StatusBar>
     </Grid>

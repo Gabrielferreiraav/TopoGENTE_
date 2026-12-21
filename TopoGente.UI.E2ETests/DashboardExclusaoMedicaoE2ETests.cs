@@ -47,7 +47,7 @@ public sealed class DashboardExclusaoMedicaoE2ETests
         var (vm, builder) = await Calcular(resposta: null);
 
         Assert.Equal(4, builder.MessageSpy.Perguntas.Count);
-        Assert.All(builder.MessageSpy.Perguntas, p => Assert.Equal("Medição discordante (D9)", p.Titulo));
+        Assert.All(builder.MessageSpy.Perguntas, p => Assert.Equal("Medição discordante", p.Titulo));
         Assert.Contains("M01 ocupação 1 (linha 8)", builder.MessageSpy.Perguntas[0].Mensagem);
         Assert.Contains(builder.MessageSpy.Avisos, a => a.Titulo == "Exclusão pendente");
         Assert.Equal(EstadoMotor.PendenteConfirmacao, vm.EstadoAtualMotor);

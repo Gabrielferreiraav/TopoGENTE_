@@ -101,7 +101,7 @@ public static class CalculoPoligonalSecundariaService
             Partida = partida,
             NomeRe = ps.Re!,
             AzimutePartidaReGraus = azimute,
-            OrigemAzimute = azimutePartidaReGraus.HasValue ? "informado" : "coordenadas compensadas da PP",
+            OrigemAzimute = azimutePartidaReGraus.HasValue ? "informado" : "coordenadas compensadas da poligonal principal",
             Lances = lances,
             Chegada = chegada,
             OrientacaoChegada = orientacao,
@@ -138,7 +138,7 @@ public static class CalculoPoligonalSecundariaService
             {
                 dh = redundante.DistanciaHorizontal.ValorAdotado;
                 dn = redundante.Desnivel.ValorAdotado;
-                origemDistancia = $"{redundante.DistanciaHorizontal.Medicoes.Count} medições (D9)";
+                origemDistancia = $"média de {redundante.DistanciaHorizontal.Medicoes.Count} medições";
             }
         }
 

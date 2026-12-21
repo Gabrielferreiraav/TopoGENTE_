@@ -155,7 +155,7 @@ namespace TopoGente.Core.Services
             {
                 if (string.IsNullOrWhiteSpace(sec.EstacaoAncoragemNome) || !pontosConhecidos.ContainsKey(sec.EstacaoAncoragemNome))
                 {
-                    throw new DadosInsuficientesException($"Ruptura Topológica: A estação de ancoragem '{sec.EstacaoAncoragemNome}' para a poligonal secundária '{sec.Nome}' não existe ou não foi compensada na poligonal principal.");
+                    throw new DadosInsuficientesException($"Caderneta inconsistente: a estação de ancoragem '{sec.EstacaoAncoragemNome}' para a poligonal secundária '{sec.Nome}' não existe ou não foi compensada na poligonal principal.");
                 }
 
                 var ancoragem = pontosConhecidos[sec.EstacaoAncoragemNome];
@@ -300,7 +300,7 @@ namespace TopoGente.Core.Services
                 }
                 else
                 {
-                    throw new DadosInsuficientesException($"Ruptura Topológica: Não há visada registrada de '{estacaoDe}' para '{estacaoPara}'. Verifique a caderneta.");
+                    throw new DadosInsuficientesException($"Caderneta inconsistente: não há visada registrada de '{estacaoDe}' para '{estacaoPara}'. Verifique a caderneta.");
                 }
             }
 
@@ -546,8 +546,8 @@ namespace TopoGente.Core.Services
             if (compensacao.AprovadoNorma && pendentes.Count > 0)
             {
                 alertasLocal.Add(
-                    $"PENDENTE DE CONFIRMAÇÃO: {pendentes.Count} medição(ões) redundante(s) foram excluídas por discordarem das demais " +
-                    "(D9). A poligonal só é aprovada depois que o usuário confirmar ou reverter cada exclusão: " + string.Join("; ", pendentes) + ".");
+                    $"PENDENTE DE CONFIRMAÇÃO: {pendentes.Count} medição(ões) repetida(s) foram excluídas por discordarem das demais. " +
+                    "A poligonal só é aprovada depois que o usuário confirmar ou reverter cada exclusão: " + string.Join("; ", pendentes) + ".");
             }
             alertasLocal.AddRange(avisosNaoBloqueantes);
 

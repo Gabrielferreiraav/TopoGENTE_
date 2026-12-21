@@ -52,14 +52,14 @@ public sealed class PoligonalDetectadaItemViewModel : ObservableObject
             : p.Tipo == TipoPoligonalDetectadaEnum.Aberta
                 ? "Aberta: sem fechamento, não pode ser aprovada."
                 : !string.Equals(principal, "PP", System.StringComparison.OrdinalIgnoreCase)
-                    ? $"Secundária apoiada na {principal}: fora desta entrega (PS apoiada em outra PS, D6)."
+                    ? $"Secundária apoiada em outra secundária ({principal}): o programa ainda não calcula esse caso."
                     : rede?.EstadoSecundaria(p.Nome) == EstadoPoligonalEnum.Invalidada
-                        ? "INVALIDADA: a PP mudou depois do cálculo desta secundária; calcule-a de novo."
+                        ? "INVALIDADA: a poligonal principal mudou depois do cálculo desta secundária; calcule-a de novo."
                         : calculo != null
                             ? calculo.Conformidade.Rotulo
                             : rede?.SecundariaLiberada == true
-                                ? "Secundária apoiada na PP: liberada (PP aprovada). Use \"Calcular secundária\"."
-                                : "Secundária apoiada na PP: bloqueada até a PP ser aprovada.";
+                                ? "Secundária: liberada (poligonal principal aprovada). Use \"Calcular secundária\"."
+                                : "Secundária: bloqueada até a poligonal principal ser aprovada.";
         Liberada = !EhPrincipal && rede?.SecundariaLiberada == true && p.Tipo != TipoPoligonalDetectadaEnum.Aberta
                    && string.Equals(principal, "PP", System.StringComparison.OrdinalIgnoreCase);
         var r = calculo?.Resultado;
@@ -78,7 +78,7 @@ public sealed class PoligonalDetectadaItemViewModel : ObservableObject
     {
         var inv = System.Globalization.CultureInfo.InvariantCulture;
         string precisao = double.IsInfinity(r.PrecisaoDenominador) ? "∞" : System.Math.Round(r.PrecisaoDenominador).ToString("#,0", inv).Replace(',', ' ');
-        string irradiacoes = irr != null ? $"{irr.Pontos.Count} irradiações calculadas." : "irradiações não calculadas (a PS ainda não serve de apoio).";
+        string irradiacoes = irr != null ? $"{irr.Pontos.Count} irradiações calculadas." : "irradiações não calculadas (a secundária ainda não serve de apoio).";
         return $"Linear {(r.ErroLinear * 1000).ToString("0.00", inv)} mm (1:{precisao}; tolerância {(r.ToleranciaLinear * 1000).ToString("0.0", inv)} mm); " +
                $"cota {(r.ErroCota * 1000).ToString("+0.00;-0.00", inv)} mm; {irradiacoes}";
     }

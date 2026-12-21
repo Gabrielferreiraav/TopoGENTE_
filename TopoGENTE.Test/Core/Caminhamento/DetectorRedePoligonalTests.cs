@@ -41,7 +41,7 @@ namespace TopoGente.Test
             Assert.Null(ps1.OrientacaoChegada);
             Assert.False(ps1.PossuiFechamentoAngular);
             Assert.Equal(new[] { "AUX3", "AUX4", "AUX05" }, ps1.Lances.Where(l => l.DescritorNaoPadrao).Select(l => l.Descritor));
-            Assert.Contains(rede.Avisos, a => a.StartsWith("PS-1: vantes reconhecidas pela topologia") && a.Contains("\"AUX05\" (linha 1196)"));
+            Assert.Contains(rede.Avisos, a => a.StartsWith("PS-1: vantes reconhecidas pela sequência das ocupações") && a.Contains("\"AUX05\" (linha 1196)"));
         }
 
         [Fact]

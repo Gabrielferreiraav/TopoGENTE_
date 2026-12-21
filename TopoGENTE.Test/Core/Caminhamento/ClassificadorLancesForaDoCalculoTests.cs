@@ -46,7 +46,7 @@ namespace TopoGente.Test
             var estacoes = new List<Estacao> { a, Estacao("B", "A", "C"), Estacao("C", "B", "A") };
 
             var ex = Assert.Throws<DadosInsuficientesException>(() => new ClassificadorGrafo().ClassificarArestasGrafo(estacoes, Metadados()));
-            Assert.StartsWith("Ruptura Topológica", ex.Message);
+            Assert.StartsWith("Caderneta inconsistente", ex.Message);
         }
 
         [Fact]

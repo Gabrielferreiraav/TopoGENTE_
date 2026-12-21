@@ -59,7 +59,7 @@ public sealed class DashboardSecundariasE2ETests
         var ps1 = Item(vm, "PS-1");
         Assert.True(ps1.Calculada);
         Assert.False(ps1.PodeCalcular);
-        Assert.Equal("Não conforme ao 5.6.5 a) — pendente de aceite do RT", ps1.Situacao);
+        Assert.Equal("Não conforme ao 5.6.5 a) — aguarda aceite do responsável técnico", ps1.Situacao);
         Assert.True(ps1.PodeAceitar);
         Assert.Contains("irradiações não calculadas", ps1.Resumo);
         Assert.Equal(905, vm.TotalPontos);
@@ -103,7 +103,8 @@ public sealed class DashboardSecundariasE2ETests
             Assert.Contains("    No levantamento: 2 vértice(s) compensado(s) e 198 irradiação(ões) das estações dela.", pp);
             // 905 − A00 e B00 provisórios = 903 da PP; 5 vértices + 550 irradiações das PS = 555; total 1458.
             Assert.Contains("  Pontos do levantamento: 903 da principal e 555 das secundárias; os vértices delas", pp);
-            Assert.Contains("aceita pelo RT (ver POLIGONAIS SECUNDÁRIAS).", pp); // tabela 1.1, texto quebrado na célula
+            Assert.Contains("Vértice de secundária, fora da poligonal", pp); // tabela 1.1 (o resto quebra na célula)
+            Assert.DoesNotContain("pelo RT", pp);
             Assert.DoesNotContain("só são calculadas com a secundária aprovada", pp);
         }
         finally
@@ -121,7 +122,7 @@ public sealed class DashboardSecundariasE2ETests
 
         await vm.RegistrarAceiteSecundariaCommand.ExecuteAsync(Item(vm, "PS-2"));
 
-        Assert.Equal("Não conforme ao 5.6.5 a) — pendente de aceite do RT", Item(vm, "PS-2").Situacao);
+        Assert.Equal("Não conforme ao 5.6.5 a) — aguarda aceite do responsável técnico", Item(vm, "PS-2").Situacao);
         Assert.Equal(905, vm.TotalPontos);
     }
 
@@ -137,8 +138,8 @@ public sealed class DashboardSecundariasE2ETests
             vm.ExportarRelatorioQaCommand.Execute(null);
             var pp = File.ReadAllText(relatorioPp);
 
-            Assert.Contains("  PS-1 (M00 → A00 → A01 → A02 → M00): Não conforme ao 5.6.5 a) — pendente de aceite do RT", pp);
-            Assert.Contains("  PS-2 (M01 → B00 → B01 → M02): não calculada — Secundária apoiada na PP: liberada (PP aprovada).", pp);
+            Assert.Contains("  PS-1 (M00 → A00 → A01 → A02 → M00): Não conforme ao 5.6.5 a) — aguarda aceite do responsável técnico", pp);
+            Assert.Contains("  PS-2 (M01 → B00 → B01 → M02): não calculada — Secundária: liberada (poligonal principal aprovada).", pp);
             Assert.Contains("    Nenhum ponto dela no levantamento: as irradiações das estações dela não foram calculadas.", pp);
             Assert.DoesNotContain("da principal e", pp);
         }
@@ -159,7 +160,7 @@ public sealed class DashboardSecundariasE2ETests
         builder.DialogStub.Aceite = Aceite;
         await vm.RegistrarAceiteSecundariaCommand.ExecuteAsync(Item(vm, "PS-1"));
 
-        Assert.Equal("Não conforme (MTGIR 2ª ed., cap. 3, p. 41–43) — aceite do RT registrado, mas não supre o MTGIR", Item(vm, "PS-1").Situacao);
+        Assert.Equal("Não conforme (MTGIR 2ª ed., cap. 3, p. 41–43) — aceite do responsável técnico registrado, mas não supre o MTGIR", Item(vm, "PS-1").Situacao);
         Assert.False(vm.SecundariasCalculadas["PS-1"].Conformidade.PodeExportarComoConforme);
     }
 

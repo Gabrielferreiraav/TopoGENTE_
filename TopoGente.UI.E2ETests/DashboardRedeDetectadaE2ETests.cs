@@ -43,7 +43,7 @@ public sealed class DashboardRedeDetectadaE2ETests
         Assert.Contains("séries repetidas em M01 (2), M02 (2)", vm.PoligonaisDetectadas[0].Detalhe);
         Assert.Equal("laço que volta a M00, sem o ângulo de fechamento; ré M03", vm.PoligonaisDetectadas[1].Detalhe);
         Assert.Equal("de M01 a M02, sem orientação na chegada; ré M00 (sai da 3ª ocupação de M01)", vm.PoligonaisDetectadas[2].Detalhe);
-        Assert.All(vm.PoligonaisDetectadas.Skip(1), p => Assert.Equal("Secundária apoiada na PP: bloqueada até a PP ser aprovada.", p.Situacao));
+        Assert.All(vm.PoligonaisDetectadas.Skip(1), p => Assert.Equal("Secundária: bloqueada até a poligonal principal ser aprovada.", p.Situacao));
         Assert.Contains(vm.AvisosRedeDetectada, a => a.Contains("\"AUX3\""));
         Assert.True(vm.PossuiPoligonaisDetectadas);
 
@@ -59,7 +59,7 @@ public sealed class DashboardRedeDetectadaE2ETests
         await ((AsyncRelayCommand)vm.ProcessarCommand).ExecuteAsync(null);
 
         builder.MessageSpy.AssertSemErros();
-        Assert.DoesNotContain(builder.MessageSpy.Avisos, a => a.Mensagem.Contains("Ruptura"));
+        Assert.DoesNotContain(builder.MessageSpy.Avisos, a => a.Mensagem.Contains("Caderneta inconsistente"));
         // Antes do T5 eram 904 pontos: a vante M01 → B00 da PS-2 ("V") era tomada como lance de poligonal e B00
         // não saía. Agora B00 sai como irradiação provisória, como A00 (vante "AUX3"), até a PS-2 ser calculada.
         Assert.Equal(905, vm.TotalPontos);
@@ -91,7 +91,7 @@ public sealed class DashboardRedeDetectadaE2ETests
         Assert.All(vm.PoligonaisDetectadas.Skip(1), p =>
         {
             Assert.True(p.Liberada);
-            Assert.StartsWith("Secundária apoiada na PP: liberada (PP aprovada).", p.Situacao);
+            Assert.StartsWith("Secundária: liberada (poligonal principal aprovada).", p.Situacao);
         });
 
         await ((AsyncRelayCommand)vm.ImportarCadernetaCommand).ExecuteAsync(null);

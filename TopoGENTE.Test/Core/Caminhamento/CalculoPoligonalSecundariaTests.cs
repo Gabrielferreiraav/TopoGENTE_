@@ -167,7 +167,7 @@ namespace TopoGente.Test
                 double d = Math.Sqrt(Math.Pow(ps1.PontosCompensados[k].X - civil.PontosCompensados[k].X, 2) + Math.Pow(ps1.PontosCompensados[k].Y - civil.PontosCompensados[k].Y, 2));
                 Assert.InRange(d, 0.0, 0.005);
             }
-            Assert.Contains("2 medições (D9)", ps1.Lances[0].Origem);
+            Assert.Contains("média de 2 medições", ps1.Lances[0].Origem);
             Assert.Equal(calculo.VersaoPrincipal, ps1.VersaoPrincipalUsada);
             Assert.Equal(EstadoPoligonalEnum.NaoAprovada, calculo.EstadoSecundaria("PS-1")); // pendente de aceite do RT (D2)
         }

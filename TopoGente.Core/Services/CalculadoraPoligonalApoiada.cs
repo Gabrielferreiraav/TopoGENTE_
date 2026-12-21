@@ -26,7 +26,7 @@ public sealed record EntradaPoligonalApoiada
 
     /// <summary>Azimute partida → ré (D3: pelas coordenadas compensadas da PP).</summary>
     public required double AzimutePartidaReGraus { get; init; }
-    public string OrigemAzimute { get; init; } = "coordenadas compensadas da PP";
+    public string OrigemAzimute { get; init; } = "coordenadas compensadas da poligonal principal";
 
     public required IReadOnlyList<ObservacaoLance> Lances { get; init; }
 

@@ -336,7 +336,7 @@ namespace TopoGente.Core.Services
                     // Visadas a estações ocupadas (ré medida, vante da PS) não são irradiação: mesma conta do T8.
                     totalIrr = est.Leituras.Count(l => !EhLeituraRe(l) && !string.Equals(l.Purpose, "vante", StringComparison.OrdinalIgnoreCase) &&
                                                        !estacoesUnificadas.Any(o => string.Equals(o.Nome, l.PontoVisado?.Trim(), StringComparison.OrdinalIgnoreCase)));
-                    justificativa = $"Vértice de secundária, fora da poligonal principal: as {totalIrr} irradiação(ões) são calculadas com a secundária, aprovada ou aceita pelo RT (ver POLIGONAIS SECUNDÁRIAS)."
+                    justificativa = $"Vértice de secundária, fora da poligonal principal: as {totalIrr} irradiação(ões) são calculadas com a secundária aprovada ou aceita pelo responsável técnico (ver POLIGONAIS SECUNDÁRIAS)."
                                     + (!string.IsNullOrWhiteSpace(pontoRe) ? $" Ré '{pontoRe}'." : string.Empty);
                     if (est.NumeroSessao <= 1) mapaSessao1PorNome[est.Nome] = est;
                 }

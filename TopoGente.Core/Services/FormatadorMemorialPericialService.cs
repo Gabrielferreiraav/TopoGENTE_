@@ -153,7 +153,7 @@ namespace TopoGente.Core.Services
             sb.AppendLine(borda1);
             if (algumAdotado)
             {
-                sb.AppendLine("* Lance com medições repetidas: DH e DN são os valores adotados (média das medições do lance, D9 — ver");
+                sb.AppendLine("* Lance com medições repetidas: DH e DN são os valores adotados (média das medições do lance — ver");
                 sb.AppendLine("  MEDIÇÕES REDUNDANTES DOS LANCES); AH, Z e DI mostram a 1ª medição de campo, por isso DH ≠ DI · sen Z");
                 sb.AppendLine("  nessa linha. O Az (vante) usa o ângulo adotado (média das séries — ver SÉRIES REPETIDAS), não o AH mostrado.");
             }

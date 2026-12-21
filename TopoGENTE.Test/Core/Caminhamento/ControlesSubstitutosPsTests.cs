@@ -90,7 +90,7 @@ namespace TopoGente.Test
         {
             var texto = Relatorio("PS-1", aceitar: false, FinalidadeLevantamentoEnum.LevantamentoNbr13133);
 
-            Assert.Contains("RESULTADO: Não conforme ao 5.6.5 a) — pendente de aceite do RT", texto);
+            Assert.Contains("RESULTADO: Não conforme ao 5.6.5 a) — aguarda aceite do responsável técnico", texto);
             Assert.Contains("Requisito NBR 13133:2021, 5.6.5 a) não atendido: não há visada de orientação na chegada;", texto);
             Assert.Contains("Tipo: laço que volta a M00, sem o ângulo de fechamento", texto);
             Assert.Contains("indetectável", texto);
@@ -100,7 +100,7 @@ namespace TopoGente.Test
             Assert.Contains("Ângulo M03 → M00 → M01", texto);
             Assert.Contains("= +4.3\"", texto);
             Assert.Contains("Linear:      L / 12000", texto);
-            Assert.Contains("Não calculadas: a PS só serve de apoio aprovada ou aceita", texto);
+            Assert.Contains("Não calculadas: a secundária só serve de apoio aprovada ou aceita", texto);
             Assert.Contains("| A00     |", texto);
         }
 
@@ -123,7 +123,7 @@ namespace TopoGente.Test
         {
             var texto = Relatorio("PS-2", aceitar: true, FinalidadeLevantamentoEnum.GeorreferenciamentoIncra);
 
-            Assert.Contains("RESULTADO: Não conforme (MTGIR 2ª ed., cap. 3, p. 41–43) — aceite do RT registrado", texto);
+            Assert.Contains("RESULTADO: Não conforme (MTGIR 2ª ed., cap. 3, p. 41–43) — aceite do responsável técnico registrado", texto);
             Assert.Contains("Tipo: enquadrada de M01 a M02, sem orientação na chegada", texto);
             Assert.Contains("não pode ser separado do erro de distância", Unir(texto));
             Assert.Contains("Exportação como conforme bloqueada (finalidade INCRA).", texto);

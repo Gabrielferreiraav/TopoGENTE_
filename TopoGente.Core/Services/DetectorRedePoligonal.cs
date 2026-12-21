@@ -186,7 +186,7 @@ public static class DetectorRedePoligonal
                                "(visada de conferência ou ponto com o mesmo nome de um vértice).");
 
         foreach (var p in detectadas.Where(p => p.Lances.Any(l => l.DescritorNaoPadrao)))
-            avisos.Add($"{p.Nome}: vantes reconhecidas pela topologia, com descritor fora do padrão: " +
+            avisos.Add($"{p.Nome}: vantes reconhecidas pela sequência das ocupações, mas com código de visada que não é de vante: " +
                        string.Join(", ", p.Lances.Where(l => l.DescritorNaoPadrao).Select(l => $"{l.De} → {l.Para} \"{l.Descritor}\" (linha {l.LinhaVisada})")) + ".");
 
         return new RedePoligonal

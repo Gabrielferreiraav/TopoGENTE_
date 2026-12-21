@@ -209,7 +209,7 @@ namespace TopoGente.Test
                 string m = File.ReadAllText(memoria);
                 var linhas = File.ReadAllLines(pontos);
 
-                Assert.Contains("MEDICOES REDUNDANTES - DECISOES DE EXCLUSAO (NBR 13133:2021, D9)", m);
+                Assert.Contains("MEDICOES REPETIDAS - DECISOES DE EXCLUSAO DE MEDICAO DISCORDANTE (NBR 13133:2021)", m);
                 Assert.Contains("M01 -> M02 (desnível) : M01 ocupação 1 (linha 8)", m);
                 Assert.Contains("excluida, PENDENTE DE CONFIRMACAO", m);
                 Assert.Contains("Cotas sob suspeita : 297 irradiacoes", m);
@@ -276,8 +276,35 @@ namespace TopoGente.Test
             string texto = Relatorio(ProcessarPp(reversoes));
 
             Assert.Contains("5 de 10 grandezas repetidas têm o pior par acima de 3σ", texto);
-            Assert.Contains("4 delas vêm de medição que a D9 excluiria e o usuário manteve (M01 ocupação 1)", texto);
+            Assert.Contains("4 delas vêm de medição discordante que o programa excluiria e o usuário manteve (M01 ocupação 1)", texto);
             Assert.Contains("Fora isso, são casos isolados", texto);
+        }
+
+        [Fact]
+        public void Relatorio_ExclusoesConfirmadas_ConferenciaDaReExplicadaPelaMedicaoExcluida()
+        {
+            // Rodada do usuário em 21/12: todas as exclusões confirmadas. A conferência da ré M01 → M00 (linha 7) passa
+            // de 10 mm porque usa justamente a medição excluída do lance M00 → M01; o relatório não pode mandar
+            // conferir a coordenada de M00 por isso.
+            var pendente = ProcessarPp();
+            var confirmacoes = pendente.LancesRedundantes.SelectMany(l => l.Grandezas).Where(g => g.ChaveExclusao != null)
+                .Select(g => new DecisaoExclusaoMedicao(g.ChaveExclusao!, DecisaoExclusaoEnum.Confirmada, "rt", new DateTime(2026, 12, 21)))
+                .ToList();
+            string texto = Relatorio(ProcessarPp(confirmacoes));
+
+            Assert.Contains("conferência da ré M01 → M00", texto);
+            Assert.Contains("Essa é a medição da linha 7, excluída do cálculo por discordar das demais medições do lance", texto);
+            Assert.Contains("a diferença confirma a exclusão e não indica erro na coordenada da ré.", texto);
+            Assert.DoesNotContain("Verifique a coordenada de 'M00'", texto);
+        }
+
+        [Fact]
+        public void Relatorio_SemCodigosInternos()
+        {
+            string texto = Relatorio(ProcessarPp());
+
+            Assert.DoesNotMatch(@"\(D\d+\)|\bD\d+\b|\bT\d+\b", texto);
+            Assert.DoesNotContain("candidata", texto);
         }
 
         [Fact]

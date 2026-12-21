@@ -309,7 +309,7 @@
                                                                 Command="{Binding DataContext.CalcularSecundariaCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                                 CommandParameter="{Binding}"
                                                                 Visibility="{Binding PodeCalcular, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                                        <Button Content="Registrar aceite do RT" Padding="8,1" Margin="0,0,6,0" FontSize="11"
+                                                        <Button Content="Aceite do responsável técnico" Padding="8,1" Margin="0,0,6,0" FontSize="11"
                                                                 AutomationProperties.Name="Registrar aceite do responsável técnico"
                                                                 Command="{Binding DataContext.RegistrarAceiteSecundariaCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                                 CommandParameter="{Binding}"

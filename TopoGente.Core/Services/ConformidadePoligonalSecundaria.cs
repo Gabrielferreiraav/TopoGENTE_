@@ -59,7 +59,7 @@ public static class ConformidadePoligonalSecundaria
     public const string TextoRequisito565a =
         "Requisito NBR 13133:2021, 5.6.5 a) não atendido: não há visada de orientação na chegada; o fechamento angular não pôde ser calculado.";
 
-    public const string RotuloPendente = "Não conforme ao 5.6.5 a) — pendente de aceite do RT";
+    public const string RotuloPendente = "Não conforme ao 5.6.5 a) — aguarda aceite do responsável técnico";
     public const string RotuloMtgir = "Não conforme (MTGIR 2ª ed., cap. 3, p. 41–43)";
 
     public static AvaliacaoConformidadePs Avaliar(
@@ -102,7 +102,7 @@ public static class ConformidadePoligonalSecundaria
             return new AvaliacaoConformidadePs
             {
                 Situacao = SituacaoConformidadePsEnum.NaoConformeMtgir,
-                Rotulo = aceite == null ? RotuloMtgir : $"{RotuloMtgir} — aceite do RT registrado, mas não supre o MTGIR",
+                Rotulo = aceite == null ? RotuloMtgir : $"{RotuloMtgir} — aceite do responsável técnico registrado, mas não supre o MTGIR",
                 RequisitoNaoAtendido = TextoRequisito565a,
                 Observacao = Observacao(resultado) +
                              " MTGIR 2ª ed., p. 41: no mínimo quatro vértices de referência, dois de partida e dois de chegada.",

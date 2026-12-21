@@ -88,7 +88,7 @@ namespace TopoGente.Core.Services
                             !string.Equals(leitura.PontoVisado, nomeProximaEstacao, StringComparison.OrdinalIgnoreCase))
                         {
                             throw new DadosInsuficientesException(
-                                $"Ruptura Topológica: O operador declarou a visada '{leitura.PontoVisado}' como VANTE na estação '{estacaoAtual.Nome}', " +
+                                $"Caderneta inconsistente: a visada '{leitura.PontoVisado}' foi anotada como VANTE na estação '{estacaoAtual.Nome}', " +
                                 $"mas a próxima estação no caminhamento é '{nomeProximaEstacao}'. Se este ponto for um apoio secundário, classifique-o como AUXILIAR.");
                         }
 

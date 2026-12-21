@@ -299,9 +299,7 @@ public EstadoMotor EstadoAtualMotor
 
 
             OnPropertyChanged(nameof(TextoStatusBar));
-
-
-
+            OnPropertyChanged(nameof(TextoSituacaoCalculo));
             NotifyCommandStates(); // Invalida o CanExecute de exportações e cálculos
 
 
@@ -321,6 +319,17 @@ public EstadoMotor EstadoAtualMotor
 
 
 
+
+/// <summary>Situação do cálculo em palavras (canto direito da barra de status), sem o nome interno do estado.</summary>
+public string TextoSituacaoCalculo => EstadoAtualMotor switch
+{
+    EstadoMotor.Bruto => "Situação: não calculado",
+    EstadoMotor.Calculando => "Situação: calculando",
+    EstadoMotor.Compensado => "Situação: compensado",
+    EstadoMotor.ReprovadoNorma => "Situação: fora da tolerância",
+    EstadoMotor.PendenteConfirmacao => "Situação: aguardando confirmação",
+    _ => string.Empty
+};
 
 // Texto reativo consumido pelo TextBlock da StatusBar no WPF
 
@@ -347,7 +356,7 @@ public string TextoStatusBar => EstadoAtualMotor switch
 
 
     EstadoMotor.ReprovadoNorma => "Erro de Tolerância (NBR Reprovada)",
-    EstadoMotor.PendenteConfirmacao => "Pendente de confirmação (exclusão de medição D9)",
+    EstadoMotor.PendenteConfirmacao => "Pendente de confirmação (exclusão de medição discordante)",
 
 
 
@@ -1253,11 +1262,12 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
                         $"   {(ReferenceEquals(m, excluida) ? "→ " : "   ")}{m.Rotulo}: {m.Valor:F4} m ({m.DesvioDaMedianaMm:+0.0;-0.0} mm da mediana)"));
                     string mensagem =
                         $"Lance {lance.De} → {lance.Para}, {g.NomeGrandeza}:\n{valores}\n\n" +
-                        $"A medição marcada se afasta {Math.Abs(g.DesvioPropostaMm):0.0} mm das demais (limite 3σ = {g.LimiteMm:0.0} mm), " +
-                        "e as demais concordam entre si. É uma rejeição estatística, sem causa física identificada " +
-                        "(costuma ser altura do instrumento ou do prisma anotada errada).\n\n" +
+                        $"A medição marcada (→) se afasta {Math.Abs(g.DesvioPropostaMm):0.0} mm da média das demais. O limite é " +
+                        $"{g.LimiteMm:0.0} mm: 3 vezes o desvio-padrão que o instrumento informado explica. As demais concordam entre si.\n" +
+                        "A exclusão é só estatística: o programa não sabe a causa. A mais comum é altura do instrumento " +
+                        "ou do prisma anotada errada; confira a caderneta antes de decidir.\n\n" +
                         "Excluir esta medição?\n  Sim (Yes) = excluir (vale a média das demais)\n  Não (No) = manter (vale a média de todas)\n  Cancelar (Cancel) = decidir depois";
-                    bool? resposta = _messageService.Perguntar(mensagem, "Medição discordante (D9)");
+                    bool? resposta = _messageService.Perguntar(mensagem, "Medição discordante");
                     if (resposta == null) continue;
 
                     _decisoesExclusao.RemoveAll(d => string.Equals(d.Chave, g.ChaveExclusao, StringComparison.OrdinalIgnoreCase));
@@ -2358,7 +2368,7 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
         }
 
         public string FinalidadeAviso => _finalidade == FinalidadeLevantamentoEnum.GeorreferenciamentoIncra
-            ? "INCRA: secundária sem visada de orientação na chegada não sai como conforme (MTGIR 2ª ed., p. 41), nem com aceite do RT."
+            ? "INCRA: secundária sem visada de orientação na chegada não sai como conforme (MTGIR 2ª ed., p. 41), nem com aceite do responsável técnico."
             : "NBR 13133: secundária sem visada de orientação na chegada só vale com aceite do responsável técnico (5.6.5 a)).";
 
         /// <summary>T6: estado da rede (PP aprovada → PS liberadas; PP alterada → PS invalidadas).</summary>
@@ -2423,7 +2433,7 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
             if (item == null || !_secundariasCalculadas.TryGetValue(item.Nome, out var calc)) return;
             if (_calculoRede.Secundaria(item.Nome) is not { PendenteAceiteRt: true, Aceite: null })
             {
-                _messageService.MostrarAviso($"A {item.Nome} não está pendente de aceite: o aceite do RT só cobre a falta do fechamento angular, com linear e cota dentro da tolerância.", "Aceite do RT");
+                _messageService.MostrarAviso($"A {item.Nome} não está pendente de aceite: o aceite do responsável técnico só cobre a falta do fechamento angular, com linear e cota dentro da tolerância.", "Aceite do responsável técnico");
                 return;
             }
 
@@ -4215,7 +4225,7 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
             if (perdidas.Count > 0)
                 avisosSecundarias.Add($"A poligonal principal mudou: {string.Join(", ", perdidas)} e as irradiações delas foram invalidadas. Calcule-as de novo.");
             if (secundarias?.AceitesDescartados.Count > 0)
-                avisosSecundarias.Add($"O aceite do RT de {string.Join(", ", secundarias.AceitesDescartados)} foi descartado: a PP ou o resultado da secundária mudou. Registre o aceite de novo.");
+                avisosSecundarias.Add($"O aceite do responsável técnico de {string.Join(", ", secundarias.AceitesDescartados)} foi descartado: a poligonal principal ou o resultado da secundária mudou. Registre o aceite de novo.");
             if (secundarias != null) avisosSecundarias.AddRange(secundarias.Avisos);
             if (avisosSecundarias.Count > 0)
                 _messageService.MostrarAviso(string.Join("\n", avisosSecundarias), "Secundárias invalidadas");
@@ -4719,7 +4729,7 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
                 AvisosDiagnostico.Add(alerta);
             }
             _messageService.MostrarAviso(
-                "PENDENTE DE CONFIRMAÇÃO (D9)\n\nOs fechamentos estão dentro da tolerância, mas há medições excluídas por discordarem " +
+                "PENDENTE DE CONFIRMAÇÃO\n\nOs fechamentos estão dentro da tolerância, mas há medições excluídas por discordarem " +
                 "das demais que ainda não foram confirmadas. A poligonal só é aprovada depois da sua decisão: calcule de novo e " +
                 "responda a cada exclusão.",
                 "Exclusão pendente");
@@ -4892,7 +4902,7 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
 
 
 
-        _messageService.MostrarErro($"Ruptura topologica na caderneta de campo:\n\n{ex.Message}", "Falha de Consistancia");
+        _messageService.MostrarErro($"A caderneta de campo tem uma inconsistência:\n\n{ex.Message}", "Caderneta inconsistente");
 
 
 
@@ -4912,7 +4922,7 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
 
 
 
-        _messageService.MostrarErro($"Erro crítico no motor de cálculo:\n\n{ex.Message}", "Falha Física");
+        _messageService.MostrarErro($"Erro interno no cálculo:\n\n{ex.Message}", "Falha Física");
 
 
 

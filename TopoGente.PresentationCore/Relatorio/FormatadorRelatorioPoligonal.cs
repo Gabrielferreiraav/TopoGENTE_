@@ -249,11 +249,11 @@ public sealed class FormatadorRelatorioPoligonal
         }
         if (partes.Count > 0) sb.AppendLine($"  ({string.Join("; ", partes)})");
         sb.AppendLine();
-        FormatarSecundarias(sb, dados);
+        FormatarSecundarias(sb, dados, tol);
     }
 
     /// <summary>T10: o que aconteceu com cada PS e quantos pontos dela estão no levantamento (cada PS tem relatório próprio).</summary>
-    private static void FormatarSecundarias(StringBuilder sb, DadosRelatorioPoligonal dados)
+    private static void FormatarSecundarias(StringBuilder sb, DadosRelatorioPoligonal dados, ParametrosTolerancia tol)
     {
         if (dados.Secundarias.Count == 0) return;
         sb.AppendLine("POLIGONAIS SECUNDÁRIAS (apoiadas nesta poligonal; cada uma tem relatório próprio)");
@@ -267,8 +267,15 @@ public sealed class FormatadorRelatorioPoligonal
         }
         int pontosPs = dados.Secundarias.Sum(p => p.Vertices + p.Irradiacoes);
         if (pontosPs > 0)
+        {
             sb.AppendLine($"  Pontos do levantamento: {dados.TotalPontos - pontosPs} da principal e {pontosPs} das secundárias; os vértices delas");
             sb.AppendLine("  substituem os mesmos pontos irradiados da principal como provisórios.");
+        }
+        if (tol.Preset == PresetToleranciaEnum.PoligonalSecundariaPS)
+        {
+            sb.AppendLine("  ATENÇÃO: esta é a poligonal principal da rede (as secundárias acima se apoiam nela), mas foi avaliada com as");
+            sb.AppendLine("  tolerâncias de Poligonal Secundária (PS). Confira a classe escolhida em Fechamento e Tolerâncias (NBR 13133:2021, 3.52).");
+        }
         sb.AppendLine();
     }
 
@@ -283,7 +290,7 @@ public sealed class FormatadorRelatorioPoligonal
         var checks = rel.Checks ?? new List<EventoQACheck>();
         var detalhados = checks
             .Where(c => EhConferenciaComReferencia(c) && (c.SemCoordenadaConhecida || c.ExcedeuDeltaXY || c.ExcedeuDeltaZ))
-            .Select(c => DescreverConferenciaComReferencia(c, rel))
+            .Select(c => DescreverConferenciaComReferencia(c, rel, dados))
             .ToList();
 
         int medidosFora = checks.Count(c => c.Tipo == TipoConferenciaQa.DuplaVisada && (c.ExcedeuDeltaXY || c.ExcedeuDeltaZ));
@@ -324,7 +331,21 @@ public sealed class FormatadorRelatorioPoligonal
     private static bool EhConferenciaComReferencia(EventoQACheck c) =>
         c.Tipo is TipoConferenciaQa.ConferenciaRe or TipoConferenciaQa.PontoControle;
 
-    private static string DescreverConferenciaComReferencia(EventoQACheck c, RelatorioQA rel)
+    /// <summary>
+    /// A medição da conferência da ré é uma das medições repetidas de um lance que o programa apontou como discordante?
+    /// (Ex.: na 1ª ocupação de M01, a distância até a ré M00 é também uma medição do lance M00 → M01.)
+    /// </summary>
+    private static AvaliacaoGrandezaLanceDto? MedicaoDiscordanteDaConferencia(EventoQACheck c, DadosRelatorioPoligonal dados) =>
+        dados.LancesRedundantes
+            .Where(l => (Mesmo(l.De, c.EstacaoOcupada) && Mesmo(l.Para, c.TargetPoint)) || (Mesmo(l.De, c.TargetPoint) && Mesmo(l.Para, c.EstacaoOcupada)))
+            .Select(l => l.DistanciaHorizontal)
+            .FirstOrDefault(g => g.ExclusaoProposta is { } m &&
+                                 (m.LinhaArquivo == c.LinhaCaderneta || m.LinhaArquivo == c.LinhaCadernetaRelacionada));
+
+    private static bool Mesmo(string? a, string? b) =>
+        a != null && b != null && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private static string DescreverConferenciaComReferencia(EventoQACheck c, RelatorioQA rel, DadosRelatorioPoligonal dados)
     {
         string tolH = Mm(rel.ToleranciaCheckDeltaXY);
         string tolZ = Mm(rel.ToleranciaCheckDeltaZ);
@@ -342,7 +363,15 @@ public sealed class FormatadorRelatorioPoligonal
             string distancia = c.ExcedeuDeltaXY && c.DistanciaMedidaMetros is double med && c.DistanciaCalculadaMetros is double calc
                 ? $"a distância medida ({med.ToString("F3", Inv)} m) difere da calculada pelas coordenadas ({calc.ToString("F3", Inv)} m)\nem {Mm(c.DeltaXY ?? 0)} (tolerância {tolH})."
                 : "a distância medida confere com a calculada pelas coordenadas.";
-            return $"conferência da ré {c.EstacaoOcupada} → {c.TargetPoint}: {distancia}{cota}\n" +
+            var discordante = MedicaoDiscordanteDaConferencia(c, dados);
+            if (discordante != null && discordante.ExclusaoEmVigor)
+                return $"conferência da ré {c.EstacaoOcupada} → {c.TargetPoint}: {distancia}{cota}\n" +
+                       $"Essa é a medição da linha {discordante.ExclusaoProposta!.LinhaArquivo}, excluída do cálculo por discordar das demais medições do lance\n" +
+                       "(ver MEDIÇÕES REDUNDANTES DOS LANCES): a diferença confirma a exclusão e não indica erro na coordenada da ré.";
+            string apontada = discordante != null
+                ? $"Essa é a medição da linha {discordante.ExclusaoProposta!.LinhaArquivo}, que o programa apontou como discordante e foi mantida.\n"
+                : string.Empty;
+            return $"conferência da ré {c.EstacaoOcupada} → {c.TargetPoint}: {distancia}{cota}\n" + apontada +
                    $"Verifique a coordenada de '{c.TargetPoint}' e a medição da ré. Se a coordenada de '{c.TargetPoint}' estiver errada,\n" +
                    "o azimute de partida e a orientação de toda a poligonal também estarão.";
         }
@@ -446,7 +475,7 @@ public sealed class FormatadorRelatorioPoligonal
         if (explicadas.Count > 0)
         {
             var rotulos = explicadas.Select(i => $"{i.Mantida!.Estacao} ocupação {i.Mantida.NumeroOcupacao}").Distinct().ToList();
-            sb.AppendLine($"  {explicadas.Count} delas vêm de medição que a D9 excluiria e o usuário manteve ({string.Join(", ", rotulos)}): a dispersão é dessa medição, não do instrumento.");
+            sb.AppendLine($"  {explicadas.Count} delas vêm de medição discordante que o programa excluiria e o usuário manteve ({string.Join(", ", rotulos)}): a dispersão é dessa medição, não do instrumento.");
         }
 
         var restantes = acima.Where(i => i.Mantida == null).ToList();
@@ -476,9 +505,10 @@ public sealed class FormatadorRelatorioPoligonal
     {
         if (dados.LancesRedundantes.Count == 0) return;
 
-        sb.AppendLine("MEDIÇÕES REDUNDANTES DOS LANCES — uma medição por ocupação; a mediana só aponta a candidata (D9)");
-        sb.AppendLine("  Exclusão: candidata além de 3σ da média das demais (σ a priori do instrumento), as demais concordando entre si,");
-        sb.AppendLine("  no mínimo 3 ocupações e no máximo 1 exclusão por lance. Rejeição estatística, sem causa física identificada.");
+        sb.AppendLine("MEDIÇÕES REDUNDANTES DOS LANCES — cada ocupação do aparelho conta como uma medição");
+        sb.AppendLine("  Exclusão: a medição mais afastada da mediana sai se ficar além de 3σ da média das demais (σ = desvio-padrão");
+        sb.AppendLine("  esperado do instrumento), com as demais concordando entre si, no mínimo 3 ocupações e no máximo 1 exclusão por");
+        sb.AppendLine("  lance. Rejeição estatística, sem causa física identificada.");
         foreach (var lance in dados.LancesRedundantes)
         {
             foreach (var g in lance.Grandezas)

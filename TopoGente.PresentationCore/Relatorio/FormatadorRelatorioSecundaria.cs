@@ -49,7 +49,7 @@ public static class FormatadorRelatorioSecundaria
             sb.AppendLine($"Caderneta: {d.NomeArquivo} · Emitido em {d.EmitidoEm.ToString("dd/MM/yyyy HH:mm", Inv)}");
         sb.AppendLine($"Tipo: {Tipo(ps)}");
         sb.AppendLine($"Sequência: {string.Join(" → ", ps.Estacoes)}   (ré na partida: {ps.Re})");
-        sb.AppendLine($"Apoio: vértices compensados da poligonal principal (NBR 13133:2021, 3.52 e 5.3.3) · versão da PP {Curta(r.VersaoPrincipalUsada)}");
+        sb.AppendLine("Apoio: vértices compensados da poligonal principal deste cálculo (NBR 13133:2021, 3.52 e 5.3.3)");
         sb.AppendLine($"Orientação da partida: azimute {ps.Partida} → {ps.Re} = {Gms(r.AzimutePartidaReGraus)} ({r.OrigemAzimute})");
 
         if (c.RequisitoNaoAtendido != null || c.Observacao != null || c.Aceite != null)
@@ -65,7 +65,7 @@ public static class FormatadorRelatorioSecundaria
             }
             else if (c.Situacao == SituacaoConformidadePsEnum.PendenteAceiteRt)
             {
-                Paragrafo(sb, "Sem aceite do responsável técnico: a PS não serve de apoio e as irradiações das estações dela não são calculadas.", "  ");
+                Paragrafo(sb, "Sem aceite do responsável técnico: a secundária não serve de apoio e as irradiações das estações dela não são calculadas.", "  ");
             }
             if (!c.PodeExportarComoConforme && c.Situacao == SituacaoConformidadePsEnum.NaoConformeMtgir)
                 Paragrafo(sb, "Exportação como conforme bloqueada (finalidade INCRA).", "  ");
@@ -85,7 +85,7 @@ public static class FormatadorRelatorioSecundaria
         sb.AppendLine(r.Compensada
             ? (r.FechamentoAngularVerificavel
                 ? "  Compensação: erro angular dividido igualmente; linear (Bowditch) e cota proporcionais à distância acumulada."
-                : "  Compensação: só linear (Bowditch) e cota, proporcionais à distância acumulada; sem correção angular (D2).")
+                : "  Compensação: só linear (Bowditch) e cota, proporcionais à distância acumulada; sem correção angular.")
             : "  Compensação: NÃO aplicada (fechamento fora da tolerância); os vértices abaixo são os calculados.");
 
         sb.AppendLine();
@@ -138,7 +138,8 @@ public static class FormatadorRelatorioSecundaria
             sb.AppendLine($"| {k + 1,2} | {Truncar($"{l.De} → {l.Para}", 14),-14} | {Truncar(re, 7),-7} | {Gms(l.AnguloHorizontalGraus),12} | {l.DistanciaHorizontalM.ToString("F4", Inv),10} | {Sinal(l.DesnivelM, "0.0000"),10} | {Truncar(l.Origem, 43),-43} |");
         }
         sb.AppendLine(borda1);
-        sb.AppendLine("Ângulo: horário, da ré para a vante (média das séries, quando houver). DH/DN: média das medições do lance (D9).");
+        sb.AppendLine("Ângulo: horário, da ré para a vante (média das séries, quando houver).");
+        sb.AppendLine("DH/DN: média das medições do lance, sem as excluídas por discordarem das demais.");
 
         sb.AppendLine();
         sb.AppendLine(Regua);
@@ -166,7 +167,7 @@ public static class FormatadorRelatorioSecundaria
         {
             sb.AppendLine(c.PodeServirDeApoio
                 ? "  Ainda não calculadas."
-                : "  Não calculadas: a PS só serve de apoio aprovada ou aceita pelo responsável técnico.");
+                : "  Não calculadas: a secundária só serve de apoio aprovada ou aceita pelo responsável técnico.");
         }
         else
         {
@@ -224,7 +225,6 @@ public static class FormatadorRelatorioSecundaria
     private static string Seg(double s) => $"{s.ToString("0.00", Inv)}\"";
     private static string Sinal(double v, string formato) => (v >= 0 ? "+" : "-") + Math.Abs(v).ToString(formato, Inv);
     private static string Milhar(double v) => double.IsInfinity(v) ? "∞" : Math.Round(v).ToString("#,0", Inv).Replace(',', ' ');
-    private static string Curta(string? versao) => string.IsNullOrEmpty(versao) ? "—" : versao.Length > 12 ? versao[..12] : versao;
     private static string Truncar(string? t, int n) => t == null ? string.Empty : t.Length <= n ? t : t[..(n - 1)] + "…";
 
     private static string Gms(double graus)

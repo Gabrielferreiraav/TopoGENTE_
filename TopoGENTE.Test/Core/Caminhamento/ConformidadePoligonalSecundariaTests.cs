@@ -40,7 +40,7 @@ namespace TopoGente.Test
             var a = ConformidadePoligonalSecundaria.Avaliar(Ps(), FinalidadeLevantamentoEnum.LevantamentoNbr13133, null);
 
             Assert.Equal(SituacaoConformidadePsEnum.PendenteAceiteRt, a.Situacao);
-            Assert.Equal("Não conforme ao 5.6.5 a) — pendente de aceite do RT", a.Rotulo);
+            Assert.Equal("Não conforme ao 5.6.5 a) — aguarda aceite do responsável técnico", a.Rotulo);
             Assert.Equal(ConformidadePoligonalSecundaria.TextoRequisito565a, a.RequisitoNaoAtendido);
             Assert.False(a.PodeServirDeApoio);
             Assert.False(a.PodeExportarComoConforme);

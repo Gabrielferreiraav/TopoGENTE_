@@ -137,7 +137,7 @@ public sealed class CalculoRedePoligonal
             throw new InvalidOperationException($"A secundária '{nome}' foi calculada sobre outra versão da principal: calcule-a de novo antes do aceite.");
         if (!s.PendenteAceiteRt)
             throw new InvalidOperationException(
-                $"A secundária '{nome}' não está pendente de aceite: o aceite do RT só cobre a falta do fechamento angular (5.6.5 a)), " +
+                $"A secundária '{nome}' não está pendente de aceite: o aceite do responsável técnico só cobre a falta do fechamento angular (5.6.5 a)), " +
                 "com os fechamentos linear e de cota dentro da tolerância.");
         _secundarias[s.Nome] = s with { Estado = EstadoPoligonalEnum.Aprovada, Aceite = aceite };
     }
@@ -161,7 +161,7 @@ public sealed class CalculoRedePoligonal
                 ? "calculada sobre outra versão da principal"
                 : s.PendenteAceiteRt ? "pendente de aceite do responsável técnico (5.6.5 a))" : "não aprovada";
         throw new DadosInsuficientesException(
-            $"As irradiações da secundária '{nome}' só podem ser calculadas com ela aprovada ou aceita pelo RT (situação atual: {situacao}).");
+            $"As irradiações da secundária '{nome}' só podem ser calculadas com ela aprovada ou aceita pelo responsável técnico (situação atual: {situacao}).");
     }
 
     public SituacaoSecundaria? Secundaria(string nome) => _secundarias.TryGetValue(nome, out var s) ? s : null;
