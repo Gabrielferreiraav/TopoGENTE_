@@ -27,6 +27,9 @@ namespace TopoGente.Core.Entities
         /// <summary>Instrumento usado em campo (D12). Nulo = não informado: vale o nominal da classe da poligonal.</summary>
         public PerfilInstrumento? PerfilInstrumento { get; set; }
 
+        /// <summary>D13: finalidade do levantamento (padrão: NBR 13133). Define o estado das PS sem fechamento angular (D2).</summary>
+        public FinalidadeLevantamentoEnum Finalidade { get; set; } = FinalidadeLevantamentoEnum.LevantamentoNbr13133;
+
         public PreferenciasExibicaoDTO? PreferenciasExibicao { get; set; }
 
         /// <summary>Metadados do cenário escolhido pelo usuário.</summary>

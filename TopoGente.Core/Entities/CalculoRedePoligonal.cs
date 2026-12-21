@@ -24,7 +24,11 @@ public enum EstadoPoligonalEnum
 }
 
 /// <summary>Situação de uma secundária e a versão da PP com que foi calculada.</summary>
-public sealed record SituacaoSecundaria(string Nome, EstadoPoligonalEnum Estado, string? VersaoPrincipalUsada);
+/// <param name="PendenteAceiteRt">Fechamentos linear e de cota dentro, mas sem fechamento angular (D2).</param>
+/// <param name="Aceite">Aceite do responsável técnico (T19); some se a PS for invalidada.</param>
+public sealed record SituacaoSecundaria(
+    string Nome, EstadoPoligonalEnum Estado, string? VersaoPrincipalUsada,
+    bool PendenteAceiteRt = false, AceiteResponsavelTecnico? Aceite = null);
 
 /// <summary>A PS foi pedida antes de haver uma PP aprovada (NBR 13133:2021, 3.52 e 5.3.3: a PS se apoia na PP).</summary>
 public sealed class PoligonalPrincipalNaoAprovadaException : DadosInsuficientesException
@@ -92,7 +96,7 @@ public sealed class CalculoRedePoligonal
             bool calculada = s.Estado is EstadoPoligonalEnum.Aprovada or EstadoPoligonalEnum.NaoAprovada;
             if (calculada && (!aprovada || !string.Equals(s.VersaoPrincipalUsada, versao, StringComparison.Ordinal)))
             {
-                _secundarias[s.Nome] = s with { Estado = EstadoPoligonalEnum.Invalidada };
+                _secundarias[s.Nome] = s with { Estado = EstadoPoligonalEnum.Invalidada, Aceite = null }; // o aceite era daquele cálculo
                 invalidadas.Add(s.Nome);
             }
         }
@@ -106,14 +110,39 @@ public sealed class CalculoRedePoligonal
             throw new PoligonalPrincipalNaoAprovadaException(nomeSecundaria, EstadoPrincipal);
     }
 
-    /// <summary>Registra o cálculo de uma secundária sobre a versão em vigor da principal (que tem de estar aprovada).</summary>
-    public void RegistrarCalculoSecundaria(string nome, bool aprovada)
+    /// <summary>
+    /// Registra o cálculo de uma secundária sobre a versão em vigor da principal (que tem de estar aprovada).
+    /// Recalcular descarta o aceite anterior: o RT aceitou aquele resultado, não o novo.
+    /// </summary>
+    public void RegistrarCalculoSecundaria(string nome, bool aprovada, bool pendenteAceiteRt = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(nome);
         ExigirPrincipalAprovada(nome);
         _secundarias[nome] = new SituacaoSecundaria(nome.Trim(),
-            aprovada ? EstadoPoligonalEnum.Aprovada : EstadoPoligonalEnum.NaoAprovada, VersaoPrincipal);
+            aprovada ? EstadoPoligonalEnum.Aprovada : EstadoPoligonalEnum.NaoAprovada, VersaoPrincipal,
+            PendenteAceiteRt: !aprovada && pendenteAceiteRt);
     }
+
+    /// <summary>
+    /// T19 (D2): aceite do RT para uma PS calculada sobre a PP em vigor, com linear e cota dentro e sem fechamento
+    /// angular. A partir daí ela serve de apoio (<see cref="EstadoPoligonalEnum.Aprovada"/>). Se a finalidade é
+    /// INCRA, o aceite fica registrado, mas a conformidade continua negada (<see cref="Services.ConformidadePoligonalSecundaria"/>).
+    /// </summary>
+    public void RegistrarAceiteRt(string nome, AceiteResponsavelTecnico aceite)
+    {
+        ArgumentNullException.ThrowIfNull(aceite);
+        if (!_secundarias.TryGetValue(nome, out var s))
+            throw new InvalidOperationException($"A secundária '{nome}' ainda não foi calculada: não há o que aceitar.");
+        if (s.Estado == EstadoPoligonalEnum.Invalidada || !string.Equals(s.VersaoPrincipalUsada, VersaoPrincipal, StringComparison.Ordinal))
+            throw new InvalidOperationException($"A secundária '{nome}' foi calculada sobre outra versão da principal: calcule-a de novo antes do aceite.");
+        if (!s.PendenteAceiteRt)
+            throw new InvalidOperationException(
+                $"A secundária '{nome}' não está pendente de aceite: o aceite do RT só cobre a falta do fechamento angular (5.6.5 a)), " +
+                "com os fechamentos linear e de cota dentro da tolerância.");
+        _secundarias[s.Nome] = s with { Estado = EstadoPoligonalEnum.Aprovada, Aceite = aceite };
+    }
+
+    public SituacaoSecundaria? Secundaria(string nome) => _secundarias.TryGetValue(nome, out var s) ? s : null;
 
     public EstadoPoligonalEnum EstadoSecundaria(string nome) =>
         _secundarias.TryGetValue(nome, out var s) ? s.Estado : EstadoPoligonalEnum.NaoCalculada;

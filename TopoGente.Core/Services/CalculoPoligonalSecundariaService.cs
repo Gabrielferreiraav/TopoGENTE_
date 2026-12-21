@@ -39,7 +39,7 @@ public static class CalculoPoligonalSecundariaService
         var entrada = Preparar(ps, todasEstacoes, principalCompensada, perfil, decisoes, tolerancias, ModoObservacoesLanceEnum.Redundantes)
             with { VersaoPrincipalUsada = rede.VersaoPrincipal };
         var resultado = CalculadoraPoligonalApoiada.Calcular(entrada);
-        rede.RegistrarCalculoSecundaria(ps.Nome, resultado.Aprovada);
+        rede.RegistrarCalculoSecundaria(ps.Nome, resultado.Aprovada, resultado.PendenteAceiteRt);
         return resultado;
     }
 

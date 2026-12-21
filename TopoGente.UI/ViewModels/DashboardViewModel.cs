@@ -2331,6 +2331,36 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
         public bool PossuiPoligonaisDetectadas => PoligonaisDetectadas.Count > 0;
 
+        /// <summary>D13: opções de finalidade do levantamento, como aparecem na tela.</summary>
+        public IReadOnlyList<KeyValuePair<FinalidadeLevantamentoEnum, string>> FinalidadesDisponiveis { get; } =
+        [
+            new(FinalidadeLevantamentoEnum.LevantamentoNbr13133, "Levantamento topográfico (NBR 13133)"),
+            new(FinalidadeLevantamentoEnum.GeorreferenciamentoIncra, "Georreferenciamento de imóvel rural (INCRA)")
+        ];
+
+        private FinalidadeLevantamentoEnum _finalidade = FinalidadeLevantamentoEnum.LevantamentoNbr13133;
+
+        /// <summary>
+        /// D13/T19: finalidade do levantamento, gravada no projeto. Com INCRA, a PS sem fechamento angular fica
+        /// "Não conforme (MTGIR)" mesmo com aceite do RT e não sai como conforme.
+        /// </summary>
+        public FinalidadeLevantamentoEnum FinalidadeSelecionada
+        {
+            get => _finalidade;
+            set
+            {
+                if (SetProperty(ref _finalidade, value))
+                {
+                    ProjetoModificado = true;
+                    OnPropertyChanged(nameof(FinalidadeAviso));
+                }
+            }
+        }
+
+        public string FinalidadeAviso => _finalidade == FinalidadeLevantamentoEnum.GeorreferenciamentoIncra
+            ? "INCRA: secundária sem visada de orientação na chegada não sai como conforme (MTGIR 2ª ed., p. 41), nem com aceite do RT."
+            : "NBR 13133: secundária sem visada de orientação na chegada só vale com aceite do responsável técnico (5.6.5 a)).";
+
         /// <summary>T6: estado da rede (PP aprovada → PS liberadas; PP alterada → PS invalidadas).</summary>
         private readonly CalculoRedePoligonal _calculoRede = new();
         public CalculoRedePoligonal CalculoRede => _calculoRede;
@@ -2339,6 +2369,7 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
         {
             foreach (var item in PoligonaisDetectadas) item.AtualizarSituacao(_calculoRede);
         }
+
 
         /// <summary>Roda o detector (T4) sobre as ocupações e atualiza a lista da tela.</summary>
         private void AtualizarRedeDetectada(IReadOnlyList<Estacao> ocupacoes)
@@ -4847,6 +4878,9 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
 
 
                 PerfilInstrumento.Carregar(projeto.PerfilInstrumento);
+                _finalidade = projeto.Finalidade; // sem marcar o projeto como modificado
+                OnPropertyChanged(nameof(FinalidadeSelecionada));
+                OnPropertyChanged(nameof(FinalidadeAviso));
                 InvalidarResultado(); AtualizarListaEstacoes();
 
 
@@ -4976,6 +5010,7 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
                     Estacoes = _estacoesEmMemoria,
                     Tolerancias = ToleranciasAtuais,
                     PerfilInstrumento = PerfilInstrumento.PerfilInformado,
+                    Finalidade = FinalidadeSelecionada,
                     PreferenciasExibicao = new PreferenciasExibicaoDTO
                     {
                         UnidadeLinear = UnidadeLinearSelecionada.ToString(),

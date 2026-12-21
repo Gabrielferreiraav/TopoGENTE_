@@ -731,6 +731,14 @@
                                         </StackPanel>
                                     </Border>
 
+                                    <!-- D13/T19: finalidade do levantamento -->
+                                    <TextBlock Text="Finalidade do levantamento:" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}" Margin="0,0,0,2"/>
+                                    <ComboBox x:Name="ComboFinalidade" ItemsSource="{Binding FinalidadesDisponiveis}"
+                                              SelectedValuePath="Key" DisplayMemberPath="Value"
+                                              SelectedValue="{Binding FinalidadeSelecionada, Mode=TwoWay}"
+                                              AutomationProperties.Name="Finalidade do levantamento" Margin="0,0,0,2"/>
+                                    <TextBlock Text="{Binding FinalidadeAviso}" FontSize="10" TextWrapping="Wrap" Foreground="#9CDCFE" Margin="0,0,0,8"/>
+
                                     <TextBlock Text="Preset Normativo:" FontSize="10" Foreground="{DynamicResource MahApps.Brushes.IdealForegroundDisabled}" Margin="0,0,0,2"/>
                                     <ComboBox ItemsSource="{Binding PresetsToleranciaDisponiveis}" 
                                               SelectedItem="{Binding PresetToleranciaSelecionado, Mode=TwoWay}" 
