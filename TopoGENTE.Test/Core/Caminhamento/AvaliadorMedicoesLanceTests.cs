@@ -209,7 +209,7 @@ namespace TopoGente.Test
                 string m = File.ReadAllText(memoria);
                 var linhas = File.ReadAllLines(pontos);
 
-                Assert.Contains("MEDICOES REDUNDANTES EXCLUIDAS (NBR 13133:2021, D9)", m);
+                Assert.Contains("MEDICOES REDUNDANTES - DECISOES DE EXCLUSAO (NBR 13133:2021, D9)", m);
                 Assert.Contains("M01 -> M02 (desnível) : M01 ocupação 1 (linha 8)", m);
                 Assert.Contains("excluida, PENDENTE DE CONFIRMACAO", m);
                 Assert.Contains("Cotas sob suspeita : 297 irradiacoes", m);

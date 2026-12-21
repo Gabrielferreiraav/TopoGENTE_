@@ -379,6 +379,17 @@ namespace TopoGente.Test
 
             var terceiraM01 = trilha.Estacoes.Single(r => r.NomeEstacao == "M01" && r.NumeroSessao == 3);
             terceiraM01.Justificativa.Should().Contain("vante 'B00' sai do anel");
+
+            // As estações das secundárias não são vértices deste cálculo: as leituras delas ficam para a PS (T8).
+            var a00 = trilha.Estacoes.Single(r => r.NomeEstacao == "A00");
+            a00.Papel.Should().Be(PapelTopologicoEnum.EstacaoForaDoCalculo);
+            a00.Justificativa.Should().Contain("as 249 irradiação(ões) só são calculadas com a secundária aprovada");
+            // Mesma conta do T8: 550 pontos nas cinco estações das PS.
+            trilha.Estacoes.Where(r => r.Papel == PapelTopologicoEnum.EstacaoForaDoCalculo).Sum(r => r.TotalIrradiacoesVinculadas).Should().Be(550);
+            trilha.Estacoes.Where(r => new[] { "A00", "A01", "A02", "B00", "B01" }.Contains(r.NomeEstacao))
+                .Should().OnlyContain(r => r.Papel == PapelTopologicoEnum.EstacaoForaDoCalculo).And.HaveCount(5);
+            trilha.Estacoes.Where(r => r.NomeEstacao.StartsWith("M"))
+                .Should().NotContain(r => r.Papel == PapelTopologicoEnum.EstacaoForaDoCalculo);
         }
 
         [Fact]

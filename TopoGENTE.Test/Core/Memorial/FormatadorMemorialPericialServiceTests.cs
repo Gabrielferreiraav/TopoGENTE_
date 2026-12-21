@@ -152,6 +152,33 @@ namespace TopoGente.Test
             texto.Should().MatchRegex(@"\|\s*1\s*\|\s*P1\s*\|\s*-26\.9354\s*\|\s*\+23\.4058\s*\|\s*721993\.7766\s*\|\s*7702659\.1928\s*\|\s*651\.7986");
 
             texto.Should().MatchRegex(@"Perímetro \(soma das DH\):\s*77\.796\s*m");
+            texto.Should().NotContain("* Lance com medições repetidas", "DH e DN desta linha saem de DI e Z");
+        }
+
+        [Fact]
+        public void FormatarCapitulo2_DhAdotadoDiferenteDaLinha_MarcaOLanceEExplica()
+        {
+            // Lance com medições repetidas (D9): DH/DN são a média, mas AH/Z/DI mostram a 1ª medição.
+            var memorialLances = new MemorialLancesDto
+            {
+                PerimetroTotal = 210.2916,
+                Lances = new List<PassoLanceGeometricoDto>
+                {
+                    new()
+                    {
+                        OrdemLance = 1, EstacaoOrigem = "M01", EstacaoVante = "M02", PontoRe = "M00",
+                        AnguloHzGraus = 148.02139, AnguloVGraus = 84.62939, DistanciaInclinada = 211.2430,
+                        AlturaInstrumento = 1.545, AlturaAlvo = 1.580,
+                        DistanciaHorizontal = 210.2916, DeltaZ = 19.6376
+                    }
+                }
+            };
+
+            string texto = _formatador.FormatarCapitulo2MemorialLances(memorialLances);
+
+            texto.Should().MatchRegex(@"\|\s*1\*\s*\|\s*M01 → M02");
+            texto.Should().Contain("* Lance com medições repetidas: DH e DN são os valores adotados");
+            texto.Should().Contain("O Az (vante) usa o ângulo adotado");
         }
 
         [Fact]

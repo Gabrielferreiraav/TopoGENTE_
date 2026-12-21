@@ -328,6 +328,18 @@ namespace TopoGente.Core.Services
                     // de montar o aparelho de novo, não o motivo (o texto anterior afirmava o contrário).
                     justificativa = $"Faz a visada de fechamento angular.{TextoAlturaDiferente(deltaHi, s1)}";
                 }
+                else if (nomesAnel.Count > 0 && !nomesAnel.Contains(est.Nome))
+                {
+                    // Estação de outra poligonal (ex.: A00 da PS-1): não é vértice deste cálculo e suas leituras
+                    // não entram aqui — só com a secundária calculada e aprovada.
+                    papel = PapelTopologicoEnum.EstacaoForaDoCalculo;
+                    // Visadas a estações ocupadas (ré medida, vante da PS) não são irradiação: mesma conta do T8.
+                    totalIrr = est.Leituras.Count(l => !EhLeituraRe(l) && !string.Equals(l.Purpose, "vante", StringComparison.OrdinalIgnoreCase) &&
+                                                       !estacoesUnificadas.Any(o => string.Equals(o.Nome, l.PontoVisado?.Trim(), StringComparison.OrdinalIgnoreCase)));
+                    justificativa = $"Fora da poligonal deste cálculo (vértice de secundária): as {totalIrr} irradiação(ões) só são calculadas com a secundária aprovada."
+                                    + (!string.IsNullOrWhiteSpace(pontoRe) ? $" Ré '{pontoRe}'." : string.Empty);
+                    if (est.NumeroSessao <= 1) mapaSessao1PorNome[est.Nome] = est;
+                }
                 else if (est.NumeroSessao > 1)
                 {
                     papel = PapelTopologicoEnum.VerticeIntermediario;

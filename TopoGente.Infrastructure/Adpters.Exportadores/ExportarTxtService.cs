@@ -51,7 +51,7 @@ namespace TopoGente.Infrastructure.Adapters.Exportadores
                 .ToList();
             if (propostas.Count == 0) return;
 
-            writer.WriteLine("MEDICOES REDUNDANTES EXCLUIDAS (NBR 13133:2021, D9) : ");
+            writer.WriteLine("MEDICOES REDUNDANTES - DECISOES DE EXCLUSAO (NBR 13133:2021, D9) : ");
             foreach (var (l, g) in propostas)
             {
                 string situacao = g.Decisao switch
