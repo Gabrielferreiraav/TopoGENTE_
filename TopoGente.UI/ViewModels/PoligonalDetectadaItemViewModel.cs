@@ -6,8 +6,8 @@ using TopoGente.Core.Services;
 namespace TopoGente.UI.ViewModels;
 
 /// <summary>
-/// T5: uma poligonal achada pelo detector (T4), como aparece na aba Poligonal. Só leitura: a PP vira a sequência
-/// sugerida; as PS ficam bloqueadas até a PP ser aprovada (T6/T7).
+/// T5: uma poligonal achada pelo detector (T4), como aparece na aba Poligonal. A PP vira a sequência sugerida; as PS
+/// ficam bloqueadas até a PP ser aprovada (T6) e então podem ser calculadas, aceitas e exportadas (T10).
 /// </summary>
 public sealed class PoligonalDetectadaItemViewModel : ObservableObject
 {
@@ -36,9 +36,10 @@ public sealed class PoligonalDetectadaItemViewModel : ObservableObject
         AtualizarSituacao(null);
     }
 
-    /// <summary>T6: situação conforme o estado da rede (PP aprovada libera as PS; PP alterada invalida as calculadas).</summary>
-    public void AtualizarSituacao(CalculoRedePoligonal? rede)
+    /// <summary>T6/T10: situação conforme o estado da rede e o cálculo da PS (null = não calculada).</summary>
+    public void AtualizarSituacao(CalculoRedePoligonal? rede, SecundariaCalculada? calculo = null)
     {
+        Calculo = calculo;
         var p = Poligonal;
         string principal = p.ApoiadaEm ?? "PP";
         Situacao = EhPrincipal
@@ -54,14 +55,46 @@ public sealed class PoligonalDetectadaItemViewModel : ObservableObject
                     ? $"Secundária apoiada na {principal}: fora desta entrega (PS apoiada em outra PS, D6)."
                     : rede?.EstadoSecundaria(p.Nome) == EstadoPoligonalEnum.Invalidada
                         ? "INVALIDADA: a PP mudou depois do cálculo desta secundária; calcule-a de novo."
-                        : rede?.SecundariaLiberada == true
-                            ? "Secundária apoiada na PP: liberada (PP aprovada). O cálculo da secundária entra na próxima etapa."
-                            : "Secundária apoiada na PP: bloqueada até a PP ser aprovada.";
+                        : calculo != null
+                            ? calculo.Conformidade.Rotulo
+                            : rede?.SecundariaLiberada == true
+                                ? "Secundária apoiada na PP: liberada (PP aprovada). Use \"Calcular secundária\"."
+                                : "Secundária apoiada na PP: bloqueada até a PP ser aprovada.";
         Liberada = !EhPrincipal && rede?.SecundariaLiberada == true && p.Tipo != TipoPoligonalDetectadaEnum.Aberta
                    && string.Equals(principal, "PP", System.StringComparison.OrdinalIgnoreCase);
+        var r = calculo?.Resultado;
+        Resumo = r == null ? string.Empty : TextoResumo(r, calculo!.Irradiacoes);
+        PodeAceitar = calculo != null && rede?.Secundaria(Nome) is { PendenteAceiteRt: true, Aceite: null };
         OnPropertyChanged(nameof(Situacao));
         OnPropertyChanged(nameof(Liberada));
+        OnPropertyChanged(nameof(Calculo));
+        OnPropertyChanged(nameof(Calculada));
+        OnPropertyChanged(nameof(Resumo));
+        OnPropertyChanged(nameof(PodeAceitar));
+        OnPropertyChanged(nameof(PodeCalcular));
     }
+
+    private static string TextoResumo(ResultadoPoligonal r, ResultadoIrradiacoesSecundaria? irr)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        string precisao = double.IsInfinity(r.PrecisaoDenominador) ? "∞" : System.Math.Round(r.PrecisaoDenominador).ToString("#,0", inv).Replace(',', ' ');
+        string irradiacoes = irr != null ? $"{irr.Pontos.Count} irradiações calculadas." : "irradiações não calculadas (a PS ainda não serve de apoio).";
+        return $"Linear {(r.ErroLinear * 1000).ToString("0.00", inv)} mm (1:{precisao}; tolerância {(r.ToleranciaLinear * 1000).ToString("0.0", inv)} mm); " +
+               $"cota {(r.ErroCota * 1000).ToString("+0.00;-0.00", inv)} mm; {irradiacoes}";
+    }
+
+    /// <summary>T10: resultado do cálculo desta PS no último processamento; null se não calculada.</summary>
+    public SecundariaCalculada? Calculo { get; private set; }
+    public bool Calculada => Calculo != null;
+
+    /// <summary>Fechamentos e irradiações da PS calculada, em uma linha.</summary>
+    public string Resumo { get; private set; } = string.Empty;
+
+    /// <summary>PS calculada, pendente de aceite do RT e ainda sem aceite.</summary>
+    public bool PodeAceitar { get; private set; }
+
+    /// <summary>Liberada e ainda não calculada.</summary>
+    public bool PodeCalcular => Liberada && !Calculada;
 
     public PoligonalDetectada Poligonal { get; }
     public string Nome { get; }

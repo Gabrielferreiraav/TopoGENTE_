@@ -41,3 +41,16 @@ public sealed record AceiteResponsavelTecnico
         Justificativa = justificativa.Trim();
     }
 }
+
+/// <summary>T10: aceite do RT como é gravado no .topogente (POCO para serialização).</summary>
+public sealed class AceiteSecundariaDto
+{
+    public string Secundaria { get; set; } = string.Empty;
+    public string NomeResponsavel { get; set; } = string.Empty;
+    public DateTime Data { get; set; }
+    public string Justificativa { get; set; } = string.Empty;
+
+    /// <summary>Versão da PP e assinatura do resultado da PS aceitos: se mudarem, o aceite não vale mais.</summary>
+    public string VersaoPrincipal { get; set; } = string.Empty;
+    public string AssinaturaSecundaria { get; set; } = string.Empty;
+}

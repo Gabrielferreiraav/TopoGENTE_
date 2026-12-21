@@ -30,6 +30,12 @@ namespace TopoGente.Core.Entities
         /// <summary>D13: finalidade do levantamento (padrão: NBR 13133). Define o estado das PS sem fechamento angular (D2).</summary>
         public FinalidadeLevantamentoEnum Finalidade { get; set; } = FinalidadeLevantamentoEnum.LevantamentoNbr13133;
 
+        /// <summary>T10: secundárias que o usuário mandou calcular (recalculadas a cada processamento, depois da PP).</summary>
+        public List<string> SecundariasCalculadas { get; set; } = new List<string>();
+
+        /// <summary>T10: aceites do RT das secundárias sem fechamento angular.</summary>
+        public List<AceiteSecundariaDto> AceitesSecundarias { get; set; } = new List<AceiteSecundariaDto>();
+
         public PreferenciasExibicaoDTO? PreferenciasExibicao { get; set; }
 
         /// <summary>Metadados do cenário escolhido pelo usuário.</summary>

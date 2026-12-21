@@ -1,0 +1,135 @@
+using System;
+using System.IO;
+using System.Linq;
+using CommunityToolkit.Mvvm.Input;
+using TopoGente.Core.Entities;
+using TopoGente.Core.Services;
+using TopoGente.UI.E2ETests.Builders;
+using TopoGente.UI.ViewModels;
+using Xunit;
+
+namespace TopoGente.UI.E2ETests;
+
+/// <summary>
+/// T10: fluxo PP → PS-1 → PS-2 na tela: calcular a PS, registrar o aceite do RT, os pontos dela entrarem no
+/// levantamento (vértices no lugar dos provisórios, irradiações das estações da PS) e o relatório da PS.
+/// </summary>
+public sealed class DashboardSecundariasE2ETests
+{
+    private static readonly AceiteResponsavelTecnico Aceite =
+        new("Eng. Fulano de Tal", new DateTime(2026, 12, 17, 10, 30, 0), "Controles substitutos da partida dentro de 3σ.");
+
+    private static string ResolverReadme(string nome)
+    {
+        var dir = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
+        while (dir != null)
+        {
+            var c = Path.Combine(dir.FullName, "readme", nome);
+            if (File.Exists(c)) return c;
+            dir = dir.Parent;
+        }
+        throw new FileNotFoundException(nome);
+    }
+
+    private static async Task<(DashboardViewModel Vm, DashboardViewModelTestBuilder Builder)> PpAprovada()
+    {
+        var builder = new DashboardViewModelTestBuilder().ComCadernetaEmMemoria("cadernetadecampo.FBK", File.ReadAllLines(ResolverReadme("cadernetadecampo.FBK")));
+        var vm = builder.Build();
+        await ((AsyncRelayCommand)vm.ImportarCadernetaCommand).ExecuteAsync(null);
+        builder.MessageSpy.RespostaPadrao = true; // confirma as exclusões D9: PP aprovada
+        await ((AsyncRelayCommand)vm.ProcessarCommand).ExecuteAsync(null);
+        Assert.Equal(EstadoPoligonalEnum.Aprovada, vm.CalculoRede.EstadoPrincipal);
+        return (vm, builder);
+    }
+
+    private static PoligonalDetectadaItemViewModel Item(DashboardViewModel vm, string nome) => vm.PoligonaisDetectadas.Single(p => p.Nome == nome);
+
+    [Fact]
+    public async Task FluxoPpPs1Ps2_CalculaAceitaEJuntaOsPontos()
+    {
+        var (vm, builder) = await PpAprovada();
+        Assert.Equal(905, vm.TotalPontos);
+        Assert.True(Item(vm, "PS-1").PodeCalcular);
+
+        // PS-1 calculada: sem fechamento angular → pendente; não serve de apoio, nada entra no levantamento.
+        await vm.CalcularSecundariaCommand.ExecuteAsync(Item(vm, "PS-1"));
+        var ps1 = Item(vm, "PS-1");
+        Assert.True(ps1.Calculada);
+        Assert.False(ps1.PodeCalcular);
+        Assert.Equal("Não conforme ao 5.6.5 a) — pendente de aceite do RT", ps1.Situacao);
+        Assert.True(ps1.PodeAceitar);
+        Assert.Contains("irradiações não calculadas", ps1.Resumo);
+        Assert.Equal(905, vm.TotalPontos);
+
+        // Aceite do RT: a PS-1 vira apoio; A00 provisório sai, entram A00/A01/A02 compensados e 352 irradiações.
+        builder.DialogStub.Aceite = Aceite;
+        await vm.RegistrarAceiteSecundariaCommand.ExecuteAsync(Item(vm, "PS-1"));
+        ps1 = Item(vm, "PS-1");
+        Assert.Equal(new[] { "PS-1" }, builder.DialogStub.PedidosDeAceite);
+        Assert.StartsWith("Aceita pelo responsável técnico (Eng. Fulano de Tal", ps1.Situacao);
+        Assert.False(ps1.PodeAceitar);
+        Assert.Contains("352 irradiações calculadas", ps1.Resumo);
+        Assert.Equal(905 - 1 + 3 + 352, vm.TotalPontos);
+
+        // PS-2: mesmo caminho; B00 provisório sai, entram B00/B01 e 198 irradiações (550 no total das PS).
+        await vm.CalcularSecundariaCommand.ExecuteAsync(Item(vm, "PS-2"));
+        await vm.RegistrarAceiteSecundariaCommand.ExecuteAsync(Item(vm, "PS-2"));
+        Assert.StartsWith("Aceita pelo responsável técnico", Item(vm, "PS-2").Situacao);
+        Assert.Equal(905 - 2 + 5 + 550, vm.TotalPontos);
+        builder.MessageSpy.AssertSemErros();
+
+        // Relatório da PS (T9) com o que a tela calculou.
+        var texto = vm.MontarTextoRelatorioSecundaria(vm.SecundariasCalculadas["PS-1"]);
+        Assert.Contains("RESULTADO: Aceita pelo responsável técnico (Eng. Fulano de Tal, 17/12/2026 10:30)", texto);
+        Assert.Contains("    A00: 249 ponto(s)", texto);
+
+        // Reprocessar não pede o aceite de novo nem o perde (mesma PP, mesmo resultado da PS).
+        await ((AsyncRelayCommand)vm.ProcessarCommand).ExecuteAsync(null);
+        Assert.StartsWith("Aceita pelo responsável técnico", Item(vm, "PS-1").Situacao);
+        Assert.Equal(905 - 2 + 5 + 550, vm.TotalPontos);
+        Assert.Single(builder.DialogStub.PedidosDeAceite, n => n == "PS-1");
+    }
+
+    [Fact]
+    public async Task AceiteCancelado_PsContinuaPendente()
+    {
+        var (vm, builder) = await PpAprovada();
+        await vm.CalcularSecundariaCommand.ExecuteAsync(Item(vm, "PS-2"));
+        builder.DialogStub.Aceite = null; // usuário cancela o diálogo
+
+        await vm.RegistrarAceiteSecundariaCommand.ExecuteAsync(Item(vm, "PS-2"));
+
+        Assert.Equal("Não conforme ao 5.6.5 a) — pendente de aceite do RT", Item(vm, "PS-2").Situacao);
+        Assert.Equal(905, vm.TotalPontos);
+    }
+
+    [Fact]
+    public async Task FinalidadeIncra_AceiteRegistrado_MasNaoConforme()
+    {
+        var (vm, builder) = await PpAprovada();
+        vm.FinalidadeSelecionada = FinalidadeLevantamentoEnum.GeorreferenciamentoIncra;
+        await vm.CalcularSecundariaCommand.ExecuteAsync(Item(vm, "PS-1"));
+        Assert.StartsWith("Não conforme (MTGIR 2ª ed., cap. 3, p. 41–43)", Item(vm, "PS-1").Situacao);
+
+        builder.DialogStub.Aceite = Aceite;
+        await vm.RegistrarAceiteSecundariaCommand.ExecuteAsync(Item(vm, "PS-1"));
+
+        Assert.Equal("Não conforme (MTGIR 2ª ed., cap. 3, p. 41–43) — aceite do RT registrado, mas não supre o MTGIR", Item(vm, "PS-1").Situacao);
+        Assert.False(vm.SecundariasCalculadas["PS-1"].Conformidade.PodeExportarComoConforme);
+    }
+
+    [Fact]
+    public async Task PpNaoAprovada_CalcularSecundaria_Bloqueia()
+    {
+        var builder = new DashboardViewModelTestBuilder().ComCadernetaEmMemoria("cadernetadecampo.FBK", File.ReadAllLines(ResolverReadme("cadernetadecampo.FBK")));
+        var vm = builder.Build();
+        await ((AsyncRelayCommand)vm.ImportarCadernetaCommand).ExecuteAsync(null);
+        builder.MessageSpy.RespostaPadrao = null; // decide depois: PP pendente
+        await ((AsyncRelayCommand)vm.ProcessarCommand).ExecuteAsync(null);
+
+        await vm.CalcularSecundariaCommand.ExecuteAsync(Item(vm, "PS-1"));
+
+        Assert.Contains(builder.MessageSpy.Erros, e => e.Titulo == "Secundária bloqueada");
+        Assert.False(Item(vm, "PS-1").Calculada);
+    }
+}

@@ -56,8 +56,9 @@ namespace TopoGente.Core.Entities
         {
             get
             {
-                if (EhPontoPoligonal) return "Poligonal (Vante)";
-                return CotaSobSuspeita ? "Irradiação (cota sob suspeita)" : "Irradiação";
+                if (EhPontoPoligonal) return PoligonalOrigem != null ? $"Vértice da {PoligonalOrigem}" : "Poligonal (Vante)";
+                string origem = PoligonalOrigem != null ? $" da {PoligonalOrigem}" : string.Empty;
+                return CotaSobSuspeita ? $"Irradiação{origem} (cota sob suspeita)" : $"Irradiação{origem}";
             }
         }
         public override string ToString()

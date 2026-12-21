@@ -2367,9 +2367,109 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
         private void AtualizarSituacaoPoligonaisDetectadas()
         {
-            foreach (var item in PoligonaisDetectadas) item.AtualizarSituacao(_calculoRede);
+            foreach (var item in PoligonaisDetectadas)
+                item.AtualizarSituacao(_calculoRede, _secundariasCalculadas.TryGetValue(item.Nome, out var calc) ? calc : null);
         }
 
+        /// <summary>T10: secundárias que o usuário mandou calcular; recalculadas a cada processamento, depois da PP.</summary>
+        private readonly HashSet<string> _secundariasSolicitadas = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>T10: aceites do RT gravados (presos à versão da PP e ao resultado da PS).</summary>
+        private readonly List<AceiteRegistrado> _aceitesSecundarias = new();
+
+        private readonly Dictionary<string, SecundariaCalculada> _secundariasCalculadas = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>T10: PS calculadas no último processamento.</summary>
+        public IReadOnlyDictionary<string, SecundariaCalculada> SecundariasCalculadas => _secundariasCalculadas;
+
+        public IAsyncRelayCommand<PoligonalDetectadaItemViewModel?> CalcularSecundariaCommand { get; private set; } = null!;
+        public IAsyncRelayCommand<PoligonalDetectadaItemViewModel?> RegistrarAceiteSecundariaCommand { get; private set; } = null!;
+        public IRelayCommand<PoligonalDetectadaItemViewModel?> ExportarRelatorioSecundariaCommand { get; private set; } = null!;
+
+        /// <summary>
+        /// T10: calcula as PS pedidas sobre a PP recém-registrada e junta vértices e irradiações das que servem de
+        /// apoio ao resultado (antes do QA, desenho, MDT e exportações). Devolve null se nenhuma foi pedida.
+        /// </summary>
+        private ResultadoSecundarias? ProcessarSecundarias(ResultadoLevantamento resultado)
+        {
+            _secundariasCalculadas.Clear();
+            if (_secundariasSolicitadas.Count == 0 || RedeDetectada == null || string.IsNullOrWhiteSpace(resultado.VersaoPrincipal))
+                return null;
+
+            var sec = ProcessadorSecundarias.Processar(_calculoRede, RedeDetectada, _secundariasSolicitadas.ToList(), _estacoesEmMemoria,
+                resultado.Poligonal, PerfilInstrumento.PerfilEfetivo, FinalidadeSelecionada, _aceitesSecundarias.ToList(), _decisoesExclusao.ToList());
+            foreach (var c in sec.Calculadas) _secundariasCalculadas[c.Detectada.Nome] = c;
+            if (sec.Vertices.Count + sec.Irradiacoes.Count > 0) resultado.AplicarSecundarias(sec.Vertices, sec.Irradiacoes);
+            foreach (var nome in sec.AceitesDescartados)
+                _aceitesSecundarias.RemoveAll(a => string.Equals(a.Secundaria, nome, StringComparison.OrdinalIgnoreCase));
+            if (sec.AceitesDescartados.Count > 0) ProjetoModificado = true;
+            return sec;
+        }
+
+        private async Task CalcularSecundariaAsync(PoligonalDetectadaItemViewModel? item)
+        {
+            if (item == null || item.EhPrincipal) return;
+            if (!_calculoRede.SecundariaLiberada)
+            {
+                _messageService.MostrarErro(new PoligonalPrincipalNaoAprovadaException(item.Nome, _calculoRede.EstadoPrincipal).Message, "Secundária bloqueada");
+                return;
+            }
+            if (_secundariasSolicitadas.Add(item.Nome)) ProjetoModificado = true;
+            await ProcessarAsync(perguntarExclusoes: false);
+        }
+
+        private async Task RegistrarAceiteSecundariaAsync(PoligonalDetectadaItemViewModel? item)
+        {
+            if (item == null || !_secundariasCalculadas.TryGetValue(item.Nome, out var calc)) return;
+            if (_calculoRede.Secundaria(item.Nome) is not { PendenteAceiteRt: true, Aceite: null })
+            {
+                _messageService.MostrarAviso($"A {item.Nome} não está pendente de aceite: o aceite do RT só cobre a falta do fechamento angular, com linear e cota dentro da tolerância.", "Aceite do RT");
+                return;
+            }
+
+            string resumo = $"{item.Nome}: {calc.Conformidade.RequisitoNaoAtendido} {calc.Conformidade.Observacao} {item.Resumo}";
+            if (FinalidadeSelecionada == FinalidadeLevantamentoEnum.GeorreferenciamentoIncra)
+                resumo += " Finalidade INCRA: o aceite fica registrado, mas a PS continua não conforme ao MTGIR.";
+            var aceite = _dialogService.SolicitarAceiteRt(item.Nome, resumo.Trim());
+            if (aceite == null) return;
+
+            _aceitesSecundarias.RemoveAll(a => string.Equals(a.Secundaria, item.Nome, StringComparison.OrdinalIgnoreCase));
+            _aceitesSecundarias.Add(new AceiteRegistrado(item.Nome, aceite, _calculoRede.VersaoPrincipal!, calc.AssinaturaSecundaria));
+            ProjetoModificado = true;
+            await ProcessarAsync(perguntarExclusoes: false);
+        }
+
+        private void ExportarRelatorioSecundaria(PoligonalDetectadaItemViewModel? item)
+        {
+            if (item == null || !_secundariasCalculadas.TryGetValue(item.Nome, out var calc)) return;
+            var caminho = _dialogService.SelecionarArquivoSalvamento("Relatório da secundária (*.txt)|*.txt|Todos (*.*)|*.*",
+                $"Exportar relatório da {item.Nome}", $"Relatorio_{item.Nome}.txt", ".txt");
+            if (string.IsNullOrEmpty(caminho)) return;
+            try
+            {
+                System.IO.File.WriteAllText(caminho, MontarTextoRelatorioSecundaria(calc), System.Text.Encoding.UTF8);
+                _messageService.MostrarSucesso($"Relatório da {item.Nome} exportado:\n{caminho}", "Relatório exportado");
+            }
+            catch (Exception ex)
+            {
+                _messageService.MostrarErro($"Erro ao exportar o relatório da {item.Nome}: {ex.Message}", "Falha na exportação");
+            }
+        }
+
+        /// <summary>Texto do relatório da PS (T9), montado por <see cref="FormatadorRelatorioSecundaria"/>.</summary>
+        public string MontarTextoRelatorioSecundaria(SecundariaCalculada calc) =>
+            FormatadorRelatorioSecundaria.Formatar(new DadosRelatorioSecundaria
+            {
+                Detectada = calc.Detectada,
+                Resultado = calc.Resultado,
+                Conformidade = calc.Conformidade,
+                Controles = calc.Controles,
+                Tolerancias = ParametrosTolerancia.PoligonalSecundariaPS,
+                Finalidade = FinalidadeSelecionada,
+                Irradiacoes = calc.Irradiacoes,
+                NomeArquivo = NomeArquivoAtual ?? string.Empty,
+                EmitidoEm = DateTime.Now
+            });
 
         /// <summary>Roda o detector (T4) sobre as ocupações e atualiza a lista da tela.</summary>
         private void AtualizarRedeDetectada(IReadOnlyList<Estacao> ocupacoes)
@@ -2377,6 +2477,9 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
             PoligonaisDetectadas.Clear();
             AvisosRedeDetectada.Clear();
             _calculoRede.Reiniciar(); // nova caderneta: nenhuma poligonal calculada
+            _secundariasSolicitadas.Clear();
+            _aceitesSecundarias.Clear();
+            _secundariasCalculadas.Clear();
             RedeDetectada = ocupacoes.Count == 0 ? null : DetectorRedePoligonal.Detectar(ocupacoes);
             if (RedeDetectada != null)
             {
@@ -3092,6 +3195,9 @@ public ObservableCollection<string> AvisosDiagnostico { get; } = [];
 
 
             ExportarRelatorioQaCommand = new RelayCommand(_ => OnExportarRelatorioQa(), _ => RelatorioQaAtual != null);
+            CalcularSecundariaCommand = new AsyncRelayCommand<PoligonalDetectadaItemViewModel?>(CalcularSecundariaAsync);
+            RegistrarAceiteSecundariaCommand = new AsyncRelayCommand<PoligonalDetectadaItemViewModel?>(RegistrarAceiteSecundariaAsync);
+            ExportarRelatorioSecundariaCommand = new CommunityToolkit.Mvvm.Input.RelayCommand<PoligonalDetectadaItemViewModel?>(ExportarRelatorioSecundaria);
 
 
 
@@ -4082,13 +4188,21 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
         if (!string.IsNullOrWhiteSpace(resultado.VersaoPrincipal))
         {
             var invalidadas = _calculoRede.RegistrarCalculoPrincipal(resultado.VersaoPrincipal!, resultado.AprovadoNorma);
+            // T10: as PS pedidas são recalculadas sobre a PP em vigor; os pontos delas entram no resultado.
+            var secundarias = ProcessarSecundarias(resultado);
             AtualizarSituacaoPoligonaisDetectadas();
-            if (invalidadas.Count > 0)
-            {
-                _messageService.MostrarAviso(
-                    $"A poligonal principal mudou: {string.Join(", ", invalidadas)} e as irradiações delas foram invalidadas. Calcule-as de novo.",
-                    "Secundárias invalidadas");
-            }
+            var recalculadas = invalidadas.Where(n => _secundariasCalculadas.ContainsKey(n)).ToList();
+            var perdidas = invalidadas.Where(n => !_secundariasCalculadas.ContainsKey(n)).ToList();
+            var avisosSecundarias = new List<string>();
+            if (recalculadas.Count > 0)
+                avisosSecundarias.Add($"A poligonal principal mudou: {string.Join(", ", recalculadas)} foram recalculadas sobre a nova PP.");
+            if (perdidas.Count > 0)
+                avisosSecundarias.Add($"A poligonal principal mudou: {string.Join(", ", perdidas)} e as irradiações delas foram invalidadas. Calcule-as de novo.");
+            if (secundarias?.AceitesDescartados.Count > 0)
+                avisosSecundarias.Add($"O aceite do RT de {string.Join(", ", secundarias.AceitesDescartados)} foi descartado: a PP ou o resultado da secundária mudou. Registre o aceite de novo.");
+            if (secundarias != null) avisosSecundarias.AddRange(secundarias.Avisos);
+            if (avisosSecundarias.Count > 0)
+                _messageService.MostrarAviso(string.Join("\n", avisosSecundarias), "Secundárias invalidadas");
         }
 
 
@@ -4879,6 +4993,18 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
 
                 PerfilInstrumento.Carregar(projeto.PerfilInstrumento);
                 _finalidade = projeto.Finalidade; // sem marcar o projeto como modificado
+                _secundariasSolicitadas.Clear();
+                foreach (var nome in projeto.SecundariasCalculadas ?? new List<string>()) _secundariasSolicitadas.Add(nome);
+                _aceitesSecundarias.Clear();
+                foreach (var a in projeto.AceitesSecundarias ?? new List<AceiteSecundariaDto>())
+                {
+                    try
+                    {
+                        _aceitesSecundarias.Add(new AceiteRegistrado(a.Secundaria,
+                            new AceiteResponsavelTecnico(a.NomeResponsavel, a.Data, a.Justificativa), a.VersaoPrincipal, a.AssinaturaSecundaria));
+                    }
+                    catch (ArgumentException) { /* aceite gravado incompleto: não vale */ }
+                }
                 OnPropertyChanged(nameof(FinalidadeSelecionada));
                 OnPropertyChanged(nameof(FinalidadeAviso));
                 InvalidarResultado(); AtualizarListaEstacoes();
@@ -5011,6 +5137,16 @@ private async Task ProcessarAsync(bool perguntarExclusoes = true)
                     Tolerancias = ToleranciasAtuais,
                     PerfilInstrumento = PerfilInstrumento.PerfilInformado,
                     Finalidade = FinalidadeSelecionada,
+                    SecundariasCalculadas = _secundariasSolicitadas.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList(),
+                    AceitesSecundarias = _aceitesSecundarias.Select(a => new AceiteSecundariaDto
+                    {
+                        Secundaria = a.Secundaria,
+                        NomeResponsavel = a.Aceite.Nome,
+                        Data = a.Aceite.Data,
+                        Justificativa = a.Aceite.Justificativa,
+                        VersaoPrincipal = a.VersaoPrincipal,
+                        AssinaturaSecundaria = a.AssinaturaSecundaria
+                    }).ToList(),
                     PreferenciasExibicao = new PreferenciasExibicaoDTO
                     {
                         UnidadeLinear = UnidadeLinearSelecionada.ToString(),
