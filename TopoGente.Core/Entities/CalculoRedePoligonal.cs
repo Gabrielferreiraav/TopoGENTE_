@@ -142,6 +142,28 @@ public sealed class CalculoRedePoligonal
         _secundarias[s.Nome] = s with { Estado = EstadoPoligonalEnum.Aprovada, Aceite = aceite };
     }
 
+    /// <summary>
+    /// T8: a secundária serve de apoio às irradiações só se estiver aprovada (ou aceita pelo RT) sobre a versão em
+    /// vigor da principal.
+    /// </summary>
+    public bool SecundariaServeDeApoio(string nome) =>
+        _secundarias.TryGetValue(nome, out var s) &&
+        s.Estado == EstadoPoligonalEnum.Aprovada &&
+        EstadoPrincipal == EstadoPoligonalEnum.Aprovada &&
+        string.Equals(s.VersaoPrincipalUsada, VersaoPrincipal, StringComparison.Ordinal);
+
+    public void ExigirSecundariaApoio(string nome)
+    {
+        if (SecundariaServeDeApoio(nome)) return;
+        var s = Secundaria(nome);
+        string situacao = s == null ? "ainda não calculada"
+            : s.Estado == EstadoPoligonalEnum.Invalidada || !string.Equals(s.VersaoPrincipalUsada, VersaoPrincipal, StringComparison.Ordinal)
+                ? "calculada sobre outra versão da principal"
+                : s.PendenteAceiteRt ? "pendente de aceite do responsável técnico (5.6.5 a))" : "não aprovada";
+        throw new DadosInsuficientesException(
+            $"As irradiações da secundária '{nome}' só podem ser calculadas com ela aprovada ou aceita pelo RT (situação atual: {situacao}).");
+    }
+
     public SituacaoSecundaria? Secundaria(string nome) => _secundarias.TryGetValue(nome, out var s) ? s : null;
 
     public EstadoPoligonalEnum EstadoSecundaria(string nome) =>

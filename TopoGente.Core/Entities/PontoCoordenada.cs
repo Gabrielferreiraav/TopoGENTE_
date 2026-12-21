@@ -41,6 +41,12 @@ namespace TopoGente.Core.Entities
         public bool CotaSobSuspeita { get; set; }
 
         /// <summary>
+        /// T8: poligonal de cuja estação o ponto foi irradiado ("PS-1", "PS-2"…). Null = irradiado de vértice da
+        /// poligonal principal (ou ponto de poligonal).
+        /// </summary>
+        public string? PoligonalOrigem { get; set; }
+
+        /// <summary>
         /// Nome mostrado no desenho e nas exportações: o nome da caderneta, com "(2)", "(3)"… quando é outro ponto
         /// com o mesmo nome. O nome original (<see cref="Nome"/>) nunca é alterado.
         /// </summary>
